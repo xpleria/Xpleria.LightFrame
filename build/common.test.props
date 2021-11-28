@@ -1,0 +1,47 @@
+<Project>
+    <Import Project=".\common.props"/>
+
+    <PropertyGroup>
+        <TargetFramework>net6.0</TargetFramework>
+        <IsPackable>false</IsPackable>
+        <OutputType>Library</OutputType>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.UnitTest'))">
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <PropertyGroup Label="Package versions used">
+        <coverletPkgVer>[3.1.0]</coverletPkgVer>
+        <MicrosoftNETTestSdkPkgVer>[16.11.0]</MicrosoftNETTestSdkPkgVer>
+        <NSubstitutePkgVer>[4.2.2]</NSubstitutePkgVer>
+        <NUnitPkgVer>[3.13.2]</NUnitPkgVer>
+        <NUnit3TestAdapterPkgVer>[4.0.0]</NUnit3TestAdapterPkgVer>
+        <ReportGeneratorPkgVer>[4.8.13]</ReportGeneratorPkgVer>
+    </PropertyGroup>
+
+    <ItemGroup>
+		<PackageReference Include="coverlet.msbuild" Version="$(coverletPkgVer)">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+
+		<PackageReference Include="coverlet.collector" Version="$(coverletPkgVer)">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNETTestSdkPkgVer)" />
+
+        <PackageReference Include="nunit" Version="$(NUnitPkgVer)" />
+        <PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPkgVer)">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+
+        <PackageReference Include="ReportGenerator" Version="$(ReportGeneratorPkgVer)">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+</Project>

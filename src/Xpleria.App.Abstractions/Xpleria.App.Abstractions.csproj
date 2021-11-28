@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+	  <Version>0.1.0</Version>
+    <Description>Contains the abstractions for an Xpleria Application.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="10.1.1" />
+    <PackageReference Include="Lamar" Version="$(LamarPkgVer)" />
+  </ItemGroup>
+
+</Project>
