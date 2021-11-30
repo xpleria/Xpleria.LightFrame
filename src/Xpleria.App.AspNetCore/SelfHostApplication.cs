@@ -9,11 +9,10 @@ namespace Xpleria.App.AspNetCore
     using Microsoft.AspNetCore.Builder;
     using Microsoft.Extensions.FileProviders;
     using Microsoft.Extensions.Logging;
-    using Xpleria.App.Extensions;
-    using Xpleria.App.AspNetCore.Hosting;
-    using Xpleria.App.Service;
-    using Xpleria.App.AspNetCore.Settings;
     using Xpleria.App.AspNetCore.Extensions;
+    using Xpleria.App.AspNetCore.Hosting;
+    using Xpleria.App.AspNetCore.Settings;
+    using Xpleria.App.Service;
 
     /// <summary>
     /// The base class for a web application.

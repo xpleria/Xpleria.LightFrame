@@ -6,7 +6,6 @@
 namespace Xpleria.App.AspNetCore
 {
     using Lamar;
-    using System;
     using Xpleria.App.AspNetCore.DependencyInjection;
     using Xpleria.App.Service;
 

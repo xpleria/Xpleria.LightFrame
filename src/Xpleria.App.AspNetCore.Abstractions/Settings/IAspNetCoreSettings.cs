@@ -5,14 +5,12 @@
 // -------------------------------------------------------------------------------
 namespace Xpleria.App.AspNetCore.Settings
 {
-    using System;
-    using System.Collections.Generic;
     using System.Reflection;
     using Microsoft.AspNetCore.Http.Connections;
     using Microsoft.AspNetCore.SignalR;
+    using Xpleria.App.AspNetCore.Cors;
     using Xpleria.App.AspNetCore.Mvc;
     using Xpleria.App.AspNetCore.SignalR;
-    using Xpleria.App.AspNetCore.Cors;
 
     /// <summary>
     /// The interface for application web settings.

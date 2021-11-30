@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="BaseAspNetCoreModule.cs" company="Xpleria.com">
+// <copyright file="BaseAspNetCoreModule`1.cs" company="Xpleria.com">
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -234,6 +234,7 @@ namespace Xpleria.App.AspNetCore
         /// <inheritdoc/>
         protected override IEnumerable<TPlugin> IsPluginConflicted(TPlugin plugin)
         {
+#pragma warning disable IDE0022 // Use expression body for methods
             return plugin is not IAspNetCorePlugin aspNetCorePlugin || string.IsNullOrEmpty(aspNetCorePlugin.AspNetCoreSettings.WebPath) ? new List<TPlugin>() : this.LoadedPluginsList.OfType<IAspNetCorePlugin>().Where(p =>
             {
                 var conflicted = p.AspNetCoreSettings.WebPath.Equals(aspNetCorePlugin.AspNetCoreSettings.WebPath, StringComparison.InvariantCulture);
@@ -244,6 +245,7 @@ namespace Xpleria.App.AspNetCore
 
                 return conflicted;
             }).OfType<TPlugin>();
+#pragma warning restore IDE0022 // Use expression body for methods
         }
     }
 }

@@ -163,11 +163,14 @@ namespace Xpleria.App.AspNetCore.Hosting
             }
 
 #endif
+#pragma warning disable IDE0022 // Use expression body for methods
             return string.Empty;
+#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private static ProcessStartInfo GetBrowserProcessStartInfo(string fileName, string arguments)
         {
+#pragma warning disable IDE0022 // Use expression body for methods
             return new ProcessStartInfo
             {
                 CreateNoWindow = false,
@@ -176,6 +179,7 @@ namespace Xpleria.App.AspNetCore.Hosting
                 WindowStyle = ProcessWindowStyle.Normal,
                 Arguments = arguments,
             };
+#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private static void LaunchBrowserOnWindows(Uri url)
@@ -216,6 +220,7 @@ namespace Xpleria.App.AspNetCore.Hosting
 
         private static void StartWebApp(string url, ProcessStartInfo startInfo)
         {
+#pragma warning disable IDE0022 // Use expression body for methods
             Task.Run(() =>
             {
                 try
@@ -228,9 +233,10 @@ namespace Xpleria.App.AspNetCore.Hosting
                     throw;
                 }
             });
+#pragma warning restore IDE0022 // Use expression body for methods
         }
 
-        private async static Task<bool> ServerIsRunning(string url)
+        private static async Task<bool> ServerIsRunning(string url)
         {
             try
             {

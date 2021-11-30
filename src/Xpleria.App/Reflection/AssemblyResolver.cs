@@ -131,7 +131,9 @@ namespace Xpleria.App.Reflection
                     Console.Error.WriteLine(ex);
                 }
 
+#pragma warning disable SA1011 // Closing square brackets should be spaced correctly
                 string[]? files = null;
+#pragma warning restore SA1011 // Closing square brackets should be spaced correctly
                 try
                 {
                     files = Directory.GetFiles(path);

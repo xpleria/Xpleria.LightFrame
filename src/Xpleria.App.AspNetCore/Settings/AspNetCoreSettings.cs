@@ -12,9 +12,9 @@ namespace Xpleria.App.AspNetCore.Settings
     using Microsoft.AspNetCore.Http.Connections;
     using Microsoft.AspNetCore.SignalR;
     using Xpleria.App.AspNetCore.Cors;
-    using Xpleria.App.Extensions;
     using Xpleria.App.AspNetCore.Mvc;
     using Xpleria.App.AspNetCore.SignalR;
+    using Xpleria.App.Extensions;
 
     /// <summary>
     /// The base class for web settings.
@@ -61,51 +61,32 @@ namespace Xpleria.App.AspNetCore.Settings
         /// <inheritdoc/>
         public void AddMvcRouteMapping(string routeName, string controller, string action, string routePattern)
         {
+#pragma warning disable IDE0022 // Use expression body for methods
             this.MvcRouteMappingList.Add(new MvcRouteMapping(routeName, controller, action, routePattern.GetAbsolutePath(this.GetBaseHref())));
+#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         /// <inheritdoc/>
         public void AddSignalRMapping<THub>(string relativePath)
-            where THub : Hub
-        {
-            this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref())));
-        }
+            where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref())));
 
         /// <inheritdoc/>
-        public void ClearMvcRouteMappings()
-        {
-            this.MvcRouteMappingList.Clear();
-        }
+        public void ClearMvcRouteMappings() => this.MvcRouteMappingList.Clear();
 
         /// <inheritdoc/>
-        public void ClearSignalRMappings()
-        {
-            this.SignalRMappingsList.Clear();
-        }
+        public void ClearSignalRMappings() => this.SignalRMappingsList.Clear();
 
         /// <inheritdoc/>
         public void AddSignalRMapping<THub>(string relativePath, Action<HttpConnectionDispatcherOptions> configureOptions)
-            where THub : Hub
-        {
-            this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref()), configureOptions));
-        }
+            where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref()), configureOptions));
 
         /// <inheritdoc/>
-        public virtual string GetBaseHref()
-        {
-            return this.WebPath;
-        }
+        public virtual string GetBaseHref() => this.WebPath;
 
         /// <inheritdoc/>
-        public IList<IMvcRouteMapping> GetMvcRouteMappings()
-        {
-            return this.MvcRouteMappingList.Select(m => m).ToList();
-        }
+        public IList<IMvcRouteMapping> GetMvcRouteMappings() => this.MvcRouteMappingList.Select(m => m).ToList();
 
         /// <inheritdoc/>
-        public IList<ISignalRMapping> GetSignalRMappings()
-        {
-            return this.SignalRMappingsList.Select(s => s).ToList();
-        }
+        public IList<ISignalRMapping> GetSignalRMappings() => this.SignalRMappingsList.Select(s => s).ToList();
     }
 }

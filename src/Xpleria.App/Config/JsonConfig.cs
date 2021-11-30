@@ -66,6 +66,8 @@ namespace Xpleria.App.Config
         /// <summary>
         /// Gets the application dev config from the dev config file.
         /// </summary>
+        /// <typeparam name="TJsonConfig">The type of the JSON config object.</typeparam>
+        /// <param name="fileName">The full path to the JSON config file.</param>
         /// <returns>The application dev config.</returns>
         public static TJsonConfig GetJsonConfig<TJsonConfig>(string fileName)
             where TJsonConfig : JsonConfig, new()
@@ -93,7 +95,7 @@ namespace Xpleria.App.Config
                 {
                     return jsonConfig;
                 }
-                
+
                 var applicationConfig = new ComponentConfig<TJsonConfig, EmptyJsonConfig>();
 
                 if (configContainer?.List.ContainsKey(assemblyQualifiedName) == true)
@@ -123,10 +125,7 @@ namespace Xpleria.App.Config
         }
 
         /// <inheritdoc/>
-        public virtual string Serialize()
-        {
-            return JsonConvert.SerializeObject(this);
-        }
+        public virtual string Serialize() => JsonConvert.SerializeObject(this);
 
         /// <inheritdoc/>
         public virtual IJsonConfig UpdateConfig(string config)

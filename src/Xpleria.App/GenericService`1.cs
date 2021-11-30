@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="GenericService`2.cs" company="Xpleria.com">
+// <copyright file="GenericService`1.cs" company="Xpleria.com">
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------

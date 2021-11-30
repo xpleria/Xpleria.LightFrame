@@ -5,19 +5,17 @@
 // -------------------------------------------------------------------------------
 namespace Xpleria.App.AspNetCore
 {
-    using System;
     using Lamar;
     using Microsoft.AspNetCore.Builder;
     using Microsoft.AspNetCore.Hosting;
     using Microsoft.AspNetCore.Server.Kestrel.Core;
     using Microsoft.AspNetCore.SignalR;
     using Microsoft.Extensions.Logging;
-    using Xpleria.App.Config;
-    using Xpleria.App.AspNetCore.Settings;
-    using Xpleria.App.Extensions;
-    using Xpleria.App.AspNetCore.Hosting;
-    using Xpleria.App.AspNetCore.SignalR.Hubs;
     using Xpleria.App.AspNetCore.Extensions;
+    using Xpleria.App.AspNetCore.Hosting;
+    using Xpleria.App.AspNetCore.Settings;
+    using Xpleria.App.AspNetCore.SignalR.Hubs;
+    using Xpleria.App.Config;
 
     /// <summary>
     /// The abstract class for an application module.
@@ -33,10 +31,7 @@ namespace Xpleria.App.AspNetCore
         /// <param name="logger">The logging service.</param>
         /// <param name="applicationContainer">The application's IoC Container.</param>
         public SelfHostModule(string moduleName, IContainer applicationContainer, ILogger<SelfHostModule<TPlugin>> logger)
-            : base(moduleName, applicationContainer, logger)
-        {
-            this.ConfigureSelfHostSettings(this.SelfHostSettings);
-        }
+            : base(moduleName, applicationContainer, logger) => this.ConfigureSelfHostSettings(this.SelfHostSettings);
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SelfHostModule{TPluginType}"/> class.
@@ -46,10 +41,7 @@ namespace Xpleria.App.AspNetCore
         /// <param name="logger">The logging service.</param>
         /// <param name="applicationContainer">The application's IoC Container.</param>
         public SelfHostModule(string moduleName, string moduleWebPath, IContainer applicationContainer, ILogger<SelfHostModule<TPlugin>> logger)
-            : base(moduleName, moduleWebPath, applicationContainer, logger)
-        {
-            this.ConfigureSelfHostSettings(this.SelfHostSettings);
-        }
+            : base(moduleName, moduleWebPath, applicationContainer, logger) => this.ConfigureSelfHostSettings(this.SelfHostSettings);
 
         /// <inheritdoc/>
         public ISelfHostSettings SelfHostSettings { get; set; } = new SelfHostSettings(new Uri("http://localhost:8400"));
@@ -116,7 +108,9 @@ namespace Xpleria.App.AspNetCore
 
         private void ApplicationContext_UserSettingsContainerUpdated(object? sender, ConfigContainterUpdatedEventArgs e)
         {
+#pragma warning disable IDE0022 // Use expression body for methods
             this.Container?.GetInstance<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsContainer);
+#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private void ConfigureApp(IApplicationBuilder app)
@@ -132,9 +126,6 @@ namespace Xpleria.App.AspNetCore
             });
         }
 
-        private void ConfigureServices(ServiceRegistry services)
-        {
-            this.ConfigureServicesInternal(services);
-        }
+        private void ConfigureServices(ServiceRegistry services) => this.ConfigureServicesInternal(services);
     }
 }
