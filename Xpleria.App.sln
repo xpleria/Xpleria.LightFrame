@@ -42,6 +42,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "build", "build", "{957EED5A
 		build\common.test.props = build\common.test.props
 	EndProjectSection
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.App.AspNetCore.Topshelf", "src\Xpleria.App.AspNetCore.Topshelf\Xpleria.App.AspNetCore.Topshelf.csproj", "{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.App.Topshelf", "src\Xpleria.App.Topshelf\Xpleria.App.Topshelf.csproj", "{71DF2206-F2BF-4736-B34F-E0AEF68EBCFA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -72,6 +76,14 @@ Global
 		{2A93E4DA-C56D-4FDB-B00C-DD707466B13F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{2A93E4DA-C56D-4FDB-B00C-DD707466B13F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{2A93E4DA-C56D-4FDB-B00C-DD707466B13F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449}.Release|Any CPU.Build.0 = Release|Any CPU
+		{71DF2206-F2BF-4736-B34F-E0AEF68EBCFA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{71DF2206-F2BF-4736-B34F-E0AEF68EBCFA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{71DF2206-F2BF-4736-B34F-E0AEF68EBCFA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{71DF2206-F2BF-4736-B34F-E0AEF68EBCFA}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -83,6 +95,8 @@ Global
 		{A0C87FDB-6B15-4E20-8A96-17A80D251A34} = {0FB3AAE2-B992-4A63-99C1-B5F253B91DB5}
 		{F19819DF-C656-4A49-AD51-DE803A38BCA8} = {0FB3AAE2-B992-4A63-99C1-B5F253B91DB5}
 		{2A93E4DA-C56D-4FDB-B00C-DD707466B13F} = {0FB3AAE2-B992-4A63-99C1-B5F253B91DB5}
+		{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449} = {0FB3AAE2-B992-4A63-99C1-B5F253B91DB5}
+		{71DF2206-F2BF-4736-B34F-E0AEF68EBCFA} = {0FB3AAE2-B992-4A63-99C1-B5F253B91DB5}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {54F20027-6FF5-40AE-9840-352D76C636C5}
