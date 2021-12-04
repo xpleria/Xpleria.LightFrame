@@ -38,7 +38,7 @@ namespace Xpleria.App.Cloud
                 return;
             }
 
-            this.LoadedModules.OfType<ICloudModule>().FirstOrDefault(m => m is ICloudModule)?.WaitForShutdown();
+            this.LoadedModules.OfType<ICloudModule>().FirstOrDefault(m => m is not null)?.WaitForShutdown();
         }
 
         /// <inheritdoc/>
@@ -57,7 +57,7 @@ namespace Xpleria.App.Cloud
         {
             if (module is ISelfHostModule)
             {
-                this.Logger.LogError($"Cannot load module: {module.Name}. Self-Host modules can not be loaded in a cloud application.");
+                this.Logger.LogError("Cannot load module: {module}. Self-Host modules can not be loaded in a cloud application.", module.Name);
                 return true;
             }
 
@@ -66,7 +66,7 @@ namespace Xpleria.App.Cloud
                 var loadedCloudModule = this.LoadedModules.FirstOrDefault(m => m is ICloudModule);
                 if (loadedCloudModule != null)
                 {
-                    this.Logger.LogError($"Cannot load module: {module.Name}. Only one cloud module can be loaded per application. Already loaded: {loadedCloudModule.Name}");
+                    this.Logger.LogError("Cannot load module: {module}. Only one cloud module can be loaded per application. Already loaded: {loadedModule}", module.Name, loadedCloudModule.Name);
                     return true;
                 }
             }

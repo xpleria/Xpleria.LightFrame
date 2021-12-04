@@ -106,7 +106,7 @@ namespace Xpleria.App
         {
             if (!this.OnDisable())
             {
-                this.Logger.LogError($"Module {this.Name} could not be successfully disabled.");
+                this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
                 return false;
             }
 
@@ -116,7 +116,7 @@ namespace Xpleria.App
                 {
                     if (plugin.Disable())
                     {
-                        this.Logger.LogWarning($"Plugin {plugin.Name} could not be successfully disabled.");
+                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
                     }
                 }
                 catch (Exception e)
@@ -136,7 +136,7 @@ namespace Xpleria.App
         {
             if (!this.OnEnable())
             {
-                this.Logger.LogError($"Module {this.Name} could not be successfully enabled.");
+                this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
                 return false;
             }
 
@@ -146,7 +146,7 @@ namespace Xpleria.App
                 {
                     if (!plugin.Enable())
                     {
-                        this.Logger.LogWarning($"Plugin {plugin.Name} could not be successfully enabled.");
+                        this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
                     }
                 }
                 catch (Exception e)
@@ -197,7 +197,7 @@ namespace Xpleria.App
         /// <param name="services">The service registry to configure.</param>
         protected void ConfigureBaseServices(ServiceRegistry services)
         {
-            this.Logger.LogTrace($" -- Configuring container for Module: {this.Name}");
+            this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
 
             this.AutoMapperConfiguration = new MapperConfiguration(config =>
             {
@@ -224,7 +224,7 @@ namespace Xpleria.App
             DefaultConfiguration.AddLamar(services);
             this.AddLogging(services);
 
-            this.Logger.LogInformation("Loaded plugins count: " + this.LoadedPluginsList.Count);
+            this.Logger.LogInformation("Loaded plugins count: {count}", this.LoadedPluginsList.Count);
             foreach (var plugin in this.LoadedPluginsList.ToList())
             {
                 try
@@ -284,9 +284,31 @@ namespace Xpleria.App
         }
 
         /// <summary>
-        /// Calls the <see cref="IPlugin.Init(IContainer)"/> method.
+        /// Calls the <see cref="IPlugin.SetContainer(IContainer)"/> method.
         /// </summary>
         protected virtual void InitPlugins()
+        {
+            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+
+            foreach (var plugin in this.LoadedPluginsList.ToList())
+            {
+                try
+                {
+                    plugin.Init();
+                }
+                catch (Exception e)
+                {
+                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.LoadedPluginsList.Remove(plugin);
+                    this.FailedPluginsList.Add(plugin);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Calls the <see cref="IPlugin.SetContainer(IContainer)"/> method.
+        /// </summary>
+        protected virtual void SetPluginContainers()
         {
             if (this.Container is null)
             {
@@ -299,11 +321,11 @@ namespace Xpleria.App
             {
                 try
                 {
-                    plugin.Init(this.Container);
+                    plugin.SetContainer(this.Container);
                 }
                 catch (Exception e)
                 {
-                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when setting module container in plugin '{name}': {message}", plugin.Name, e.Message);
                     this.LoadedPluginsList.Remove(plugin);
                     this.FailedPluginsList.Add(plugin);
                 }
@@ -347,7 +369,7 @@ namespace Xpleria.App
                 throw new ArgumentNullException(nameof(plugin));
             }
 
-            this.Logger.LogTrace(" -- Setting up plugin: " + plugin.Name);
+            this.Logger.LogTrace(" -- Setting up plugin: {name}", plugin.Name);
 
             try
             {

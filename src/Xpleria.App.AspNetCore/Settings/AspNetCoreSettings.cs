@@ -61,9 +61,7 @@ namespace Xpleria.App.AspNetCore.Settings
         /// <inheritdoc/>
         public void AddMvcRouteMapping(string routeName, string controller, string action, string routePattern)
         {
-#pragma warning disable IDE0022 // Use expression body for methods
             this.MvcRouteMappingList.Add(new MvcRouteMapping(routeName, controller, action, routePattern.GetAbsolutePath(this.GetBaseHref())));
-#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         /// <inheritdoc/>

@@ -66,15 +66,17 @@ namespace Xpleria.App.Cloud
         }
 
         /// <inheritdoc/>
-        public override void Init()
+        public sealed override void Init()
         {
             this.LoadAllPlugins();
 
             this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServices, this.ConfigureApp);
 
-            this.InitPlugins();
+            this.SetPluginContainers();
 
             this.OnInit();
+
+            this.InitPlugins();
         }
 
         /// <inheritdoc/>

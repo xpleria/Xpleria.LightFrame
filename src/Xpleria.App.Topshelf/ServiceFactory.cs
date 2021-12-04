@@ -2,8 +2,10 @@
 
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Lamar;
 using Topshelf;
+using Topshelf.Runtime.DotNetCore;
 using Xpleria.App.Enums;
 using Xpleria.App.Logging;
 using Xpleria.App.Reflection;
@@ -45,6 +47,11 @@ public class ServiceFactory
         {
             HostFactory.Run(configure =>
             {
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+                {
+                    configure.UseEnvironmentBuilder(target => new DotNetCoreEnvironmentBuilder(target));
+                }
+
                 configure.Service<TService>(s =>
                 {
                     s.ConstructUsing(() => new TService());

@@ -29,12 +29,16 @@ namespace Xpleria.App.Reflection
                 return null;
             }
 
-            var logger = LogManager.GetLogger(typeof(AssemblyResolver).FullName);
-
             // TODO: Recursive scan in all sub folders
             // TODO: Make platform independant
             var packageName = args.Name.Split(',')[0];
             var fileName = packageName + ".dll";
+            if (packageName.StartsWith("NLog"))
+            {
+                return null;
+            }
+
+            var logger = LogManager.GetLogger(typeof(AssemblyResolver).FullName);
 
             var baseDirectory = AppDomain.CurrentDomain.BaseDirectory ?? "./";
 
@@ -131,9 +135,7 @@ namespace Xpleria.App.Reflection
                     Console.Error.WriteLine(ex);
                 }
 
-#pragma warning disable SA1011 // Closing square brackets should be spaced correctly
                 string[]? files = null;
-#pragma warning restore SA1011 // Closing square brackets should be spaced correctly
                 try
                 {
                     files = Directory.GetFiles(path);

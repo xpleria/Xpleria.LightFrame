@@ -117,6 +117,11 @@ namespace Xpleria.App
         protected IList<IModule> ScannedModules { get; } = new List<IModule>();
 
         /// <summary>
+        /// Gets the list of modules that were scanned.
+        /// </summary>
+        protected IList<IPlugin> ScannedPlugins { get; } = new List<IPlugin>();
+
+        /// <summary>
         /// Configures the given DevConfigContainer.
         /// </summary>
         /// <param name="assemblyQualifiedName">The assembly qualified name of the component.</param>
@@ -218,14 +223,13 @@ namespace Xpleria.App
             }
             else if (componentConfig.UserSettings.GetType().FullName != typeof(EmptyJsonConfig).FullName)
             {
-                var errorMessage = $"Cannot load user settings without a schema. Type: {componentConfig.UserSettings.GetType().FullName}";
                 if (logger != null)
                 {
-                    logger.LogError(errorMessage);
+                    logger.LogError("Cannot load user settings without a schema. Type: {componentConfigFullName}", componentConfig.UserSettings.GetType().FullName);
                 }
                 else
                 {
-                    Console.WriteLine(errorMessage);
+                    Console.WriteLine("Cannot load user settings without a schema. Type: {0}", componentConfig.UserSettings.GetType().FullName);
                 }
             }
 
@@ -290,7 +294,9 @@ namespace Xpleria.App
 
             this.Logger.LogTrace(" ==== Building Modules ==== ");
             ((List<IModule>)this.ScannedModules).AddRange(this.Container.GetAllInstances<IModule>());
-            this.Logger.LogDebug($" -- Scanned modules: {this.ScannedModules.Count}");
+            this.Logger.LogDebug(" -- Scanned modules: {count}", this.ScannedModules.Count);
+            ((List<IPlugin>)this.ScannedPlugins).AddRange(this.Container.GetAllInstances<IPlugin>());
+            this.Logger.LogDebug(" -- Scanned plugins: {count}", this.ScannedPlugins.Count);
 
             Task.Run(() =>
             {
@@ -302,7 +308,7 @@ namespace Xpleria.App
                 }
                 catch (Exception e)
                 {
-                    this.Logger.LogError(e, $"An exception occurred during the initialization of the application.: {e.Message}");
+                    this.Logger.LogError(e, "An exception occurred during the initialization of the application.: {message}", e.Message);
                     throw;
                 }
                 finally
@@ -324,16 +330,16 @@ namespace Xpleria.App
             switch (notificationType)
             {
                 case NotificationType.Error:
-                    this.Logger.LogError(message);
+                    this.Logger.LogError("{message}", message);
                     break;
                 case NotificationType.Info:
-                    this.Logger.LogInformation(message);
+                    this.Logger.LogInformation("{message}", message);
                     break;
                 case NotificationType.Success:
-                    this.Logger.LogInformation(message);
+                    this.Logger.LogInformation("{message}", message);
                     break;
                 case NotificationType.Warning:
-                    this.Logger.LogWarning(message);
+                    this.Logger.LogWarning("{message}", message);
                     break;
             }
         }
@@ -378,7 +384,7 @@ namespace Xpleria.App
 
             if (!File.Exists(fileName))
             {
-                this.Logger.LogTrace($"File: {fileName} does not existing. Creating new file.");
+                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", fileName);
                 using var stream = File.Create(fileName);
             }
 
@@ -391,7 +397,7 @@ namespace Xpleria.App
 
             if (string.IsNullOrEmpty(devConfigString))
             {
-                this.Logger.LogTrace($"File: {fileName} is empty. Generating default config.");
+                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", fileName);
                 this.DevConfigContainer = new ConfigContainer();
             }
             else
@@ -413,14 +419,14 @@ namespace Xpleria.App
                 {
                     ConfigureDevConfig(assemblyQualifiedName, this.DevConfigContainer, module.ComponentConfig, this.DevConfig_ConfigUpdated);
                 }
+            }
 
-                foreach (var plugin in module.GetLoadedPlugins())
+            foreach (var plugin in this.ScannedPlugins)
+            {
+                assemblyQualifiedName = plugin.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
+                if (!string.IsNullOrEmpty(assemblyQualifiedName))
                 {
-                    assemblyQualifiedName = plugin.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
-                    if (!string.IsNullOrEmpty(assemblyQualifiedName))
-                    {
-                        ConfigureDevConfig(assemblyQualifiedName, this.DevConfigContainer, plugin.ComponentConfig, this.DevConfig_ConfigUpdated);
-                    }
+                    ConfigureDevConfig(assemblyQualifiedName, this.DevConfigContainer, plugin.ComponentConfig, this.DevConfig_ConfigUpdated);
                 }
             }
 
@@ -441,7 +447,7 @@ namespace Xpleria.App
 
             if (!File.Exists(fileName))
             {
-                this.Logger.LogTrace($"File: {fileName} does not existing. Creating new file.");
+                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", fileName);
                 using var stream = File.Create(fileName);
             }
 
@@ -454,7 +460,7 @@ namespace Xpleria.App
 
             if (string.IsNullOrEmpty(userSettingsString))
             {
-                this.Logger.LogTrace($"File: {fileName} is empty. Generating default config.");
+                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", fileName);
                 this.UserSettingsContainer = new ConfigContainer();
             }
             else
@@ -476,14 +482,14 @@ namespace Xpleria.App
                 {
                     ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsContainer, module.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
                 }
+            }
 
-                foreach (var plugin in module.GetLoadedPlugins())
+            foreach (var plugin in this.ScannedPlugins)
+            {
+                assemblyQualifiedName = plugin.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
+                if (!string.IsNullOrEmpty(assemblyQualifiedName))
                 {
-                    assemblyQualifiedName = plugin.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
-                    if (!string.IsNullOrEmpty(assemblyQualifiedName))
-                    {
-                        ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsContainer, plugin.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
-                    }
+                    ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsContainer, plugin.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
                 }
             }
 
@@ -508,26 +514,32 @@ namespace Xpleria.App
         protected void InitModules()
         {
             this.Logger.LogTrace(" ==== Initializing Modules ==== ");
+            if (!this.ScannedModules.Any())
+            {
+                this.Logger.LogWarning("No modules were scanned!");
+                return;
+            }
+
             foreach (var module in this.ScannedModules)
             {
                 if (!this.CheckModuleForConflicts(module))
                 {
                     try
                     {
-                        this.Logger.LogTrace($" -- Initializing Module: {module.Name}");
+                        this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
 
                         this.InitModule(module);
                     }
                     catch (Exception e)
                     {
                         this.FailedModules.Add(module);
-                        this.Logger.LogError(e, e.Message);
+                        this.Logger.LogError(e, "{message}", e.Message);
                     }
                 }
                 else
                 {
                     this.ConflictedModules.Add(module);
-                    this.Logger.LogError($" xx Cannot load '{module.Name}' due to conflicts");
+                    this.Logger.LogError(" xx Cannot load '{module}' due to conflicts", module.Name);
                 }
             }
         }
@@ -561,7 +573,7 @@ namespace Xpleria.App
 
                 using var stream = File.OpenWrite(fileName);
                 using var writer = new StreamWriter(stream);
-                this.Logger.LogTrace($"Updating config in file: {fileName}");
+                this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
                 writer.WriteLine(JsonConvert.SerializeObject(
                     configContainer,
                     Formatting.Indented,
@@ -572,23 +584,23 @@ namespace Xpleria.App
             }
             catch (UnauthorizedAccessException e)
             {
-                this.Logger.LogError(e, $"Unable to access file: {fileName}");
+                this.Logger.LogError(e, "Unable to access file: {fileName}", fileName);
             }
             catch (ArgumentException e)
             {
-                this.Logger.LogError(e, $"Argument exception for file path: {fileName}");
+                this.Logger.LogError(e, "Argument exception for file path: {fileName}", fileName);
             }
             catch (PathTooLongException e)
             {
-                this.Logger.LogError(e, $"Unable to access config file: {fileName}, path too long. Consider moving the base folder of the application closer to the drive.");
+                this.Logger.LogError(e, "Unable to access config file: {fileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
             }
             catch (DirectoryNotFoundException e)
             {
-                this.Logger.LogError(e, $"Directory not found for the file path: {fileName}. Please check if all folders in the path exist.");
+                this.Logger.LogError(e, "Directory not found for the file path: {fileName}. Please check if all folders in the path exist.", fileName);
             }
             catch (NotSupportedException e)
             {
-                this.Logger.LogError(e, $"Cannot access config file: {fileName}. NotSupportedException.");
+                this.Logger.LogError(e, "Cannot access config file: {fileName}. NotSupportedException.", fileName);
             }
             catch (JsonSerializationException e)
             {
@@ -615,7 +627,7 @@ namespace Xpleria.App
                         }
                         catch (Exception e)
                         {
-                            this.Logger.LogError(e, e.Message);
+                            this.Logger.LogError(e, "{message}", e.Message);
                             throw;
                         }
                     });
@@ -644,7 +656,7 @@ namespace Xpleria.App
                         }
                         catch (Exception e)
                         {
-                            this.Logger.LogError(e, e.Message);
+                            this.Logger.LogError(e, "{message}", e.Message);
                             throw;
                         }
                     });

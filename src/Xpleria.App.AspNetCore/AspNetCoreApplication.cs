@@ -44,7 +44,7 @@ namespace Xpleria.App.AspNetCore
             }
             catch (LamarMissingRegistrationException e)
             {
-                this.Logger.LogError(e, $"Please check if framework hubs were added to the IoC container: {e.Message}");
+                this.Logger.LogError(e, "Please check if framework hubs were added to the IoC container: {message}", e.Message);
             }
         }
 
@@ -61,7 +61,7 @@ namespace Xpleria.App.AspNetCore
                 var conflicted = selfHostModule.SelfHostSettings?.Url?.Equals(m.SelfHostSettings?.Url) == true;
                 if (conflicted)
                 {
-                    this.Logger.LogError($" xx Cannot load '{module.GetType().FullName}'. The URL for the module is conflicting with '{m.GetType().FullName}'.");
+                    this.Logger.LogError(" xx Cannot load '{moduleFullName}'. The URL for the module is conflicting with '{conflictingModuleFullName}'.", module.GetType().FullName, m.GetType().FullName);
                 }
 
                 return conflicted;

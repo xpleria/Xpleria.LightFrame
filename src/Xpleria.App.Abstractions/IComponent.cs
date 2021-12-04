@@ -31,5 +31,10 @@ namespace Xpleria.App
         /// Gets the name of the Component.
         /// </summary>
         string Name { get; }
+
+        /// <summary>
+        /// Initializes the Component.
+        /// </summary>
+        void Init();
     }
 }

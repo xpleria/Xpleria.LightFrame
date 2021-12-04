@@ -11,11 +11,6 @@ namespace Xpleria.App
     public interface IApplication : IComponent
     {
         /// <summary>
-        /// Initializes the Application.
-        /// </summary>
-        void Init();
-
-        /// <summary>
         /// Blocks the calling thread until initialization is complete.
         /// </summary>
         void WaitForInitialization();

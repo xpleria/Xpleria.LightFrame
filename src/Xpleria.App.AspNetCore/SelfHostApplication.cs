@@ -54,7 +54,7 @@ namespace Xpleria.App.AspNetCore
 
             this.Logger.LogTrace(" ==== Configuring Web Host ==== ");
 
-            this.Logger.LogTrace($" -- Adding application web files.\n{this.GetType().Assembly.FullName}\n{this.AspNetCoreSettings.WebRootNamespace}");
+            this.Logger.LogTrace(" -- Adding application web files.\n{assembly}\n{webRootNamespace}", this.GetType().Assembly.FullName, this.AspNetCoreSettings.WebRootNamespace);
 
             app.UseStaticFiles(new StaticFileOptions()
             {

@@ -186,7 +186,7 @@ namespace Xpleria.App.AspNetCore
         /// <param name="services">The service registry of the container.</param>
         protected void ConfigureServicesInternal(ServiceRegistry services)
         {
-            this.Logger.LogTrace($" -- Configuring container for Module: {this.Name}");
+            this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
 
             this.ConfigureBaseServices(services);
 
@@ -234,18 +234,16 @@ namespace Xpleria.App.AspNetCore
         /// <inheritdoc/>
         protected override IEnumerable<TPlugin> IsPluginConflicted(TPlugin plugin)
         {
-#pragma warning disable IDE0022 // Use expression body for methods
             return plugin is not IAspNetCorePlugin aspNetCorePlugin || string.IsNullOrEmpty(aspNetCorePlugin.AspNetCoreSettings.WebPath) ? new List<TPlugin>() : this.LoadedPluginsList.OfType<IAspNetCorePlugin>().Where(p =>
             {
                 var conflicted = p.AspNetCoreSettings.WebPath.Equals(aspNetCorePlugin.AspNetCoreSettings.WebPath, StringComparison.InvariantCulture);
                 if (conflicted)
                 {
-                    this.Logger.LogError($"Could load '{plugin.GetType().FullName}'. The Web Path for the plugin is conflicting with '{p.GetType().FullName}'.");
+                    this.Logger.LogError("Could load '{pluginFullName}'. The Web Path for the plugin is conflicting with '{conflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
                 }
 
                 return conflicted;
             }).OfType<TPlugin>();
-#pragma warning restore IDE0022 // Use expression body for methods
         }
     }
 }

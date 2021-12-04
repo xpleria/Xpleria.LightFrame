@@ -23,7 +23,7 @@ namespace Xpleria.App.Logging
         {
             if (!File.Exists(Constants.NLogConfigFile))
             {
-                using var embeddedFileStream = typeof(NLogConfig).Assembly.GetManifestResourceStream("Xpleria.App.Abstractions.Logging." + (debug ? Constants.NLogDebugConfigFile : Constants.NLogConfigFile));
+                using var embeddedFileStream = typeof(NLogConfig).Assembly.GetManifestResourceStream(typeof(NLogConfig).Namespace + "." + (debug ? Constants.NLogDebugConfigFile : Constants.NLogConfigFile));
                 if (embeddedFileStream is null)
                 {
                     throw new ApplicationException("Could not create default NLog config file. File not embedded");

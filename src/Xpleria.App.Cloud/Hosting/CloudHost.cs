@@ -37,9 +37,7 @@ namespace Xpleria.App.Cloud.Hosting
             {
                 var webHostBuilder = new WebHostBuilder()
                     .UseLamar()
-#if !NETSTANDARD2_0
                     .UseIIS()
-#endif
                     .UseStartup<TStartup>()
                     .UseEnvironment(hostingEnvironment.ToString());
 
@@ -70,9 +68,7 @@ namespace Xpleria.App.Cloud.Hosting
             {
                 var webHostBuilder = new WebHostBuilder()
                     .UseLamar((context, services) => configureServices(services))
-#if !NETSTANDARD2_0
                     .UseIIS()
-#endif
                     .Configure(configure)
                     .UseEnvironment(hostingEnvironment.ToString());
 

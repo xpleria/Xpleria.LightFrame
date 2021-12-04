@@ -15,6 +15,8 @@ namespace Xpleria.App
     /// </summary>
     public abstract class ConsolePlugin : IPlugin
     {
+        private bool isInitialized;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="ConsolePlugin"/> class.
         /// </summary>
@@ -80,7 +82,7 @@ namespace Xpleria.App
 
             if (!this.OnDisable())
             {
-                this.Logger.LogError($"Plugin {this.Name} could not be disabled successfully.");
+                this.Logger.LogError("Plugin {plugin} could not be disabled successfully.", this.Name);
                 return false;
             }
 
@@ -94,7 +96,7 @@ namespace Xpleria.App
 
             if (!this.OnEnable())
             {
-                this.Logger.LogError($"Plugin {this.Name} could not be enabled successfully.");
+                this.Logger.LogError("Plugin {plugin} could not be enabled successfully.", this.Name);
                 return false;
             }
 
@@ -102,11 +104,33 @@ namespace Xpleria.App
         }
 
         /// <inheritdoc/>
-        public void Init(IContainer moduleContainer)
+        public void Init()
         {
+            if (this.isInitialized)
+            {
+                this.Logger.LogError("Plugin has already been initialized: {name}", this.Name);
+                return;
+            }
+
+            if (this.Container is null)
+            {
+                throw new InvalidOperationException("Cannot init plugin before setting container. Container is null.");
+            }
+
             this.Logger.LogTrace("Initialising Plugin: {name}", this.Name);
-            this.Container = moduleContainer;
             this.OnInit();
+            this.isInitialized = true;
+        }
+
+        /// <inheritdoc/>
+        public void SetContainer(IContainer moduleContainer)
+        {
+            if (this.Container is not null)
+            {
+                throw new InvalidOperationException("Module container has already been set.");
+            }
+
+            this.Container = moduleContainer;
         }
 
         /// <summary>

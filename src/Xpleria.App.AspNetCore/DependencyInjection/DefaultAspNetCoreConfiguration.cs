@@ -25,22 +25,12 @@ namespace Xpleria.App.AspNetCore.DependencyInjection
         /// <param name="enableDebugging">Whether to enable debugging for SignalR.</param>
         public static void ConfigureAspNetCoreServices(ServiceRegistry services, Assembly? assembly = null, bool enableDebugging = false)
         {
-#if NETSTANDARD2_0
-            services.AddSignalR(hubOptions => hubOptions.EnableDetailedErrors = enableDebugging).AddNewtonsoftJsonProtocol(options =>
-            {
-                options.PayloadSerializerSettings.Converters.Add(new StringEnumConverter());
-                options.PayloadSerializerSettings.DateTimeZoneHandling = Newtonsoft.Json.DateTimeZoneHandling.Utc;
-                options.PayloadSerializerSettings.NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore;
-            });
-#endif
-#if NETCOREAPP3_1 || NET6_0
             services.AddSignalR(hubOptions => hubOptions.EnableDetailedErrors = enableDebugging).AddNewtonsoftJsonProtocol(options =>
             {
                 options.PayloadSerializerSettings.Converters.Add(new StringEnumConverter());
                 options.PayloadSerializerSettings.NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore;
                 options.PayloadSerializerSettings.DateTimeZoneHandling = Newtonsoft.Json.DateTimeZoneHandling.Utc;
             });
-#endif
 
             var mvcBuilder = services.AddMvc();
             if (assembly != null)

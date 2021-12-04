@@ -42,9 +42,11 @@ namespace Xpleria.App
                 this.ConfigureContainer(services);
             });
 
-            this.InitPlugins();
+            this.SetPluginContainers();
 
             this.OnInit();
+
+            this.InitPlugins();
         }
     }
 }

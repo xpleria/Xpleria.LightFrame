@@ -143,12 +143,7 @@ namespace Xpleria.App.AspNetCore.Hosting
                 // Trim parameters.
                 try
                 {
-#if NETCOREAPP3_1 || NET5_0
                     path = pathKey.GetValue(null).ToString().ToUpperInvariant().Replace("\"", string.Empty, StringComparison.InvariantCulture);
-#endif
-#if NETSTANDARD2_0
-                    path = pathKey.GetValue(null).ToString().ToUpperInvariant().Replace("\"", string.Empty);
-#endif
 
                     if (!path.EndsWith(exeSuffix, StringComparison.InvariantCultureIgnoreCase))
                     {
@@ -163,14 +158,11 @@ namespace Xpleria.App.AspNetCore.Hosting
             }
 
 #endif
-#pragma warning disable IDE0022 // Use expression body for methods
             return string.Empty;
-#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private static ProcessStartInfo GetBrowserProcessStartInfo(string fileName, string arguments)
         {
-#pragma warning disable IDE0022 // Use expression body for methods
             return new ProcessStartInfo
             {
                 CreateNoWindow = false,
@@ -179,7 +171,6 @@ namespace Xpleria.App.AspNetCore.Hosting
                 WindowStyle = ProcessWindowStyle.Normal,
                 Arguments = arguments,
             };
-#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private static void LaunchBrowserOnWindows(Uri url)
@@ -220,7 +211,6 @@ namespace Xpleria.App.AspNetCore.Hosting
 
         private static void StartWebApp(string url, ProcessStartInfo startInfo)
         {
-#pragma warning disable IDE0022 // Use expression body for methods
             Task.Run(() =>
             {
                 try
@@ -233,7 +223,6 @@ namespace Xpleria.App.AspNetCore.Hosting
                     throw;
                 }
             });
-#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private static async Task<bool> ServerIsRunning(string url)

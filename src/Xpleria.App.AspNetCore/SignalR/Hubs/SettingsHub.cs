@@ -58,7 +58,7 @@ namespace Xpleria.App.AspNetCore.SignalR.Hubs
             }
             else
             {
-                this.logger.LogError("Settings key not found: " + userSettingsFullyQualifiedName);
+                this.logger.LogError("Settings key not found: {userSettingsFullyQualifiedName}", userSettingsFullyQualifiedName);
             }
         }
     }

@@ -34,10 +34,5 @@ namespace Xpleria.App
         /// </summary>
         /// <returns>The list of loaded plugins.</returns>
         IList<IPlugin> GetLoadedPlugins();
-
-        /// <summary>
-        /// Initializes the Module.
-        /// </summary>
-        void Init();
     }
 }

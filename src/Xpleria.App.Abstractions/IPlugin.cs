@@ -47,6 +47,6 @@ namespace Xpleria.App
         /// Initializes the Component.
         /// </summary>
         /// <param name="moduleContainer">The IoC container of the module to which the plugin belongs.</param>
-        void Init(IContainer moduleContainer);
+        void SetContainer(IContainer moduleContainer);
     }
 }

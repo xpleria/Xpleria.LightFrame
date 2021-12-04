@@ -52,18 +52,18 @@ namespace Xpleria.App.AspNetCore
         protected IWebHost? Host { get; private set; }
 
         /// <inheritdoc/>
-        public override void Init()
+        public sealed override void Init()
         {
             this.LoadAllPlugins();
 
             // var host =
             if (this.SelfHostSettings.Url == null)
             {
-                this.Logger.LogError($"URL is null in AspNetCoreSettings for {this.Name}.");
+                this.Logger.LogError("URL is null in AspNetCoreSettings for {module}.", this.Name);
                 return;
             }
 
-            this.Logger.LogTrace($" -- Starting Web Host for Module: {this.Name} at {this.SelfHostSettings.Url}");
+            this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
 
             this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServices, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
             if (this.SelfHostSettings.LaunchBrowser)
@@ -77,9 +77,11 @@ namespace Xpleria.App.AspNetCore
                 Browser.Launch(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
             }
 
-            this.InitPlugins();
+            this.SetPluginContainers();
 
             this.OnInit();
+
+            this.InitPlugins();
         }
 
         /// <summary>
@@ -108,9 +110,7 @@ namespace Xpleria.App.AspNetCore
 
         private void ApplicationContext_UserSettingsContainerUpdated(object? sender, ConfigContainterUpdatedEventArgs e)
         {
-#pragma warning disable IDE0022 // Use expression body for methods
             this.Container?.GetInstance<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsContainer);
-#pragma warning restore IDE0022 // Use expression body for methods
         }
 
         private void ConfigureApp(IApplicationBuilder app)
