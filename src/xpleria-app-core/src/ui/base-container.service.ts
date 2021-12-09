@@ -2,7 +2,7 @@ import { Subscription } from 'rxjs';
 import { EventEmitter } from '../core/event-emitter';
 import { UiStore } from './ui.store';
 
-export class BaseUiService {
+export class BaseContainerService {
   protected updated = new EventEmitter<void>();
 
   protected readonly firstComponentStore = new UiStore();

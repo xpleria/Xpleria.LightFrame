@@ -46,13 +46,7 @@ namespace Xpleria.App.AspNetCore
                 throw new ArgumentNullException(nameof(applicationContainer));
             }
 
-            this.AspNetCoreSettings = new AspNetCoreSettings
-            {
-                WebRootAssembly = this.GetType().Assembly,
-                WebRootNamespace = this.GetType().Namespace + ".WebRoot",
-            };
-
-            this.ConfigureSettings(this.AspNetCoreSettings);
+            this.AspNetCoreSettings = new AspNetCoreSettings(this.GetType().Assembly, this.GetType().Namespace + ".WebRoot");
         }
 
         /// <summary>
@@ -80,12 +74,16 @@ namespace Xpleria.App.AspNetCore
                 WebPath = moduleWebPath,
                 WebRootNamespace = this.GetType().Namespace + ".WebRoot",
             };
-
-            this.ConfigureSettings(this.AspNetCoreSettings);
         }
 
         /// <inheritdoc/>
         public IAspNetCoreSettings AspNetCoreSettings { get; set; }
+
+        /// <inheritdoc/>
+        public override void Init()
+        {
+            this.ConfigureSettings(this.AspNetCoreSettings);
+        }
 
         /// <inheritdoc/>
         protected override void AddLogging(ServiceRegistry services) => DefaultAspNetCoreConfiguration.AddLogging(services);

@@ -30,8 +30,19 @@ namespace Xpleria.App.AspNetCore.Settings
             this.WebRootNamespace = this.GetType().Namespace ?? string.Empty;
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AspNetCoreSettings"/> class.
+        /// </summary>
+        /// <param name="webRootAssembly">The assembly of the web root component.</param>
+        /// <param name="webRootNamespace">The namespace of the web root component.</param>
+        public AspNetCoreSettings(Assembly webRootAssembly, string webRootNamespace)
+        {
+            this.WebRootAssembly = webRootAssembly;
+            this.WebRootNamespace = webRootNamespace;
+        }
+
         /// <inheritdoc/>
-        public bool ConfigureSpaIndex { get; set; }
+        public bool ConfigureSpaIndex { get; set; } = true;
 
         /// <inheritdoc/>
         public ICorsPolicy? CorsPolicy { get; set; }

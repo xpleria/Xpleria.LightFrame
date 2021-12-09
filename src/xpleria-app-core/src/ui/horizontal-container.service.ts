@@ -1,6 +1,6 @@
-import { BaseUiService } from './base-ui.service';
+import { BaseContainerService } from './base-container.service';
 
-export class BaseHorizontalUiService extends BaseUiService {
+export class HorizontalContainerService extends BaseContainerService {
   /**
    * Gets the map of left components.
    */

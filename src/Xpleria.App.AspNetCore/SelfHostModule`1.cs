@@ -31,7 +31,9 @@ namespace Xpleria.App.AspNetCore
         /// <param name="logger">The logging service.</param>
         /// <param name="applicationContainer">The application's IoC Container.</param>
         public SelfHostModule(string moduleName, IContainer applicationContainer, ILogger<SelfHostModule<TPlugin>> logger)
-            : base(moduleName, applicationContainer, logger) => this.ConfigureSelfHostSettings(this.SelfHostSettings);
+            : base(moduleName, applicationContainer, logger)
+        {
+        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SelfHostModule{TPluginType}"/> class.
@@ -41,7 +43,9 @@ namespace Xpleria.App.AspNetCore
         /// <param name="logger">The logging service.</param>
         /// <param name="applicationContainer">The application's IoC Container.</param>
         public SelfHostModule(string moduleName, string moduleWebPath, IContainer applicationContainer, ILogger<SelfHostModule<TPlugin>> logger)
-            : base(moduleName, moduleWebPath, applicationContainer, logger) => this.ConfigureSelfHostSettings(this.SelfHostSettings);
+            : base(moduleName, moduleWebPath, applicationContainer, logger)
+        {
+        }
 
         /// <inheritdoc/>
         public ISelfHostSettings SelfHostSettings { get; set; } = new SelfHostSettings(new Uri("http://localhost:8400"));
@@ -54,12 +58,15 @@ namespace Xpleria.App.AspNetCore
         /// <inheritdoc/>
         public sealed override void Init()
         {
+            base.Init();
+
+            this.ConfigureSelfHostSettings(this.SelfHostSettings);
+
             this.LoadAllPlugins();
 
-            // var host =
             if (this.SelfHostSettings.Url == null)
             {
-                this.Logger.LogError("URL is null in AspNetCoreSettings for {module}.", this.Name);
+                this.Logger.LogError("URL is null in SelfHostSettings for {module}.", this.Name);
                 return;
             }
 
