@@ -9,6 +9,7 @@ namespace Xpleria.App.Cloud
     using Lamar;
     using Microsoft.AspNetCore.Builder;
     using Microsoft.AspNetCore.Hosting;
+    using Microsoft.AspNetCore.Server.Kestrel.Core;
     using Microsoft.Extensions.Logging;
     using Xpleria.App.AspNetCore;
     using Xpleria.App.Cloud.Hosting;
@@ -55,7 +56,6 @@ namespace Xpleria.App.Cloud
         public void ConfigureApp(IApplicationBuilder app)
         {
             this.ConfigureAppInternal(app);
-
             this.webHostStartedEvent.Set();
         }
 
@@ -68,9 +68,13 @@ namespace Xpleria.App.Cloud
         /// <inheritdoc/>
         public sealed override void Init()
         {
+            base.Init();
+
             this.LoadAllPlugins();
 
             this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServices, this.ConfigureApp);
+
+            this.webHostStartedEvent.WaitOne();
 
             this.SetPluginContainers();
 

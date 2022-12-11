@@ -69,10 +69,10 @@ namespace Xpleria.App.AspNetCore
         /// <inheritdoc/>
         protected override IContainer? InitApplication(IApplicationStartupConfig applicationStartupConfig)
         {
-            var fileName = $@"{Constants.ConfigFolder}\{Constants.ApplicationDevConfigFileName}";
+            var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
             try
             {
-                this.devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(fileName);
+                this.devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath);
             }
             catch (Exception e)
             {
@@ -85,7 +85,7 @@ namespace Xpleria.App.AspNetCore
 
             if (this.devConfig.IpAddress is null || this.devConfig.Port == 0)
             {
-                this.Logger.Error($"Configure the IP Address and Port for the Self Host Application in {Path.Combine(Constants.ConfigFolder, Constants.ApplicationDevConfigFileName)}");
+                this.Logger.Error($"Configure the IP Address and Port for the Self Host Application in {configFilePath}");
                 return null;
             }
 

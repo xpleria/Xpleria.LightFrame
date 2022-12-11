@@ -220,7 +220,7 @@ namespace Xpleria.App
                 this.container = this.InitApplication(this.applicationStartupConfig);
                 if (this.container is null)
                 {
-                    throw new ApplicationException($"Null container wa returned. Could not start application");
+                    throw new ApplicationException($"Null container was returned. Could not start application");
                 }
 
                 onContainerCreate?.Invoke(this.container);

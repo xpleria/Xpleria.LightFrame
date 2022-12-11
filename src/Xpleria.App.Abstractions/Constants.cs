@@ -13,41 +13,46 @@ namespace Xpleria.App
         /// <summary>
         /// The name of the config folder "dev-config.json".
         /// </summary>
-        public const string ApplicationDevConfigFileName = "dev-config.json";
+        public static string ApplicationDevConfigFileName { get; } = "dev-config.json";
 
         /// <summary>
         /// The name of the config folder "user-settings.json".
         /// </summary>
-        public const string ApplicationUserSettingsFileName = "user-settings.json";
+        public static string ApplicationUserSettingsFileName { get; } = "user-settings.json";
+
+        /// <summary>
+        /// The base directory of the application.
+        /// </summary>
+        public static string BaseDirectory { get; } = AppDomain.CurrentDomain.BaseDirectory ?? $".{Path.PathSeparator}";
 
         /// <summary>
         /// The name of the config folder "Config".
         /// </summary>
-        public const string ConfigFolder = "Config";
+        public static string ConfigFolderPath { get; } = Path.Combine(BaseDirectory, "Config");
 
         /// <summary>
         /// The name of the dependencies folder "Dependencies".
         /// </summary>
-        public const string DependenciesFolderName = "Dependencies";
+        public static string DependenciesFolderName { get; } = "Dependencies";
 
         /// <summary>
         /// The path to the modules folder "Modules".
         /// </summary>
-        public const string ModulesFolderPath = "Modules";
-
-        /// <summary>
-        /// The path to the the plugins folder "Modules\Plugins".
-        /// </summary>
-        public const string PluginsFolderPath = "Modules\\Plugins";
+        public static string ModulesFolderPath { get; } = Path.Combine(BaseDirectory, "Modules");
 
         /// <summary>
         /// The name of the NLog config file "NLog.config".
         /// </summary>
-        public const string NLogConfigFile = "NLog.config";
+        public static string NLogConfigFile  { get; } = "NLog.config";
 
         /// <summary>
         /// The name of the debug NLog config file "NLog.debug.config".
         /// </summary>
-        public const string NLogDebugConfigFile = "NLog.debug.config";
+        public static string NLogDebugConfigFile { get; } = "NLog.debug.config";
+
+        /// <summary>
+        /// The path to the the plugins folder "Modules\Plugins".
+        /// </summary>
+        public static string PluginsFolderPath { get; } = Path.Combine(ModulesFolderPath, "Plugins");
     }
 }

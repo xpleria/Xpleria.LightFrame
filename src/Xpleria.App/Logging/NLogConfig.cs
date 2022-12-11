@@ -6,6 +6,7 @@
 namespace Xpleria.App.Logging
 {
     using System.IO;
+    using System.Reflection;
     using NLog;
     using NLog.Config;
 
@@ -21,7 +22,8 @@ namespace Xpleria.App.Logging
         /// <returns>The log factory.</returns>
         public static LogFactory CreateDefault(bool debug = false)
         {
-            if (!File.Exists(Constants.NLogConfigFile))
+            var nlogFilePath = Path.Combine(Constants.BaseDirectory, Constants.NLogConfigFile);
+            if (!File.Exists(nlogFilePath))
             {
                 using var embeddedFileStream = typeof(NLogConfig).Assembly.GetManifestResourceStream(typeof(NLogConfig).Namespace + "." + (debug ? Constants.NLogDebugConfigFile : Constants.NLogConfigFile));
                 if (embeddedFileStream is null)
@@ -29,11 +31,11 @@ namespace Xpleria.App.Logging
                     throw new ApplicationException("Could not create default NLog config file. File not embedded");
                 }
 
-                using var stream = File.OpenWrite(Constants.NLogConfigFile);
+                using var stream = File.OpenWrite(nlogFilePath);
                 embeddedFileStream.CopyTo(stream);
             }
 
-            return new LogFactory(new XmlLoggingConfiguration(Constants.NLogConfigFile));
+            return new LogFactory(new XmlLoggingConfiguration(nlogFilePath));
         }
     }
 }

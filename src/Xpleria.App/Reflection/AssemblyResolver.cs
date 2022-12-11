@@ -40,9 +40,7 @@ namespace Xpleria.App.Reflection
 
             var logger = LogManager.GetLogger(typeof(AssemblyResolver).FullName);
 
-            var baseDirectory = AppDomain.CurrentDomain.BaseDirectory ?? "./";
-
-            foreach (var file in GetFiles(baseDirectory))
+            foreach (var file in GetFiles(Constants.BaseDirectory))
             {
                 if (file.EndsWith(@$"\{fileName}"))
                 {
@@ -50,24 +48,23 @@ namespace Xpleria.App.Reflection
                 }
             }
 
-            if (File.Exists(baseDirectory + fileName))
+            if (File.Exists(Path.Combine(Constants.BaseDirectory, fileName)))
             {
-                return Assembly.LoadFile(baseDirectory + fileName);
+                return Assembly.LoadFile(Path.Combine(Constants.BaseDirectory, fileName));
             }
-            else if (File.Exists(baseDirectory + Constants.ModulesFolderPath + "\\" + fileName))
+            else if (File.Exists(Path.Combine(Constants.ModulesFolderPath, fileName)))
             {
-                return Assembly.LoadFile(baseDirectory + Constants.ModulesFolderPath + "\\" + fileName);
+                return Assembly.LoadFile(Path.Combine(Constants.ModulesFolderPath, fileName));
             }
-            else if (File.Exists(baseDirectory + Constants.ModulesFolderPath + "\\" + "Dependencies" + "\\" + fileName))
+            else if (File.Exists(Path.Combine(Constants.ModulesFolderPath, Constants.DependenciesFolderName, fileName)))
             {
-                return Assembly.LoadFile(baseDirectory + Constants.ModulesFolderPath + "\\" + "Dependencies" + "\\" + fileName);
+                return Assembly.LoadFile(Path.Combine(Constants.ModulesFolderPath, Constants.DependenciesFolderName, fileName));
             }
             else if (!fileName.StartsWith("System", StringComparison.InvariantCulture))
             {
                 try
                 {
-                    var files = Directory.GetFiles($"{baseDirectory}{Constants.ModulesFolderPath}", fileName, SearchOption.AllDirectories);
-
+                    var files = Directory.Exists(Constants.ModulesFolderPath) ? Directory.GetFiles(Constants.ModulesFolderPath, fileName, SearchOption.AllDirectories) : Array.Empty<string>();
                     if (files.Length != 0)
                     {
                         foreach (var file in files)
@@ -79,13 +76,15 @@ namespace Xpleria.App.Reflection
                         }
                     }
 
+#if DEBUG
                     var userDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                    if (fileName.EndsWith(".resources.dll", StringComparison.InvariantCulture) || !Directory.Exists($"{userDirectory}\\.nuget\\packages\\{packageName}"))
+                    var userPackagesFolder = Path.Combine(userDirectory, ".nuget", "packages", packageName);
+                    if (fileName.EndsWith(".resources.dll", StringComparison.InvariantCulture) || !Directory.Exists(userPackagesFolder))
                     {
                         return null;
                     }
 
-                    files = Directory.GetFiles($"{userDirectory}\\.nuget\\packages\\{packageName}", "*.dll", SearchOption.AllDirectories);
+                    files = Directory.GetFiles(userPackagesFolder, "*.dll", SearchOption.AllDirectories);
 
                     if (files.Length != 0)
                     {
@@ -93,12 +92,13 @@ namespace Xpleria.App.Reflection
                         {
                             if (AssemblyName.GetAssemblyName(file).FullName == args.Name)
                             {
-                                var destination = $"{baseDirectory}{Constants.ModulesFolderPath}\\Dependencies\\{fileName}";
+                                var destination = Path.Combine(Constants.ModulesFolderPath, Constants.DependenciesFolderName, fileName);
                                 File.Copy(file, destination);
                                 return Assembly.LoadFile(destination);
                             }
                         }
                     }
+#endif
                 }
                 catch (Exception e)
                 {

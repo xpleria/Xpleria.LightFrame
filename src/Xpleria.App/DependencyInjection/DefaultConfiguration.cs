@@ -51,7 +51,7 @@ namespace Xpleria.App.DependencyInjection
             services.AddLogging(logging =>
             {
                 logging.AddFilter("*", LogLevel.Trace);
-                logging.AddNLog(Constants.NLogConfigFile);
+                logging.AddNLog(Path.Combine(Constants.BaseDirectory, Constants.NLogConfigFile));
             });
         }
 
@@ -62,8 +62,8 @@ namespace Xpleria.App.DependencyInjection
         public static void AddModulesAndPlugins(ServiceRegistry services)
         {
             // 1. Base directory
-            ScanRegistrations<IModule>(services, Directory.GetCurrentDirectory());
-            ScanRegistrations<IPlugin>(services, Directory.GetCurrentDirectory());
+            ScanRegistrations<IModule>(services, Constants.BaseDirectory);
+            ScanRegistrations<IPlugin>(services, Constants.BaseDirectory);
 
             // 2. Modules & Modules/Plugins
             if (!Directory.Exists(Constants.ModulesFolderPath))

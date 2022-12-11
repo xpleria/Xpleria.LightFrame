@@ -1,0 +1,83 @@
+@import '../../styles/variables.scss';
+
+/***** Theme Styles *****/
+::ng-deep {
+  app-sidebar {
+    @include theme() {
+      color: auto-fetch('foreground-color');
+      background-color: auto-fetch('background-color');
+    }
+  }
+
+  app-content {
+    @include theme() {
+      color: auto-fetch('foreground-color');
+      background-color: auto-fetch('secondary-background-color');
+    }
+  }
+
+  app-footer {
+    @include theme() {
+      color: auto-fetch('foreground-color');
+      background-color: auto-fetch('background-color');
+    }
+  }
+}
+
+app-header,
+app-title {
+    color: theme-fetch('foreground-color', 'dark-theme');
+    background-color: theme-fetch('background-color', 'dark-theme');
+}
+
+/***** Everything else *****/
+app-absolute {
+  width: 100%;
+  height: 0;
+  top: 0;
+  left: 0;
+  position: absolute;
+}
+
+app-header, app-sidebar, app-content, app-footer {
+  position: relative;
+  transition: .5s;
+}
+
+app-header {
+  grid-area: header;
+}
+
+app-title {
+  grid-area: title;
+}
+
+app-sidebar { 
+  grid-area: sidebar;
+  overflow: hidden;
+}
+
+app-content {
+  width: 100%;
+  grid-area: content;
+}
+
+app-footer {
+  grid-area: footer;
+}
+
+#ui-wrapper {
+  min-width: 1000px;
+  height: 100vh;
+  display: grid;
+  position: relative;
+  overflow: hidden;
+
+  grid-template-rows: $footer-status-bar-height auto max-content;
+  grid-template-columns: auto 1fr;
+
+  grid-template-areas: 
+    'title header'
+    'sidebar content'
+    'footer footer';
+}

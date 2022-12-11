@@ -67,51 +67,59 @@ namespace Xpleria.App.Config
         /// Gets the application dev config from the dev config file.
         /// </summary>
         /// <typeparam name="TJsonConfig">The type of the JSON config object.</typeparam>
-        /// <param name="fileName">The full path to the JSON config file.</param>
+        /// <param name="filePath">The full path to the JSON config file.</param>
         /// <returns>The application dev config.</returns>
-        public static TJsonConfig GetJsonConfig<TJsonConfig>(string fileName)
+        public static TJsonConfig GetJsonConfig<TJsonConfig>(string filePath)
             where TJsonConfig : JsonConfig, new()
         {
             var jsonConfig = new TJsonConfig();
-            Directory.CreateDirectory(Constants.ConfigFolder); // If not exists
-
-            if (File.Exists(fileName))
+            var folder = Path.GetDirectoryName(filePath);
+            if (folder is not null)
             {
-                var configString = string.Empty;
-                using (var stream = File.OpenRead(fileName))
-                using (var reader = new StreamReader(stream))
-                {
-                    configString = reader.ReadToEnd();
-                }
+                Directory.CreateDirectory(folder);
+            }
 
-                var configContainer = new ConfigContainer();
-                if (!string.IsNullOrEmpty(configString))
-                {
-                    configContainer = JsonConvert.DeserializeObject<ConfigContainer>(configString);
-                }
+            if (!File.Exists(filePath))
+            {
+                return new TJsonConfig();
+            }
 
-                var assemblyQualifiedName = jsonConfig.GetType().AssemblyQualifiedName;
-                if (assemblyQualifiedName is null)
-                {
-                    return jsonConfig;
-                }
+            var configString = string.Empty;
 
-                var applicationConfig = new ComponentConfig<TJsonConfig, EmptyJsonConfig>();
+            using (var stream = File.OpenRead(filePath))
+            using (var reader = new StreamReader(stream))
+            {
+                configString = reader.ReadToEnd();
+            }
 
-                if (configContainer?.List.ContainsKey(assemblyQualifiedName) == true)
+            var configContainer = new ConfigContainer();
+            if (!string.IsNullOrEmpty(configString))
+            {
+                configContainer = JsonConvert.DeserializeObject<ConfigContainer>(configString);
+            }
+
+            var assemblyQualifiedName = jsonConfig.GetType().AssemblyQualifiedName;
+            if (assemblyQualifiedName is null)
+            {
+                return jsonConfig;
+            }
+
+            var applicationConfig = new ComponentConfig<TJsonConfig, EmptyJsonConfig>();
+
+            if (configContainer?.List.ContainsKey(assemblyQualifiedName) == true)
+            {
+                jsonConfig = configContainer.List[assemblyQualifiedName] as TJsonConfig;
+            }
+            else if (jsonConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
+            {
+                var assemblyInfo = assemblyQualifiedName.Split(',');
+                var keysFound = configContainer?.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
+                if (keysFound?.Any() == true && configContainer is not null)
                 {
-                    jsonConfig = configContainer.List[assemblyQualifiedName] as TJsonConfig;
-                }
-                else if (jsonConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
-                {
-                    var assemblyInfo = assemblyQualifiedName.Split(',');
-                    var keysFound = configContainer?.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
-                    if (keysFound?.Any() == true && configContainer is not null)
+                    foreach (var key in keysFound)
                     {
-                        foreach (var key in keysFound)
-                        {
-                            jsonConfig = configContainer.List[key] as TJsonConfig;
-                        }
+                        // TODO: Delele old key?
+                        jsonConfig = configContainer.List[key] as TJsonConfig;
                     }
                 }
             }

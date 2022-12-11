@@ -24,11 +24,6 @@ namespace Xpleria.App
     /// </summary>
     public abstract class BaseApplication : IApplication, IApplicationContext
     {
-        /// <summary>
-        /// The base directory of the application.
-        /// </summary>
-        protected static readonly string BaseDirectory = AppDomain.CurrentDomain.BaseDirectory ?? "./";
-
         private readonly ManualResetEvent initializationEvent = new (false);
 
         /// <summary>
@@ -378,18 +373,17 @@ namespace Xpleria.App
         {
             this.Logger.LogTrace(" -- Initialising Dev Config");
 
-            Directory.CreateDirectory(Constants.ConfigFolder);
+            Directory.CreateDirectory(Constants.ConfigFolderPath);
 
-            var fileName = $@"{Constants.ConfigFolder}\{Constants.ApplicationDevConfigFileName}";
-
-            if (!File.Exists(fileName))
+            var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
+            if (!File.Exists(configFilePath))
             {
-                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", fileName);
-                using var stream = File.Create(fileName);
+                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
+                using var stream = File.Create(configFilePath);
             }
 
             var devConfigString = string.Empty;
-            using (var stream = File.OpenRead(fileName))
+            using (var stream = File.OpenRead(configFilePath))
             using (var reader = new StreamReader(stream))
             {
                 devConfigString = reader.ReadToEnd();
@@ -397,7 +391,7 @@ namespace Xpleria.App
 
             if (string.IsNullOrEmpty(devConfigString))
             {
-                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", fileName);
+                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
                 this.DevConfigContainer = new ConfigContainer();
             }
             else
@@ -430,7 +424,7 @@ namespace Xpleria.App
                 }
             }
 
-            this.UpdateConfigFile(fileName, this.DevConfigContainer);
+            this.UpdateConfigFile(configFilePath, this.DevConfigContainer);
         }
 
         /// <summary>
@@ -441,18 +435,17 @@ namespace Xpleria.App
         {
             this.Logger.LogTrace(" -- Initialising User Settings");
 
-            Directory.CreateDirectory(Constants.ConfigFolder);
+            Directory.CreateDirectory(Constants.ConfigFolderPath);
 
-            var fileName = $@"{Constants.ConfigFolder}\{Constants.ApplicationUserSettingsFileName}";
-
-            if (!File.Exists(fileName))
+            var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationUserSettingsFileName);
+            if (!File.Exists(configFilePath))
             {
-                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", fileName);
-                using var stream = File.Create(fileName);
+                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
+                using var stream = File.Create(configFilePath);
             }
 
             var userSettingsString = string.Empty;
-            using (var stream = File.OpenRead(fileName))
+            using (var stream = File.OpenRead(configFilePath))
             using (var reader = new StreamReader(stream))
             {
                 userSettingsString = reader.ReadToEnd();
@@ -460,7 +453,7 @@ namespace Xpleria.App
 
             if (string.IsNullOrEmpty(userSettingsString))
             {
-                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", fileName);
+                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
                 this.UserSettingsContainer = new ConfigContainer();
             }
             else
@@ -493,7 +486,7 @@ namespace Xpleria.App
                 }
             }
 
-            this.UpdateConfigFile(fileName, this.UserSettingsContainer);
+            this.UpdateConfigFile(configFilePath, this.UserSettingsContainer);
         }
 
         /// <summary>

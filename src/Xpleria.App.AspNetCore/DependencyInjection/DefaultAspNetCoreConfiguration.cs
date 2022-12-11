@@ -11,6 +11,7 @@ namespace Xpleria.App.AspNetCore.DependencyInjection
     using Microsoft.Extensions.Logging;
     using Newtonsoft.Json.Converters;
     using NLog.Web;
+    using Xpleria.App.DependencyInjection;
 
     /// <summary>
     /// A class that contains methods for default configurations.
@@ -43,13 +44,6 @@ namespace Xpleria.App.AspNetCore.DependencyInjection
         /// Adds NLog logging.
         /// </summary>
         /// <param name="services">The service registry.</param>
-        public static void AddLogging(ServiceRegistry services)
-        {
-            services.AddLogging(logging =>
-            {
-                logging.AddFilter("*", LogLevel.Trace);
-                logging.AddNLog(Constants.NLogConfigFile);
-            });
-        }
+        public static void AddLogging(ServiceRegistry services) => DefaultConfiguration.AddLogging(services);
     }
 }

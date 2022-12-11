@@ -9,6 +9,7 @@ namespace Xpleria.App.Cloud
     using System.Diagnostics;
     using Lamar;
     using Xpleria.App.Enums;
+    using Xpleria.App.Logging;
     using Xpleria.App.Reflection;
     using Xpleria.App.Service;
 
@@ -30,9 +31,10 @@ namespace Xpleria.App.Cloud
             where TService : class, IService<TCloudApplication>, new()
             where TCloudApplication : ICloudApplication
         {
-            AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
-
+            NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
             var logger = NLog.LogManager.GetCurrentClassLogger();
+            
+            AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
             var service = new TService();
 

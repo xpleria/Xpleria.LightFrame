@@ -1,0 +1,36 @@
+$black: #000;
+$white: #fff;
+
+$themes: (
+  light-theme: (
+    'foreground-color': lighten($black, 10%),
+    'background-color': darken($white, 10%),
+    'primary-background-color': darken($white, 3%),
+    'secondary-background-color': darken($white, 15%),
+  ),
+  dark-theme: (
+    'foreground-color': darken($white, 10%),
+    'background-color': lighten($black, 10%),
+    'primary-background-color': lighten($black, 3%),
+    'secondary-background-color': lighten($black, 15%),
+  ),
+);
+
+$theme-map: null;
+
+@mixin theme() {
+  @each $theme, $map in $themes {
+    $theme-map: $map !global;
+    .#{$theme} & {
+      @content;
+    }
+  }
+}
+
+@function auto-fetch($key) {
+  @return map-get($theme-map, $key);
+}
+
+@function theme-fetch($key, $theme) {
+  @return map-get(map-get($themes, $theme), $key);
+}

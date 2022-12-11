@@ -125,7 +125,7 @@ namespace Xpleria.App.AspNetCore
                 }
             }
 
-            var webRootRirectory = Path.Combine(Directory.GetCurrentDirectory(), "WebRoot");
+            var webRootRirectory = Path.Combine(Constants.BaseDirectory, "WebRoot");
             if (Directory.Exists(webRootRirectory))
             {
                 app.UseStaticFiles(new StaticFileOptions
