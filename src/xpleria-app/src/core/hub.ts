@@ -1,4 +1,5 @@
-import { HubConnection, HubConnectionState, HubConnectionBuilder, IHttpConnectionOptions, LogLevel } from '@aspnet/signalr';
+/* eslint-disable no-magic-numbers */
+import { HubConnection, HubConnectionState, HubConnectionBuilder, IHttpConnectionOptions, LogLevel } from '@microsoft/signalr';
 import { Subscription } from 'rxjs';
 import { EventEmitter } from './event-emitter';
 
@@ -34,7 +35,7 @@ export class Hub {
 
   constructor(protected url: string, httpConnectionOptions?: IHttpConnectionOptions, logLevel = LogLevel.Information, autoReconnect = true) {
     this.autoReconnectInternal = autoReconnect;
-    this.promise = new Promise<void>((resolve, reject) => {
+    this.promise = new Promise<void>((resolve) => {
       this.resolve = resolve;
     });
 
@@ -47,7 +48,7 @@ export class Hub {
       this.connection = new HubConnectionBuilder()
         .withUrl(url)
         .configureLogging(logLevel)
-        .build();  
+        .build();
     }
 
     this.connection.onclose((err) => {
@@ -78,12 +79,12 @@ export class Hub {
     this.autoReconnectInternal = true;
   }
 
-  public async sendMessage<T = any>(methodName: string, ...args: any[]): Promise<T> {
+  public async sendMessage<T = unknown>(methodName: string, ...args: unknown[]): Promise<T> {
     await this.promise;
     return this.connection.invoke(methodName, ...args);
   }
 
-  public on(methodName: string, newMethod: (...args: any[]) => void): void {
+  public on(methodName: string, newMethod: (...args: unknown[]) => void): void {
     this.connection.on(methodName, newMethod);
   }
 
@@ -117,8 +118,8 @@ export class Hub {
       this.attemptingConnection = false;
       let message = '';
       if (typeof err === 'string' || err instanceof String) {
-        message = err as any as string;
-      } else  if (typeof err.message === 'string') {
+        message = err as unknown as string;
+      } else if (typeof err.message === 'string') {
         message = err.message;
       }
 

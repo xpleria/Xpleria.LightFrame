@@ -5,7 +5,7 @@ export class PreferenceStore {
 
   constructor(private keyPrefix = 'def', private storageService = localStorage) {
     if (PreferenceStore.keyPrefixes.includes(keyPrefix)) {
-      throw new Error('Key prefix \'' + keyPrefix + '\' already exists!');
+      throw new Error(`Key prefix '${ keyPrefix }' already exists!`);
     }
 
     PreferenceStore.keyPrefixes.push(keyPrefix);
@@ -16,7 +16,7 @@ export class PreferenceStore {
    */
   public clear(): void {
     if (this.disposed) {
-      throw new Error('Preference Store \'' + this.keyPrefix + '\': Object already disposed.');
+      throw new Error(`Preference Store '${ this.keyPrefix }': Object already disposed.`);
     }
 
     for (const key of this.keys) {
@@ -40,10 +40,10 @@ export class PreferenceStore {
    */
   public getItem(key: string): string | null {
     if (this.disposed) {
-      throw new Error('Preference Store \'' + this.keyPrefix + '\': Object already disposed.');
+      throw new Error(`Preference Store '${ this.keyPrefix }': Object already disposed.`);
     }
 
-    return this.storageService.getItem(this.keyPrefix + '.' + key);
+    return this.storageService.getItem(`${this.keyPrefix }.${ key}`);
   }
 
   /**
@@ -52,7 +52,7 @@ export class PreferenceStore {
    */
   public key(index: number): string | null {
     if (this.disposed) {
-      throw new Error('Preference Store \'' + this.keyPrefix + '\': Object already disposed.');
+      throw new Error(`Preference Store '${ this.keyPrefix }': Object already disposed.`);
     }
 
     return this.storageService.key(index);
@@ -63,7 +63,7 @@ export class PreferenceStore {
    */
   public get length(): number {
     if (this.disposed) {
-      throw new Error('Preference Store \'' + this.keyPrefix + '\': Object already disposed.');
+      throw new Error(`Preference Store '${ this.keyPrefix }': Object already disposed.`);
     }
 
     return this.storageService.length;
@@ -75,14 +75,14 @@ export class PreferenceStore {
    */
   public removeItem(key: string): void {
     if (this.disposed) {
-      throw new Error('Preference Store \'' + this.keyPrefix + '\': Object already disposed.');
+      throw new Error(`Preference Store '${ this.keyPrefix }': Object already disposed.`);
     }
 
     if (this.keys.includes(key)) {
       this.keys.splice(this.keys.indexOf(key), 1);
     }
 
-    return this.storageService.removeItem(this.keyPrefix + '.' + key);
+    return this.storageService.removeItem(`${this.keyPrefix }.${ key}`);
   }
 
   /**
@@ -92,14 +92,14 @@ export class PreferenceStore {
    */
   public setItem(key: string, value: string): void {
     if (this.disposed) {
-      throw new Error('Preference Store \'' + this.keyPrefix + '\': Object already disposed.');
+      throw new Error(`Preference Store '${ this.keyPrefix }': Object already disposed.`);
     }
 
-    key = this.keyPrefix + '.' + key;
-    if (!this.keys.includes(key)) {
-      this.keys.push(key);
+    const k = `${this.keyPrefix }.${key}`;
+    if (!this.keys.includes(k)) {
+      this.keys.push(k);
     }
 
-    this.storageService.setItem(key, value);
+    this.storageService.setItem(k, value);
   }
 }

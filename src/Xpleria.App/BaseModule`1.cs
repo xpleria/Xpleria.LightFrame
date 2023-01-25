@@ -312,10 +312,10 @@ namespace Xpleria.App
         {
             if (this.Container is null)
             {
-                throw new InvalidOperationException("Cannot initialize plugins if container is null.");
+                throw new InvalidOperationException("Cannot set container in plugins if container is null.");
             }
 
-            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Setting container Plugins of Module: {name}", this.Name);
 
             foreach (var plugin in this.LoadedPluginsList.ToList())
             {
@@ -325,7 +325,7 @@ namespace Xpleria.App
                 }
                 catch (Exception e)
                 {
-                    this.Logger.LogError(e, "An exception occurred when setting module container in plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when setting the container of plugin '{name}': {message}", plugin.Name, e.Message);
                     this.LoadedPluginsList.Remove(plugin);
                     this.FailedPluginsList.Add(plugin);
                 }

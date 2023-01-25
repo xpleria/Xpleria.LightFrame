@@ -1,4 +1,4 @@
-import { LogLevel, HubConnectionState, IHttpConnectionOptions } from '@aspnet/signalr';
+import { LogLevel, HubConnectionState, IHttpConnectionOptions } from '@microsoft/signalr';
 import { Hub } from '../hub';
 import { BaseService } from './base.service';
 import { EventEmitter } from '../event-emitter';
@@ -11,7 +11,7 @@ export class HubService extends BaseService {
   protected connected = new EventEmitter<void>();
   protected disconnected = new EventEmitter<void>();
   protected hub?: Hub;
-  protected prototype: any;
+  protected prototype: unknown;
   protected subscribedIds = new Array<string>();
   protected httpConnectionOptions?: IHttpConnectionOptions;
 
@@ -24,7 +24,7 @@ export class HubService extends BaseService {
   }
 
   constructor(serviceName: string, private hubUrl: string, private hubMethodsInternal = new Array<string>(),
-              autoSubscribeDefault = false, protected autoInitiateConnection = true, autoReconnect = true) {
+    autoSubscribeDefault = false, protected autoInitiateConnection = true, autoReconnect = true) {
     super(serviceName);
 
     // Execute outside the constructor
@@ -33,12 +33,12 @@ export class HubService extends BaseService {
 
   private init(autoReconnect: boolean, autoSubscribeDefault: boolean) {
     this.hub = new Hub(this.hubUrl, this.httpConnectionOptions, LogLevel.Information, autoReconnect);
-    this.hub.disconnected.subscribe(_ => {
+    this.hub.disconnected.subscribe(() => {
       this.subscribedIds = new Array<string>();
       this.disconnected.next();
     });
 
-    this.hub.connected.subscribe(_ => {
+    this.hub.connected.subscribe(() => {
       this.connected.next();
     });
 
@@ -47,7 +47,7 @@ export class HubService extends BaseService {
     }
 
     if (autoSubscribeDefault) {
-      this.hub.connected.subscribe(_ => {
+      this.hub.connected.subscribe(() => {
         this.subscribe();
       });
     }
@@ -95,11 +95,13 @@ export class HubService extends BaseService {
     }
   }
 
-  protected onInit(): void {}
+  protected onInit(): void {
+    console.log(`'${this.name}' hub initialized.`);
+  }
 
   protected registerHubMethod(hubMethod: string) {
     if (this.hubMethodsInternal.includes(hubMethod)) {
-      console.error(`${this.SERVICE_NAME} Service: Hub method \'${hubMethod}\' already subscribed!`);
+      console.error(`${this.SERVICE_NAME} Service: Hub method '${hubMethod}' already subscribed!`);
       return;
     }
 
@@ -168,8 +170,9 @@ export class HubService extends BaseService {
 
     const methodName = hubMethod.charAt(0).toLowerCase() + hubMethod.slice(1) as keyof typeof HubService;
     if (this[methodName] !== undefined && this[methodName] instanceof Function) {
+      const method = this[methodName] as (...args: unknown[]) => void;
       this.hub?.on(hubMethod, (...args) => {
-        this[methodName].apply(this, args);
+        method.apply(this, args);
       });
     } else {
       console.error(`${this.SERVICE_NAME} Service: Hub method '${methodName}' does not exist in '${this.constructor.name}'`);

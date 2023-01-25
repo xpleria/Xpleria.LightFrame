@@ -153,7 +153,9 @@ namespace Xpleria.App
         /// <summary>
         /// Initializes the application.
         /// </summary>
-        protected virtual IContainer? InitApplication(IApplicationStartupConfig applicationStartupConfig)
+        /// <param name="applicationStartupConfig">The startup config of the application.</param>
+        /// <returns>Returns the IoC container for the application.</returns>
+        protected virtual IContainer InitApplication(IApplicationStartupConfig applicationStartupConfig)
         {
             var container = new Container(services => this.ConfigureBaseServices(services));
             this.Application = container.GetInstance<TApplication>();
@@ -164,7 +166,7 @@ namespace Xpleria.App
         /// <summary>
         /// Add the application, modules &amp; plugins, Lamar and logging to the IoC container.
         /// </summary>
-        /// <param name="services"></param>
+        /// <param name="services">The service registry.</param>
         protected void ConfigureBaseServices(ServiceRegistry services)
         {
             if (services == null)

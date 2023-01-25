@@ -13,8 +13,7 @@ export class EventEmitter<TDataType> {
 
   public subscribe(callback: (data: TDataType) => void): Subscription {
     return this.subject.subscribe({
-      next: data => callback(data),
-      error: () => {}
+      next: (data) => callback(data)
     });
   }
 }

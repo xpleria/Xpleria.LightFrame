@@ -10,8 +10,6 @@ export class ServiceManagerService {
 
   public services = new Array<BaseService>();
 
-  constructor() { }
-
   public get appHealth(): ConnectionHealthType {
     return this.appHealthInternal;
   }
@@ -24,7 +22,7 @@ export class ServiceManagerService {
     this.recalculateConnections();
     setTimeout(() => {
       this.sortArray(this.services);
-    }, 200);
+    }, 0);
   }
 
   public onAppHealthUpdated(callback: (appHealth: ConnectionHealthType) => void): Subscription {
@@ -32,7 +30,7 @@ export class ServiceManagerService {
   }
 
   public retryConnection(): void {
-    this.services.forEach(hubService => {
+    this.services.forEach((hubService) => {
       if (!hubService.isConnected) {
         hubService.retryConnection();
       }
@@ -43,7 +41,7 @@ export class ServiceManagerService {
     serviceArray.sort((a, b) => {
       const nameA = a.name.toLowerCase();
       const nameB = b.name.toLowerCase();
-      if (!nameA || ! nameB) {
+      if (!nameA || !nameB) {
         return 0;
       }
 

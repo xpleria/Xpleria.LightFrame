@@ -1,5 +1,4 @@
 import { Subscription } from 'rxjs';
-import { EventEmitter } from '../event-emitter';
 
 /**
  * A base class for a service.
@@ -29,7 +28,6 @@ export abstract class BaseService {
   /**
    * Initializes a new instance of the BaseService class.
    * @param SERVICE_NAME The name of the service.
-   * @param handlers A list of handler method names that the service implements.
    */
   constructor(protected SERVICE_NAME = '- override or set SERVICE_NAME -') { }
 

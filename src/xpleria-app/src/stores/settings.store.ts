@@ -6,6 +6,8 @@ import { EventEmitter } from '../event-emitter';
 export class SettingsStore {
   private settingsUpdated = new EventEmitter<string>();
 
+  // TODO:
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   public settings = new Map<string, any>();
   public schemaMap: Map<string, JsonNode>;
   public unchangedSchemaMap = new Map<string, JsonNode>();
@@ -25,6 +27,8 @@ export class SettingsStore {
     return isDirty;
   }
 
+  // TODO:
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   constructor(schemaList: any) {
     this.schemaMap = this.parseSchemaList(schemaList);
   }
@@ -35,7 +39,9 @@ export class SettingsStore {
    */
   public cancelChanges(): void {
     this.schemaMap = new Map<string, JsonNode>();
-    this.unchangedSchemaMap.forEach((value, key) => {this.schemaMap.set(key, JSON.parse(JSON.stringify(value))); });
+    this.unchangedSchemaMap.forEach((value, key) => {
+      this.schemaMap.set(key, JSON.parse(JSON.stringify(value)));
+    });
   }
 
   /**
@@ -51,9 +57,9 @@ export class SettingsStore {
    * updated event.
    */
   public saveSettings(): void {
-    this.schemaMap.forEach(schema => {
+    this.schemaMap.forEach((schema) => {
       if (!this.settings.get(schema.key)) {
-        console.error('Key \'' + schema.key + '\' not found in settings object.');
+        console.error(`Key '${ schema.key }' not found in settings object.`);
       }
 
       if (JSON.stringify(this.unchangedSchemaMap.get(schema.key)) !== JSON.stringify(schema)) {
@@ -69,7 +75,9 @@ export class SettingsStore {
     });
 
     this.unchangedSchemaMap = new Map<string, JsonNode>();
-    this.schemaMap.forEach((value, key) => {this.unchangedSchemaMap.set(key, JSON.parse(JSON.stringify(value))); });
+    this.schemaMap.forEach((value, key) => {
+      this.unchangedSchemaMap.set(key, JSON.parse(JSON.stringify(value)));
+    });
 
     // Reset dirty flags
     this.cancelChanges();
@@ -79,12 +87,16 @@ export class SettingsStore {
    * Updates the settings object with the values from the given settings object.
    * @param settings An object containing a list of settings objects.
    */
+  // TODO:
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   public updateSettings(settings: {list: any}): void {
+    // TODO:
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     this.settings = new Map<string, any>();
 
     if (settings.list) {
       for (const key in settings.list) {
-        if (settings.list.hasOwnProperty(key)) {
+        if (Object.prototype.hasOwnProperty.call(settings.list, key)) {
           this.settings.set(key, settings.list[key]);
         }
       }
@@ -93,16 +105,18 @@ export class SettingsStore {
     this.updateSchemaSettingsObject();
   }
 
+  // TODO:
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private fillValues(schema: JsonNode, settings: any): void {
     if (schema.type === JsonType.object) {
       for (const property in schema.properties) {
-        if (schema.properties.hasOwnProperty(property)) {
+        if (Object.prototype.hasOwnProperty.call(schema.properties, property)) {
           if (typeof settings[property] !== 'undefined') {
             this.fillValues(schema.properties[property], settings[property]);
           } else if (schema.properties[property].type !== JsonType.object && typeof schema.properties[property].default !== 'undefined') {
             schema.properties[property].value = schema.properties[property].default;
           } else {
-            console.warn('Property \'' + property + '\' not found in settings.');
+            console.warn(`Property '${ property }' not found in settings.`);
           }
         }
       }
@@ -118,30 +132,30 @@ export class SettingsStore {
    * @param path The path of properties of the current settings property.
    * @param fromSchema Whether to copy values from the schema object to the settings object or vice versa.
    */
+  // TODO:
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private copyValues(schema: JsonNode, settings: any, path: string, fromSchema = false): void {
     for (const property in schema.properties) {
-      if (schema.properties.hasOwnProperty(property)) {
-        schema.properties[property].path = path + '.' + property;
+      if (Object.prototype.hasOwnProperty.call(schema.properties, property)) {
+        schema.properties[property].path = `${path }.${ property}`;
         if (typeof settings[property] !== 'undefined') {
           if (!schema.properties[property].title) {
-            const title = property.replace( /([A-Z])/g, ' $1' );
+            const title = property.replace(/([A-Z])/g, ' $1');
             schema.properties[property].title = title.charAt(0).toUpperCase() + title.slice(1);
           }
           if (schema.properties[property].type === JsonType.object) {
             this.copyValues(schema.properties[property], settings[property], schema.properties[property].path, fromSchema);
+          } else if (fromSchema) {
+            settings[property] = schema.properties[property].value;
           } else {
-            if (fromSchema) {
-              settings[property] = schema.properties[property].value;
-            } else {
-              schema.properties[property].value = settings[property];
-            }
+            schema.properties[property].value = settings[property];
           }
         } else if (schema.properties[property].type !== JsonType.object && typeof schema.properties[property].default !== 'undefined') {
           if (!fromSchema) {
             schema.properties[property].value = schema.properties[property].default;
           }
         } else {
-          console.warn('Property \'' + property + '\' not found in settings.');
+          console.warn(`Property '${ property }' not found in settings.`);
         }
       }
     }
@@ -151,11 +165,9 @@ export class SettingsStore {
    * Initiates the update of the values in the schema object from the settings object.
    */
   private updateSchemaSettingsObject(): void {
-    this.schemaMap.forEach(schema => {
+    this.schemaMap.forEach((schema) => {
       if (this.settings.get(schema.key)) {
-        schema.path = schema.title.toLowerCase().replace(/\s+(.)/g, (match, group) => {
-          return group.toUpperCase();
-        });
+        schema.path = schema.title.toLowerCase().replace(/\s+(.)/g, (match, group) => group.toUpperCase());
         if (schema.type === JsonType.object) {
           this.copyValues(schema, this.settings.get(schema.key), schema.path);
         } else {
@@ -165,18 +177,22 @@ export class SettingsStore {
     });
 
     this.unchangedSchemaMap = new Map<string, JsonNode>();
-    this.schemaMap.forEach((value, key) => { this.unchangedSchemaMap.set(key, JSON.parse(JSON.stringify(value))); });
+    this.schemaMap.forEach((value, key) => {
+      this.unchangedSchemaMap.set(key, JSON.parse(JSON.stringify(value)));
+    });
   }
 
   /**
    * Parses the given array of JSON strings of schema objects and returns a map of schema objects.
    * @param schemaList The array containing the JSON strings of schema objects.
    */
+  // TODO:
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private parseSchemaList(schemaList: any): Map<string, JsonNode> {
     const schemaMap = new Map<string, JsonNode>();
 
     for (const key in schemaList) {
-      if (schemaList.hasOwnProperty(key)) {
+      if (Object.prototype.hasOwnProperty.call(schemaList, key)) {
         const schema = JSON.parse(schemaList[key]);
         schema.key = key;
         schemaMap.set(schema.key, schema);

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { BaseContainerService } from './base-container.service';
 
 export class HorizontalContainerService extends BaseContainerService {

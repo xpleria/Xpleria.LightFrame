@@ -1,49 +1,8 @@
-import { Subscription } from "rxjs";
-import { EventEmitter } from "../event-emitter";
-import { EventSubscriptionService } from "./event-subscription.service";
-
-/**
- * An enum for focus events.
- */
-export enum DragEventType {
-  DragEnter = 'dragenter',
-  DragLeave = 'dragleave',
-  DragOver = 'dragover',
-  Drop = 'drop'
-}
-
-/**
- * An enum for focus events.
- */
-export enum FocusEventType {
-  Blur = 'blur',
-  Focus = 'focus'
-}
-
-/**
- * An enum for keyboard events.
- */
-export enum KeyboardEventType {
-  KeyDown = 'keydown',
-  KeyPress = 'keypress',
-  KeyUp = 'keyup'
-}
-
-/**
- * An enum for mouse events.
- */
-export enum MouseEventType {
-  Click = 'click',
-  ContextMenu = 'contextmenu',
-  DbClick = 'dbclick',
-  MouseDown = 'mousedown',
-  MouseEnter = 'mouseenter',
-  MouseLeave = 'mouseleave',
-  MouseMove = 'mousemove',
-  MouseOver = 'mouseover',
-  MouseOut = 'mouseout',
-  MouseUp = 'mouseup'
-}
+/* eslint-disable no-unused-vars */
+/* eslint-disable no-shadow */
+import { Subscription } from 'rxjs';
+import { EventEmitter } from '../event-emitter';
+import { EventSubscriptionService } from './event-subscription.service';
 
 /**
  * A service that manages mouse, keyboard and focus events gloabally.
@@ -91,7 +50,7 @@ export class EventManagerService implements EventSubscriptionService {
     if (this.dragEventEmitters.has(eventType)) {
       this.dragEventEmitters.get(eventType)?.next(event);
     } else {
-      console.error('Cannot fire \'' + eventType + '\' under drag events. Event is not supported!');
+      console.error(`Cannot fire '${ eventType }' under drag events. Event is not supported!`);
     }
   }
 
@@ -104,7 +63,7 @@ export class EventManagerService implements EventSubscriptionService {
     if (this.focusEventEmitters.has(eventType)) {
       this.focusEventEmitters.get(eventType)?.next(event);
     } else {
-      console.error('Cannot fire \'' + eventType + '\' under focus events. Event is not supported!');
+      console.error(`Cannot fire '${ eventType }' under focus events. Event is not supported!`);
     }
   }
 
@@ -117,7 +76,7 @@ export class EventManagerService implements EventSubscriptionService {
     if (this.keyboardEventEmitters.has(eventType)) {
       this.keyboardEventEmitters.get(eventType)?.next(event);
     } else {
-      console.error('Cannot fire \'' + eventType + '\' under keyboard events. Event is not supported!');
+      console.error(`Cannot fire '${ eventType }' under keyboard events. Event is not supported!`);
     }
   }
 
@@ -130,7 +89,7 @@ export class EventManagerService implements EventSubscriptionService {
     if (this.mouseEventEmitters.has(eventType)) {
       this.mouseEventEmitters.get(eventType)?.next(event);
     } else {
-      console.error('Cannot fire \'' + eventType + '\' under mouse events. Event is not supported!');
+      console.error(`Cannot fire '${ eventType }' under mouse events. Event is not supported!`);
     }
   }
 
@@ -169,4 +128,47 @@ export class EventManagerService implements EventSubscriptionService {
   public subscribeMouseEvent(eventType: MouseEventType, method: (event: MouseEvent) => void): Subscription | undefined {
     return this.mouseEventEmitters.get(eventType)?.subscribe(method);
   }
+}
+
+/**
+ * An enum for focus events.
+ */
+export enum DragEventType {
+  DragEnter = 'dragenter',
+  DragLeave = 'dragleave',
+  DragOver = 'dragover',
+  Drop = 'drop'
+}
+
+/**
+ * An enum for focus events.
+ */
+export enum FocusEventType {
+  Blur = 'blur',
+  Focus = 'focus'
+}
+
+/**
+ * An enum for keyboard events.
+ */
+export enum KeyboardEventType {
+  KeyDown = 'keydown',
+  KeyPress = 'keypress',
+  KeyUp = 'keyup'
+}
+
+/**
+ * An enum for mouse events.
+ */
+export enum MouseEventType {
+  Click = 'click',
+  ContextMenu = 'contextmenu',
+  DbClick = 'dbclick',
+  MouseDown = 'mousedown',
+  MouseEnter = 'mouseenter',
+  MouseLeave = 'mouseleave',
+  MouseMove = 'mousemove',
+  MouseOver = 'mouseover',
+  MouseOut = 'mouseout',
+  MouseUp = 'mouseup'
 }

@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable no-magic-numbers */
 import { Subscription } from 'rxjs';
 import { EventEmitter } from '../core/event-emitter';
 import { MouseEventType } from '../core/services/event-manager.service';
@@ -26,22 +28,23 @@ export class ElementResizer {
   }
 
   public set value(value: number) {
-    if (value < this.min) {
+    let cappedValue = value;
+    if (cappedValue < this.min) {
       if (this.internal === this.min) {
         return;
       }
 
-      value = this.min;
-    } else if (value > this.max) {
+      cappedValue = this.min;
+    } else if (cappedValue > this.max) {
       if (this.internal === this.max) {
         return;
       }
 
-      value = this.max;
+      cappedValue = this.max;
     }
 
-    this.internal = value;
-    this.updated.next(value);
+    this.internal = cappedValue;
+    this.updated.next(cappedValue);
   }
 
   constructor(protected eventSubscriptionService: EventSubscriptionService, public inverse = false, public vertical = true) {
@@ -72,8 +75,8 @@ export class ElementResizer {
     this.screenX = event.screenX;
     this.screenY = event.screenY;
     this.startValue = this.value;
-    this.mouseMoveSubscription = this.eventSubscriptionService.subscribeMouseEvent(MouseEventType.MouseMove, (event) => this.mouseMoveHandler(event));
-    this.mouseUpSubscription = this.eventSubscriptionService.subscribeMouseEvent(MouseEventType.MouseUp, (event) => this.mouseUpHandler(event));
+    this.mouseMoveSubscription = this.eventSubscriptionService.subscribeMouseEvent(MouseEventType.MouseMove, (e) => this.mouseMoveHandler(e));
+    this.mouseUpSubscription = this.eventSubscriptionService.subscribeMouseEvent(MouseEventType.MouseUp, (e) => this.mouseUpHandler(e));
     this.oldBodyCursor = document.body.style.cursor;
     if (this.vertical) {
       document.body.style.cursor = 'row-resize';
@@ -82,6 +85,7 @@ export class ElementResizer {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   protected mouseUpHandler(event: MouseEvent): void {
     if (!this.isMouseDown) {
       return;
@@ -97,7 +101,7 @@ export class ElementResizer {
     if (!this.throttleTimeoutId) {
       this.throttleTimeoutId = setTimeout(() => {
         const delta = this.vertical ? this.eventScreenY - this.screenY : this.eventScreenX - this.screenX;
-        this.value = this.startValue + (delta * (this.inverse ? -1 : 1));
+        this.value = this.startValue + delta * (this.inverse ? -1 : 1);
         this.throttleTimeoutId = undefined;
       }, this.throttleTimeout);
     }

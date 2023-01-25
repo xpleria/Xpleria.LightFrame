@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Subscription } from 'rxjs';
 import { EventEmitter } from '../core/event-emitter';
 

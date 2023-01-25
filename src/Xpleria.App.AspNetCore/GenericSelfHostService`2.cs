@@ -67,7 +67,7 @@ namespace Xpleria.App.AspNetCore
         }
 
         /// <inheritdoc/>
-        protected override IContainer? InitApplication(IApplicationStartupConfig applicationStartupConfig)
+        protected override IContainer InitApplication(IApplicationStartupConfig applicationStartupConfig)
         {
             var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
             try
@@ -85,27 +85,24 @@ namespace Xpleria.App.AspNetCore
 
             if (this.devConfig.IpAddress is null || this.devConfig.Port == 0)
             {
-                this.Logger.Error($"Configure the IP Address and Port for the Self Host Application in {configFilePath}");
-                return null;
+                throw new ApplicationException($"Configure the IP Address and Port for the Self Host Application in {configFilePath}");
             }
 
             if (!IPAddress.TryParse(this.devConfig.IpAddress, out var _))
             {
-                this.Logger.Error($"Could not parse IP Address: {this.devConfig.IpAddress}");
-                return null;
+                throw new ApplicationException($"Could not parse IP Address: {this.devConfig.IpAddress}");
             }
 
             if (this.devConfig.Port is < 1 or > 65535)
             {
-                this.Logger.Error($"Invalid Port Number: {this.devConfig.Port}");
-                return null;
+                throw new ApplicationException($"Invalid Port Number: {this.devConfig.Port}");
             }
 
             var url = "http://" + this.devConfig.IpAddress + ":" + this.devConfig.Port;
 
             this.host = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, this.ConfigureContainer, this.Configure);
             this.Application = this.host.Services.GetService<TApplication>();
-            return this.host.Services.GetService<IContainer>();
+            return this.host.Services.GetService<IContainer>() ?? throw new ApplicationException("Could not fetch container.");
         }
     }
 }

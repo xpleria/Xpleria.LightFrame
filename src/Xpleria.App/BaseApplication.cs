@@ -187,9 +187,10 @@ namespace Xpleria.App
             }
 
             var updated = false;
-            if (userSettingsContainer.List.ContainsKey(assemblyQualifiedName))
+            var key = char.ToLowerInvariant(assemblyQualifiedName[0]) + assemblyQualifiedName[1..];
+            if (userSettingsContainer.List.ContainsKey(key))
             {
-                componentConfig.UserSettings = userSettingsContainer.List[assemblyQualifiedName];
+                componentConfig.UserSettings = userSettingsContainer.List[key];
                 updated = true;
             }
             else if (!string.IsNullOrEmpty(componentConfig.UserSettings.Schema))
@@ -198,11 +199,11 @@ namespace Xpleria.App
                 var keysFound = userSettingsContainer.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
                 if (keysFound.Any())
                 {
-                    foreach (var key in keysFound)
+                    foreach (var k in keysFound)
                     {
-                        userSettingsContainer.List[assemblyQualifiedName] = userSettingsContainer.List[key];
-                        componentConfig.UserSettings = userSettingsContainer.List[key];
-                        userSettingsContainer.List.Remove(key);
+                        userSettingsContainer.List[key] = userSettingsContainer.List[k];
+                        componentConfig.UserSettings = userSettingsContainer.List[k];
+                        userSettingsContainer.List.Remove(k);
                     }
                 }
                 else
@@ -218,13 +219,14 @@ namespace Xpleria.App
             }
             else if (componentConfig.UserSettings.GetType().FullName != typeof(EmptyJsonConfig).FullName)
             {
+                var errorMessage = $"Cannot load user settings without a schema. Type: {componentConfig.UserSettings.GetType().FullName}";
                 if (logger != null)
                 {
-                    logger.LogError("Cannot load user settings without a schema. Type: {componentConfigFullName}", componentConfig.UserSettings.GetType().FullName);
+                    logger.LogError("{message}", errorMessage);
                 }
                 else
                 {
-                    Console.WriteLine("Cannot load user settings without a schema. Type: {0}", componentConfig.UserSettings.GetType().FullName);
+                    Console.WriteLine(errorMessage);
                 }
             }
 
@@ -272,7 +274,7 @@ namespace Xpleria.App
             {
                 return ImmutableDictionary<string, string>.Empty;
             }
- 
+
             return this.UserSettingsContainer.List.ToDictionary(item => item.Key, item => item.Value.Schema);
         }
 
@@ -567,13 +569,7 @@ namespace Xpleria.App
                 using var stream = File.OpenWrite(fileName);
                 using var writer = new StreamWriter(stream);
                 this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
-                writer.WriteLine(JsonConvert.SerializeObject(
-                    configContainer,
-                    Formatting.Indented,
-                    new JsonSerializerSettings
-                    {
-                        ReferenceLoopHandling = ReferenceLoopHandling.Serialize,
-                    }));
+                writer.WriteLine(JsonConvert.SerializeObject(configContainer, Formatting.Indented, JsonSettings.SerializerSettings));
             }
             catch (UnauthorizedAccessException e)
             {
@@ -627,7 +623,7 @@ namespace Xpleria.App
                 }
             }
 
-            this.UpdateConfigFile(@"Config\dev-config.json", this.DevConfigContainer);
+            this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigContainer);
         }
 
         private void UserSettings_ConfigUpdated(object? sender, ConfigUpdatedEventArgs eventArgs)
@@ -656,7 +652,7 @@ namespace Xpleria.App
                 }
             }
 
-            this.UpdateConfigFile(@"Config\user-settings.json", this.UserSettingsContainer);
+            this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsContainer);
         }
     }
 }
