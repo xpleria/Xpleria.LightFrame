@@ -38,6 +38,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "build", "build", "{957EED5A
 		build\common.prod.props = build\common.prod.props
 		build\common.props = build\common.props
 		build\common.test.props = build\common.test.props
+		build\stylecop.json = build\stylecop.json
 	EndProjectSection
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.App.AspNetCore.Topshelf", "src\Xpleria.App.AspNetCore.Topshelf\Xpleria.App.AspNetCore.Topshelf.csproj", "{51A863DA-F25F-4B4D-A4A6-2DCA2AE8F449}"
@@ -60,13 +61,13 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Cloud", "Cloud", "{E30655C1
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.Example.Web", "examples\Common\Xpleria.Example.Web\Xpleria.Example.Web.csproj", "{20C11906-7879-47CA-9DC1-470B473210C8}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Xpleria.Example.Module.SelfHost", "examples\SelfHost\Xpleria.Example.Module.SelfHost\Xpleria.Example.Module.SelfHost.csproj", "{8603B7C5-57A1-4E6D-B40F-43FC5C3A6383}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.Example.Module.SelfHost", "examples\SelfHost\Xpleria.Example.Module.SelfHost\Xpleria.Example.Module.SelfHost.csproj", "{8603B7C5-57A1-4E6D-B40F-43FC5C3A6383}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Xpleria.Example.Module.Abstractions", "examples\Common\Xpleria.Example.Module.Abstractions\Xpleria.Example.Module.Abstractions.csproj", "{974892EB-30E4-48C9-9BBC-1C6B1A081488}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.Example.Module.Abstractions", "examples\Common\Xpleria.Example.Module.Abstractions\Xpleria.Example.Module.Abstractions.csproj", "{974892EB-30E4-48C9-9BBC-1C6B1A081488}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Xpleria.Example.Module.Cloud", "examples\Cloud\Xpleria.Example.Module.Cloud\Xpleria.Example.Module.Cloud.csproj", "{7FF253B7-A05A-43A8-9D4B-38C959442FE0}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.Example.Module.Cloud", "examples\Cloud\Xpleria.Example.Module.Cloud\Xpleria.Example.Module.Cloud.csproj", "{7FF253B7-A05A-43A8-9D4B-38C959442FE0}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Xpleria.Example.Cloud", "examples\Cloud\Xpleria.Example.Cloud\Xpleria.Example.Cloud.csproj", "{648E4850-1819-4971-979D-468E94361B3A}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.Example.Cloud", "examples\Cloud\Xpleria.Example.Cloud\Xpleria.Example.Cloud.csproj", "{648E4850-1819-4971-979D-468E94361B3A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

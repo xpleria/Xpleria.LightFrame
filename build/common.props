@@ -19,6 +19,10 @@
 		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 	</PropertyGroup>
 
+	<ItemGroup>
+		<AdditionalFiles Include="$(MSBuildThisFileDirectory)/stylecop.json" />
+	</ItemGroup>
+
 	<PropertyGroup Label="Package versions used">
 		<LamarPkgVer>[6.0.0]</LamarPkgVer>
 		<MicrosoftCodeAnalysisNetAnalyzersPkgVer>[6.0.0]</MicrosoftCodeAnalysisNetAnalyzersPkgVer>
