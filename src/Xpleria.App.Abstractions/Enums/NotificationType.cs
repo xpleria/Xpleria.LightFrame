@@ -3,31 +3,31 @@
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
-namespace Xpleria.App
+
+namespace Xpleria.App;
+
+/// <summary>
+/// An enum that defines notification types.
+/// </summary>
+public enum NotificationType
 {
     /// <summary>
-    /// An enum that defines notification types.
+    /// Error notification type.
     /// </summary>
-    public enum NotificationType
-    {
-        /// <summary>
-        /// Error notification type.
-        /// </summary>
-        Error,
+    Error,
 
-        /// <summary>
-        /// Info notification type.
-        /// </summary>
-        Info,
+    /// <summary>
+    /// Info notification type.
+    /// </summary>
+    Info,
 
-        /// <summary>
-        /// Success notification type.
-        /// </summary>
-        Success,
+    /// <summary>
+    /// Success notification type.
+    /// </summary>
+    Success,
 
-        /// <summary>
-        /// Warning notification type.
-        /// </summary>
-        Warning,
-    }
+    /// <summary>
+    /// Warning notification type.
+    /// </summary>
+    Warning,
 }

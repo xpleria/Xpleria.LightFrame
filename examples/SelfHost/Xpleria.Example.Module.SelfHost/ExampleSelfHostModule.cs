@@ -4,7 +4,9 @@ using Lamar;
 using Microsoft.Extensions.Logging;
 using Xpleria.App.AspNetCore;
 using Xpleria.App.AspNetCore.Settings;
+using Xpleria.App.Config;
 using Xpleria.Example.Module.Abstractions;
+using Xpleria.Example.Module.SelfHost.Config;
 using Xpleria.Example.Web;
 
 public class ExampleSelfHostModule : SelfHostModule<IExamplePlugin>
@@ -13,6 +15,8 @@ public class ExampleSelfHostModule : SelfHostModule<IExamplePlugin>
         : base("Example Self Host Module", applicationContainer, logger)
     {
     }
+
+    public override IComponentConfig ComponentConfig { get; protected set; } = new ComponentConfig<ExampleDevConfig, EmptyJsonConfig>();
 
     protected override void ConfigureSettings(IAspNetCoreSettings aspNetCoreSettings)
     {

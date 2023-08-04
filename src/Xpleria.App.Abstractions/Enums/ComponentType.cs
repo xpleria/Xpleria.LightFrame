@@ -3,26 +3,26 @@
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
-namespace Xpleria.App
+
+namespace Xpleria.App;
+
+/// <summary>
+/// The enum that defines the types of components.
+/// </summary>
+public enum ComponentType
 {
     /// <summary>
-    /// The enum that defines the types of components.
+    /// An application component.
     /// </summary>
-    public enum ComponentType
-    {
-        /// <summary>
-        /// An application component.
-        /// </summary>
-        Application,
+    Application,
 
-        /// <summary>
-        /// A module component.
-        /// </summary>
-        Module,
+    /// <summary>
+    /// A module component.
+    /// </summary>
+    Module,
 
-        /// <summary>
-        /// A plugin component.
-        /// </summary>
-        Plugin,
-    }
+    /// <summary>
+    /// A plugin component.
+    /// </summary>
+    Plugin,
 }

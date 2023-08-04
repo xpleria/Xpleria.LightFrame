@@ -3,30 +3,30 @@
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
-namespace Xpleria.App.AspNetCore
+
+namespace Xpleria.App.AspNetCore;
+
+using Microsoft.AspNetCore.Builder;
+using Xpleria.App.AspNetCore.Settings;
+
+/// <summary>
+/// An interface that defines an Application object.
+/// </summary>
+public interface ISelfHostApplication : IApplication
 {
-    using Microsoft.AspNetCore.Builder;
-    using Xpleria.App.AspNetCore.Settings;
+    /// <summary>
+    /// Gets the ASP Net Core settings of the component.
+    /// </summary>
+    IAspNetCoreSettings? AspNetCoreSettings { get; }
 
     /// <summary>
-    /// An interface that defines an Application object.
+    /// Gets the self-host settings of the component.
     /// </summary>
-    public interface ISelfHostApplication : IApplication
-    {
-        /// <summary>
-        /// Gets the ASP Net Core settings of the component.
-        /// </summary>
-        IAspNetCoreSettings? AspNetCoreSettings { get; }
+    ISelfHostSettings? SelfHostSettings { get; }
 
-        /// <summary>
-        /// Gets the self-host settings of the component.
-        /// </summary>
-        ISelfHostSettings? SelfHostSettings { get; }
-
-        /// <summary>
-        /// Configures the ASP.NET Core Web Host.
-        /// </summary>
-        /// <param name="app">Configures the application.</param>
-        void ConfigureApp(IApplicationBuilder app);
-    }
+    /// <summary>
+    /// Configures the ASP.NET Core Web Host.
+    /// </summary>
+    /// <param name="app">Configures the application.</param>
+    void ConfigureApp(IApplicationBuilder app);
 }

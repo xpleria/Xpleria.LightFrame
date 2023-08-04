@@ -3,36 +3,42 @@
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
-namespace Xpleria.App
+
+namespace Xpleria.App;
+
+using System.Collections.Generic;
+using Mono.Options;
+
+/// <summary>
+/// The interface for an Application Module.
+/// </summary>
+public interface IModule : IComponent
 {
-    using System.Collections.Generic;
+    /// <summary>
+    /// Gets the command line options.
+    /// </summary>
+    OptionSet CommandLineOptions { get; }
 
     /// <summary>
-    /// The interface for an Application Module.
+    /// Gets a value indicating whether the module is enabled or not.
     /// </summary>
-    public interface IModule : IComponent
-    {
-        /// <summary>
-        /// Gets a value indicating whether the module is enabled or not.
-        /// </summary>
-        bool IsEnabled { get; }
+    bool IsEnabled { get; }
 
-        /// <summary>
-        /// Disables the module and all its plugins. The web host (if any) remains running.
-        /// </summary>
-        /// <returns>Returns true if disabling the module was successful.</returns>
-        bool Disable();
+    /// <summary>
+    /// Disables the module and all its plugins. The web host (if any) remains running.
+    /// </summary>
+    /// <returns>Returns true if disabling the module was successful.</returns>
+    bool Disable();
 
-        /// <summary>
-        /// Enables the module and all its plugins.
-        /// </summary>
-        /// <returns>Returns true if enabling the module was successful.</returns>
-        bool Enable();
+    /// <summary>
+    /// Enables the module and all its plugins.
+    /// </summary>
+    /// <returns>Returns true if enabling the module was successful.</returns>
+    bool Enable();
 
-        /// <summary>
-        /// Gets the list of loaded plugins.
-        /// </summary>
-        /// <returns>The list of loaded plugins.</returns>
-        IList<IPlugin> GetLoadedPlugins();
-    }
+    /// <summary>
+    /// Gets the list of loaded plugins.
+    /// </summary>
+    /// <returns>The list of loaded plugins.</returns>
+    IList<IPlugin> GetLoadedPlugins();
 }

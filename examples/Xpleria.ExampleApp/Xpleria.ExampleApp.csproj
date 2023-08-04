@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Xpleria.App.Topshelf\Xpleria.App.Topshelf.csproj" />
+    <ProjectReference Include="..\SelfHost\Xpleria.Example.Module.SelfHost\Xpleria.Example.Module.SelfHost.csproj" />
   </ItemGroup>
 
 </Project>

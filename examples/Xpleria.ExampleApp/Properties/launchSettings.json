@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Xpleria.ExampleApp": {
+      "commandName": "Project",
+      "commandLineArgs": "-c=constants-x.json --instance=debug"
+    }
+  }
+}

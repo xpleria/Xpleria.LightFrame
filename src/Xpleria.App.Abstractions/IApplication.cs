@@ -3,16 +3,16 @@
 //   Copyright (c) 2021 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
-namespace Xpleria.App
+
+namespace Xpleria.App;
+
+/// <summary>
+/// An interface that defines an Application object.
+/// </summary>
+public interface IApplication : IComponent
 {
     /// <summary>
-    /// An interface that defines an Application object.
+    /// Blocks the calling thread until initialization is complete.
     /// </summary>
-    public interface IApplication : IComponent
-    {
-        /// <summary>
-        /// Blocks the calling thread until initialization is complete.
-        /// </summary>
-        void WaitForInitialization();
-    }
+    void WaitForInitialization();
 }

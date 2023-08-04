@@ -1,11 +1,20 @@
-﻿namespace Xpleria.App;
+﻿// -------------------------------------------------------------------------------
+// <copyright file="ServiceFactory.cs" company="Xpleria.com">
+//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.App;
 
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Lamar;
+using Microsoft.Extensions.DependencyInjection;
+using Mono.Options;
 using Topshelf;
 using Topshelf.Runtime.DotNetCore;
+using Xpleria.App.CommandLine;
 using Xpleria.App.Enums;
 using Xpleria.App.Logging;
 using Xpleria.App.Reflection;
@@ -14,17 +23,42 @@ using Xpleria.App.Service;
 /// <summary>
 /// A static class used to run an application as a Service using Topshelf.
 /// </summary>
-public class ServiceFactory
+public static class ServiceFactory
 {
+    /// <summary>
+    /// Gets the Topshelf command line args.
+    /// </summary>
+    public static OptionSet TopshelfArgs { get; } = new OptionSet()
+    {
+        { "topshelf-args=", "The command line arguments for Topshelf. See\nhttp://docs.topshelf-project.com/en/latest/overview/commandline.html", value => { } },
+    };
+
+    /// <summary>
+    /// Gets the Topshelf command line arguments string.
+    /// </summary>
+    /// <param name="args">The command line arguments passed when starting the application. <see cref="Environment.GetCommandLineArgs"/>.</param>
+    /// <returns>Topshelf command line arguments string.</returns>
+    public static string GetTopshelfArgs(string[] args)
+    {
+        var topshelfArgs = string.Empty;
+        new OptionSet()
+        {
+            { "topshelf-args=", "The command line arguments for Topshelf. See http://docs.topshelf-project.com/en/latest/overview/commandline.html", value => topshelfArgs = value },
+        }.Parse(args);
+
+        return topshelfArgs;
+    }
+
     /// <summary>
     /// Starts the service. This call is blocking.
     /// </summary>
     /// <typeparam name="TService">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TService : class, IService, new()
     {
         NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
@@ -55,19 +89,27 @@ public class ServiceFactory
                 configure.Service<TService>(s =>
                 {
                     s.ConstructUsing(() => new TService());
-                    s.WhenStarted((service) => service.OnStart(serviceInfo, hostingEnvironment, onContainerCreate));
+                    s.WhenStarted((service) => service.OnStart(serviceInfo, hostingEnvironment, ConfigureServices, onContainerCreate));
                     s.WhenStopped((service) => service.OnStop());
                 });
 
                 configure.SetDescription(serviceInfo.Description);
                 configure.SetDisplayName(serviceInfo.DisplayName);
                 configure.SetServiceName(serviceInfo.Name);
+
+                configure.ApplyCommandLine(GetTopshelfArgs(Environment.GetCommandLineArgs()));
             });
         }
         catch (Exception e)
         {
             logger.Error(e.Message);
             throw;
+        }
+
+        void ConfigureServices(ServiceRegistry services)
+        {
+            services.AddSingleton<IOptionsContainer, TopshelfOptions>();
+            configureServices?.Invoke(services);
         }
     }
 
@@ -77,24 +119,26 @@ public class ServiceFactory
     /// <typeparam name="TApplication">The type of application.</typeparam>
     /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void Run<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TApplication : BaseApplication, new()
     {
-        Run<GenericService<TApplication>>(serviceInfo, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        Run<GenericService<TApplication>>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 
     /// <summary>
     /// Starts the service.
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
-        Run<ApplicationService>(serviceInfo, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        Run<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 }
