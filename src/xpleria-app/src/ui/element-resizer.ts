@@ -2,8 +2,8 @@
 /* eslint-disable no-magic-numbers */
 import { Subscription } from 'rxjs';
 import { EventEmitter } from '../core/event-emitter';
-import { MouseEventType } from '../core/services/event-manager.service';
-import { EventSubscriptionService } from '../core/services/event-subscription.service';
+import { MouseEventType } from '../services/event-manager.service';
+import { EventSubscriptionService } from '../services/event-subscription.service';
 
 export class ElementResizer {
   protected internal = 260;

@@ -1,7 +1,7 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable no-shadow */
 import { Subscription } from 'rxjs';
-import { EventEmitter } from '../event-emitter';
+import { EventEmitter } from '../core/event-emitter';
 import { EventSubscriptionService } from './event-subscription.service';
 
 /**

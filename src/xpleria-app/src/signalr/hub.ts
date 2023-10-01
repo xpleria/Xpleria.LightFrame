@@ -1,7 +1,7 @@
 /* eslint-disable no-magic-numbers */
 import { HubConnection, HubConnectionState, HubConnectionBuilder, IHttpConnectionOptions, LogLevel } from '@microsoft/signalr';
 import { Subscription } from 'rxjs';
-import { EventEmitter } from './event-emitter';
+import { EventEmitter } from '../core/event-emitter';
 
 export class Hub {
   protected autoReconnectInternal: boolean;

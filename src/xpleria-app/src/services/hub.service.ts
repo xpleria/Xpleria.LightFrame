@@ -1,7 +1,7 @@
 import { LogLevel, HubConnectionState, IHttpConnectionOptions } from '@microsoft/signalr';
-import { Hub } from '../hub';
+import { Hub } from '../signalr/hub';
 import { BaseService } from './base.service';
-import { EventEmitter } from '../event-emitter';
+import { EventEmitter } from '../core/event-emitter';
 import { Subscription } from 'rxjs';
 
 export class HubService extends BaseService {

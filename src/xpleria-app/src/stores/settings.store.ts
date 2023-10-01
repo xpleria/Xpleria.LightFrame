@@ -1,7 +1,7 @@
-import { JsonNode } from '../json-node';
-import { JsonType } from '../json-type';
+import { JsonNode } from '../json/json-node';
+import { JsonType } from '../json/json-type';
 import { Subscription } from 'rxjs';
-import { EventEmitter } from '../event-emitter';
+import { EventEmitter } from '../core/event-emitter';
 
 export class SettingsStore {
   private settingsUpdated = new EventEmitter<string>();

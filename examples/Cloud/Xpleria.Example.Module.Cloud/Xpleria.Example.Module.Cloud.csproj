@@ -9,7 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Xpleria.App.Cloud\Xpleria.App.Cloud.csproj" />
     <ProjectReference Include="..\..\Common\Xpleria.Example.Module.Abstractions\Xpleria.Example.Module.Abstractions.csproj" />
-    <ProjectReference Include="..\..\Common\Xpleria.Example.Web\Xpleria.Example.Web.csproj" />
+    <ProjectReference Include="..\..\Web\Xpleria.Example.Web\Xpleria.Example.Web.csproj" />
   </ItemGroup>
 
 </Project>

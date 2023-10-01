@@ -1,16 +1,16 @@
 import { BaseService } from './base.service';
-import { ConnectionHealthType } from '../connection-health-type';
+import { StateColor } from './state-color';
 import { Subscription } from 'rxjs';
-import { EventEmitter } from '../event-emitter';
+import { EventEmitter } from '../core/event-emitter';
 
 export class ServiceManagerService {
-  private appHealthInternal = ConnectionHealthType.Yellow;
-  private appHealthUpdated = new EventEmitter<ConnectionHealthType>();
+  private appHealthInternal = StateColor.Yellow;
+  private appHealthUpdated = new EventEmitter<StateColor>();
   private connections = 0;
 
   public services = new Array<BaseService>();
 
-  public get appHealth(): ConnectionHealthType {
+  public get appHealth(): StateColor {
     return this.appHealthInternal;
   }
 
@@ -25,7 +25,7 @@ export class ServiceManagerService {
     }, 0);
   }
 
-  public onAppHealthUpdated(callback: (appHealth: ConnectionHealthType) => void): Subscription {
+  public onAppHealthUpdated(callback: (appHealth: StateColor) => void): Subscription {
     return this.appHealthUpdated.subscribe(callback);
   }
 
@@ -37,6 +37,7 @@ export class ServiceManagerService {
     });
   }
 
+  // TODO: Use utils
   public sortArray(serviceArray: Array<BaseService>): void {
     serviceArray.sort((a, b) => {
       const nameA = a.name.toLowerCase();
@@ -70,11 +71,11 @@ export class ServiceManagerService {
 
   private updateAppHealth(): void {
     if (this.connections === this.services.length) {
-      this.appHealthInternal = ConnectionHealthType.Green;
+      this.appHealthInternal = StateColor.Green;
     } else if (this.connections === 0) {
-      this.appHealthInternal = ConnectionHealthType.Red;
+      this.appHealthInternal = StateColor.Red;
     } else {
-      this.appHealthInternal = ConnectionHealthType.Yellow;
+      this.appHealthInternal = StateColor.Yellow;
     }
 
     this.appHealthUpdated.next(this.appHealthInternal);

@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Xpleria.ExampleApp</RootNamespace>
+    <TargetFramework>net6.0</TargetFramework>
+
+	  <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Xpleria.App.Abstractions\Xpleria.App.Abstractions.csproj" />
+    <ProjectReference Include="..\..\..\src\Xpleria.App.Topshelf\Xpleria.App.Topshelf.csproj" />
+    <ProjectReference Include="..\..\SelfHost\Xpleria.Example.Module.SelfHost\Xpleria.Example.Module.SelfHost.csproj" />
+  </ItemGroup>
+
+</Project>
