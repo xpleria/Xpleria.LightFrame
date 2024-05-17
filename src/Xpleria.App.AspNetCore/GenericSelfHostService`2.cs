@@ -13,6 +13,7 @@ using Lamar;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Xpleria.App.AspNetCore.Config;
 using Xpleria.App.AspNetCore.DependencyInjection;
 using Xpleria.App.AspNetCore.Hosting;
@@ -29,7 +30,7 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     where TSelfHostDevConfig : SelfHostDevConfig, new()
 {
     private TSelfHostDevConfig? devConfig;
-    private IWebHost? host;
+    private IHost? host;
 
     /// <summary>
     /// The method that configures the web host.

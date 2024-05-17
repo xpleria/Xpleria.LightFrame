@@ -1,5 +1,5 @@
 // -------------------------------------------------------------------------------
-// <copyright file="InstanceOptions.cs" company="Xpleria.com">
+// <copyright file="BaseApplicationOptions.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------

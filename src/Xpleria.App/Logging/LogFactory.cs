@@ -19,7 +19,7 @@ public static class LogFactory
     /// <summary>
     /// Gets the default logger.
     /// </summary>
-    /// <typeparam name="TClass"></typeparam>
+    /// <typeparam name="TClass">The class for which the logger is required.</typeparam>
     /// <returns>The default logger.</returns>
     public static NLog.Logger GetLogger<TClass>() => NLog.LogManager.GetLogger(typeof(TClass).FullName);
 }

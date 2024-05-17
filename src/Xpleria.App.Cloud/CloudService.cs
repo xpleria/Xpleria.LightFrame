@@ -35,7 +35,7 @@ public static class CloudService
     {
         NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
         var logger = NLog.LogManager.GetCurrentClassLogger();
-        
+
         AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
         var service = new TService();

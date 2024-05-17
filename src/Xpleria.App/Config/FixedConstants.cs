@@ -5,10 +5,14 @@
 // -------------------------------------------------------------------------------
 
 namespace Xpleria.App.Config;
+
+/// <summary>
+/// The Fixed constants for the app framework.
+/// </summary>
 internal static class FixedConstants
 {
     /// <summary>
-    /// The base directory of the application.
+    /// Gets the base directory of the application.
     /// </summary>
     public static string BaseDirectory { get; } = AppDomain.CurrentDomain.BaseDirectory ?? $".{Path.DirectorySeparatorChar}";
 

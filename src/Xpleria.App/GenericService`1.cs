@@ -25,7 +25,7 @@ using Xpleria.App.Service;
 public class GenericService<TApplication> : IService<TApplication>, IDisposable
     where TApplication : class, IApplication, IApplicationContext
 {
-    private readonly ManualResetEvent initializationEvent = new (false);
+    private readonly ManualResetEvent initializationEvent = new(false);
     private readonly NLog.LogFactory logFactory;
     private IContainer? container;
     private IApplicationStartupConfig? applicationStartupConfig;

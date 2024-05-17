@@ -18,7 +18,7 @@ using Xpleria.App.Extensions;
 public abstract class AspNetCorePlugin : ConsolePlugin, IAspNetCorePlugin
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="ConsolePlugin"/> class.
+    /// Initializes a new instance of the <see cref="AspNetCorePlugin"/> class.
     /// </summary>
     /// <param name="pluginName">The name of the plugin.</param>
     /// <param name="applicationContainer">The IoC container of the application.</param>

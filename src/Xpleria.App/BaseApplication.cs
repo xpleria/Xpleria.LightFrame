@@ -27,7 +27,7 @@ using Xpleria.App.Service;
 /// </summary>
 public abstract class BaseApplication : IApplication, IApplicationContext
 {
-    private readonly ManualResetEvent initializationEvent = new (false);
+    private readonly ManualResetEvent initializationEvent = new(false);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BaseApplication"/> class

@@ -13,20 +13,16 @@ using Microsoft.Extensions.Logging;
 /// The abstract class for an application module.
 /// </summary>
 /// <typeparam name="TPlugin">The interface to be implemented by the module's plugins.</typeparam>
-public abstract class ConsoleModule<TPlugin> : BaseModule<TPlugin>, IModule
+/// <remarks>
+/// Initializes a new instance of the <see cref="ConsoleModule{TPlugin}"/> class.
+/// </remarks>
+/// <param name="moduleName">The name of the module.</param>
+/// <param name="logger">The logging service.</param>
+/// <param name="applicationContainer">The application's IoC Container.</param>
+public abstract class ConsoleModule<TPlugin>(string moduleName, IContainer applicationContainer, ILogger<ConsoleModule<TPlugin>> logger)
+    : BaseModule<TPlugin>(moduleName, applicationContainer, logger), IModule
     where TPlugin : IPlugin
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="BaseModule{TPluginType}"/> class.
-    /// </summary>
-    /// <param name="moduleName">The name of the module.</param>
-    /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public ConsoleModule(string moduleName, IContainer applicationContainer, ILogger<ConsoleModule<TPlugin>> logger)
-        : base(moduleName, applicationContainer, logger)
-    {
-    }
-
     /// <summary>
     /// The init method initiates the loading of the plugins and
     /// calls the <see cref="BaseModule{TPlugin}.ConfigureContainer(ServiceRegistry)"/> of the module

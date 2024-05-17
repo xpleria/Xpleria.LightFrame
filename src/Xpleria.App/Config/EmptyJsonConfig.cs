@@ -39,7 +39,7 @@ public class EmptyJsonConfig : JsonConfig, IJsonConfig
     /// It is assumed that the file is embedded in the given assembly.</param>
     /// <param name="assembly">The assembly in which the config file is embedded.</param>
     public EmptyJsonConfig(string fileName, Assembly assembly)
-        : base (fileName, assembly)
+        : base(fileName, assembly)
     {
     }
 }

@@ -14,7 +14,7 @@ using System.Diagnostics;
 public class ServiceInfo : IServiceInfo
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BaseApplication"/> class
+    /// Initializes a new instance of the <see cref="ServiceInfo"/> class.
     /// </summary>
     public ServiceInfo()
     {
@@ -24,7 +24,7 @@ public class ServiceInfo : IServiceInfo
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="BaseApplication"/> class
+    /// Initializes a new instance of the <see cref="ServiceInfo"/> class.
     /// </summary>
     /// <param name="description">The description of the service.</param>
     /// <param name="displayName">The display name of the service.</param>
@@ -49,5 +49,5 @@ public class ServiceInfo : IServiceInfo
     /// Gets the default service info object for the process.
     /// </summary>
     /// <returns>Returns the default service info object for the process.</returns>
-    public static ServiceInfo Default() => new ();
+    public static ServiceInfo Default() => new();
 }

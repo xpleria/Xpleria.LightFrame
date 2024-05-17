@@ -14,7 +14,7 @@ public class JsonSettings
     /// <summary> Gets the serializer settings. </summary>
     /// <value> The serializer settings. </value>
     public static JsonSerializerSettings SerializerSettings =>
-        new ()
+        new()
         {
             Formatting = Formatting.None,
             NullValueHandling = NullValueHandling.Ignore,

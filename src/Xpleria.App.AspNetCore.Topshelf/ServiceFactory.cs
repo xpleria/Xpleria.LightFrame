@@ -1,4 +1,10 @@
-﻿namespace Xpleria.App.AspNetCore;
+﻿// -------------------------------------------------------------------------------
+// <copyright file="ServiceFactory.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.App.AspNetCore;
 
 using Lamar;
 using Xpleria.App.Enums;

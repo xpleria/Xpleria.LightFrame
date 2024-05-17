@@ -30,7 +30,7 @@ public static class Constants
     public static string ApplicationUserSettingsFileName => ConstantsInternal.ApplicationUserSettingsFileName;
 
     /// <summary>
-    /// The base directory of the application.
+    /// Gets the base directory of the application.
     /// </summary>
     public static string BaseDirectory => FixedConstants.BaseDirectory;
 

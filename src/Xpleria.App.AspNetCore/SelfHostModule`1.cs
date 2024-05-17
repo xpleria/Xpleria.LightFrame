@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xpleria.App.AspNetCore.Extensions;
 using Xpleria.App.AspNetCore.Hosting;
@@ -54,7 +55,7 @@ public abstract class SelfHostModule<TPlugin> : BaseAspNetCoreModule<TPlugin>, I
     /// <summary>
     /// Gets the web host object.
     /// </summary>
-    protected IWebHost? Host { get; private set; }
+    protected IHost? Host { get; private set; }
 
     /// <inheritdoc/>
     public sealed override void Init()

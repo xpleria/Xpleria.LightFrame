@@ -10,6 +10,7 @@ using System.Threading;
 using Lamar;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xpleria.App.AspNetCore;
 using Xpleria.App.Cloud.Hosting;
@@ -50,16 +51,22 @@ public abstract class CloudModule<TPlugin> : BaseAspNetCoreModule<TPlugin>, IClo
     /// <summary>
     /// Gets the ASP .Net Core host object.
     /// </summary>
-    protected IWebHost? Host { get; private set; }
+    protected IHost? Host { get; private set; }
 
-    /// <inheritdoc/>
-    public void ConfigureApp(IApplicationBuilder app)
+    /// <summary>
+    /// Configures the application.
+    /// </summary>
+    /// <param name="applicationBuilder">The application builder.</param>
+    public void ConfigureApp(IApplicationBuilder applicationBuilder)
     {
-        this.ConfigureAppInternal(app);
+        this.ConfigureAppInternal(applicationBuilder);
         this.webHostStartedEvent.Set();
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Configures the services.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
     public void ConfigureServices(ServiceRegistry services)
     {
         this.ConfigureServicesInternal(services);
