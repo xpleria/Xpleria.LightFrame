@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="IService`1.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 

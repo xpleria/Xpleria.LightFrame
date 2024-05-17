@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="DefaultConfiguration.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -113,7 +113,7 @@ public static class DefaultConfiguration
         {
             services?.Scan(_ =>
             {
-                _.AssembliesFromPath(folder);
+                _.AssembliesFromPath(folder, (assembly) => assembly.FullName?.StartsWith("Microsoft") == false);
                 _.Convention<SingletonRegistrationConvention<TType>>();
             });
         }

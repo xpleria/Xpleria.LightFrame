@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="SelfHost.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -17,6 +17,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Xpleria.App;
 using Xpleria.App.Enums;
 using Xpleria.App.Service;
@@ -26,6 +28,33 @@ using Xpleria.App.Service;
 /// </summary>
 public static class SelfHost
 {
+    private static Action<IWebHostBuilder> CreateWebHostConfigurator(Uri url, HostingEnvironmentType hostingEnvironment, Action<IApplicationBuilder> configure, Action<KestrelServerOptions> options, Action<IWebHostBuilder>? configureHost = null)
+    {
+        return builder =>
+        {
+            configureHost?.Invoke(builder);
+            builder.UseUrls(url.ToString())
+                .ConfigureLogging(options => options.ClearProviders())
+                .UseKestrel(options)
+                .Configure(configure)
+                .UseEnvironment(hostingEnvironment.ToString());
+        };
+    }
+
+    private static Action<IWebHostBuilder> CreateWebHostConfigurator<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions> options, Action<IWebHostBuilder>? configureHost = null)
+        where TStartup : class
+    {
+        return builder =>
+        {
+            configureHost?.Invoke(builder);
+            builder.UseUrls(url.ToString())
+                .ConfigureLogging(options => options.ClearProviders())
+                .UseKestrel(options)
+                .UseStartup<TStartup>()
+                .UseEnvironment(hostingEnvironment.ToString());
+        };
+    }
+
     /// <summary>
     /// Runs the ASP .Net Core web host.
     /// </summary>
@@ -35,7 +64,7 @@ public static class SelfHost
     /// <param name="options">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
         where TStartup : class
     {
         if (url is null)
@@ -48,14 +77,10 @@ public static class SelfHost
         options ??= (o) => { };
         try
         {
-            var webHostBuilder = new WebHostBuilder()
+            var webHostBuilder = Host.CreateDefaultBuilder()
                 .UseLamar()
-                .UseUrls(url.ToString())
-                .UseKestrel(options)
-                .UseStartup<TStartup>()
+                .ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(url, hostingEnvironment, options, configureHost))
                 .UseEnvironment(hostingEnvironment.ToString());
-
-            configureHost?.Invoke(webHostBuilder);
 
             var host = webHostBuilder.Build();
             host.RunAsync();
@@ -93,10 +118,10 @@ public static class SelfHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <param name="cancellationToken">The cancellation tokenof the application.</param>
-    /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
+    /// <param name="options">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
     {
         if (url is null)
         {
@@ -105,17 +130,13 @@ public static class SelfHost
 
         var logger = NLog.LogManager.GetCurrentClassLogger();
 
-        kestrelServerOptions ??= (o) => { };
+        options ??= (o) => { };
         try
         {
-            var webHostBuilder = new WebHostBuilder()
-                .UseLamar((context, services) => configureServices(services))
-                .UseUrls(url.ToString())
-                .UseKestrel(kestrelServerOptions)
-                .Configure(configure)
+            var webHostBuilder = new HostBuilder()
+                .UseLamar(configureServices)
+                .ConfigureWebHost(CreateWebHostConfigurator(url, hostingEnvironment, configure, options, configureHost))
                 .UseEnvironment(hostingEnvironment.ToString());
-
-            configureHost?.Invoke(webHostBuilder);
 
             var host = webHostBuilder.Build();
             host.RunAsync(cancellationToken);
@@ -155,7 +176,7 @@ public static class SelfHost
     /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync(Uri url, IApplicationContext applicationContext, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, IApplicationContext applicationContext, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
     {
         if (applicationContext is null)
         {
@@ -175,7 +196,7 @@ public static class SelfHost
     /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
     {
         if (applicationStartupConfig is null)
         {

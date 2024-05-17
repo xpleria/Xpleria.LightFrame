@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="BaseModule`1.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -64,7 +64,7 @@ public abstract class BaseModule<TPlugin> : IModule
     public string Icon => string.Empty;
 
     /// <inheritdoc/>
-    public virtual OptionSet CommandLineOptions { get; protected set; } = new OptionSet();
+    public virtual OptionSet CommandLineOptions { get; protected set; } = [];
 
     /// <summary>
     /// Gets the application context that holds the application IoC container.
@@ -74,7 +74,7 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <summary>
     /// Gets the list of plugins that weren't loaded due to conflicts.
     /// </summary>
-    protected IList<TPlugin> ConflictedPluginsList { get; } = new List<TPlugin>();
+    protected IList<TPlugin> ConflictedPluginsList { get; } = [];
 
     /// <summary>
     /// Gets or sets the module container.
@@ -84,12 +84,12 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <summary>
     /// Gets the list of plugins that failed to load.
     /// </summary>
-    protected IList<TPlugin> FailedPluginsList { get; } = new List<TPlugin>();
+    protected IList<TPlugin> FailedPluginsList { get; } = [];
 
     /// <summary>
     /// Gets the list of loaded plugins.
     /// </summary>
-    protected IList<TPlugin> LoadedPluginsList { get; } = new List<TPlugin>();
+    protected IList<TPlugin> LoadedPluginsList { get; } = [];
 
     /// <summary>
     /// Gets the logging service.
@@ -104,7 +104,7 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <summary>
     /// Gets the list of plugins that were scanned.
     /// </summary>
-    protected IList<TPlugin> ScannedPluginsList { get; } = new List<TPlugin>();
+    protected IList<TPlugin> ScannedPluginsList { get; } = [];
 
     /// <inheritdoc/>
     public bool Disable()
@@ -271,7 +271,7 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <returns>The list of conflicting plugins.</returns>
     protected virtual IEnumerable<TPlugin> IsPluginConflicted(TPlugin plugin)
     {
-        return new List<TPlugin>();
+        return [];
     }
 
     /// <summary>

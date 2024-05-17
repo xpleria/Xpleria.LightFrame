@@ -7,7 +7,7 @@ export class EventEmitter<TDataType> {
     this.subject = new Subject();
   }
 
-  public next(data?: TDataType): void {
+  public next(data: TDataType): void {
     this.subject.next(data);
   }
 

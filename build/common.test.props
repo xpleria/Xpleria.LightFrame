@@ -2,8 +2,9 @@
     <Import Project=".\common.props"/>
 
     <PropertyGroup>
-        <IsPackable>false</IsPackable>
+		<TargetFrameworks>net8.0</TargetFrameworks>
         <OutputType>Library</OutputType>
+		<IsPackable>false</IsPackable>
     </PropertyGroup>
 
     <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.UnitTest'))">

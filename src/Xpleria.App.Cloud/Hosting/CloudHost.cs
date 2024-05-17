@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="CloudHost.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -12,8 +12,10 @@ using Lamar;
 using Lamar.Microsoft.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Xpleria.App;
 using Xpleria.App.Enums;
 using Xpleria.App.Service;
@@ -23,23 +25,47 @@ using Xpleria.App.Service;
 /// </summary>
 public static class CloudHost
 {
+    private static Action<IWebHostBuilder> CreateWebHostConfigurator(HostingEnvironmentType hostingEnvironment, Action<IApplicationBuilder> configure, Action<IWebHostBuilder>? configureHost = null)
+    {
+        return builder =>
+        {
+            configureHost?.Invoke(builder);
+            builder.UseIIS()
+                .ConfigureLogging(options => options.ClearProviders())
+                .Configure(configure)
+                .UseEnvironment(hostingEnvironment.ToString());
+        };
+    }
+
+    private static Action<IWebHostBuilder> CreateWebHostConfigurator<TStartup>(HostingEnvironmentType hostingEnvironment, Action<IWebHostBuilder>? configureHost = null)
+        where TStartup : class
+    {
+        return builder =>
+        {
+            configureHost?.Invoke(builder);
+            builder.UseIIS()
+                .ConfigureLogging(options => options.ClearProviders())
+                .UseStartup<TStartup>()
+                .UseEnvironment(hostingEnvironment.ToString());
+        };
+    }
+
     /// <summary>
     /// Runs the ASP .Net Core web host.
     /// </summary>
     /// <typeparam name="TStartup">The startup class to be used.</typeparam>
     /// <param name="hostingEnvironment">The type of hosting environment.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync<TStartup>(HostingEnvironmentType hostingEnvironment)
+    public static IHost RunAsync<TStartup>(HostingEnvironmentType hostingEnvironment)
         where TStartup : class
     {
         var logger = NLog.LogManager.GetCurrentClassLogger();
 
         try
         {
-            var webHostBuilder = new WebHostBuilder()
+            var webHostBuilder = new HostBuilder()
                 .UseLamar()
-                .UseIIS()
-                .UseStartup<TStartup>()
+                .ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(hostingEnvironment))
                 .UseEnvironment(hostingEnvironment.ToString());
 
             var host = webHostBuilder.Build();
@@ -61,16 +87,15 @@ public static class CloudHost
     /// <param name="configure">The action that configures the application.</param>
     /// <param name="cancellationToken">The cancellation tokenof the application.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
+    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
     {
         var logger = NLog.LogManager.GetCurrentClassLogger();
 
         try
         {
-            var webHostBuilder = new WebHostBuilder()
-                .UseLamar((context, services) => configureServices(services))
-                .UseIIS()
-                .Configure(configure)
+            var webHostBuilder = new HostBuilder()
+                .UseLamar(configureServices)
+                .ConfigureWebHostDefaults(CreateWebHostConfigurator(hostingEnvironment, configure))
                 .UseEnvironment(hostingEnvironment.ToString());
 
             var host = webHostBuilder.Build();
@@ -91,7 +116,7 @@ public static class CloudHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync(IApplicationContext applicationContext, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
+    public static IHost RunAsync(IApplicationContext applicationContext, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
     {
         if (applicationContext is null)
         {
@@ -108,7 +133,7 @@ public static class CloudHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <returns>The web host object.</returns>
-    public static IWebHost RunAsync(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
+    public static IHost RunAsync(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
     {
         if (applicationStartupConfig is null)
         {

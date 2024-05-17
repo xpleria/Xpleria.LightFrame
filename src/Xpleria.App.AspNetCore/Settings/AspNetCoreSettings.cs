@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="AspNetCoreSettings.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -63,12 +63,12 @@ public class AspNetCoreSettings : IAspNetCoreSettings
     /// <summary>
     /// Gets the list of MVC Route Mappings.
     /// </summary>
-    protected IList<IMvcRouteMapping> MvcRouteMappingList { get; } = new List<IMvcRouteMapping>();
+    protected IList<IMvcRouteMapping> MvcRouteMappingList { get; } = [];
 
     /// <summary>
     /// Gets the list of SignalR Route Mappings.
     /// </summary>
-    protected IList<ISignalRMapping> SignalRMappingsList { get; } = new List<ISignalRMapping>();
+    protected IList<ISignalRMapping> SignalRMappingsList { get; } = [];
 
     /// <inheritdoc/>
     public void AddMvcRouteMapping(string routeName, string controller, string action, string routePattern)

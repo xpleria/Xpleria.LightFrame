@@ -2,9 +2,8 @@
     <PropertyGroup>
 		<Authors>Neil Patrao</Authors>
         <Company>Xpleria.com</Company>
-        <Copyright>Neil Patrao (c) 2021</Copyright>
-        <LangVersion>10.0</LangVersion>
-        <TargetFrameworks>net6.0;net7.0</TargetFrameworks>
+        <Copyright>Neil Patrao (c) 2024</Copyright>
+        <LangVersion>12.0</LangVersion>
 
         <ImplicitUsings>enable</ImplicitUsings>
 
@@ -25,10 +24,10 @@
 	</ItemGroup>
 
 	<PropertyGroup Label="Package versions used">
-		<LamarPkgVer>6.0.0</LamarPkgVer>
-		<MicrosoftCodeAnalysisNetAnalyzersPkgVer>7.0.1</MicrosoftCodeAnalysisNetAnalyzersPkgVer>
+		<LamarPkgVer>13.0.0</LamarPkgVer>
+		<MicrosoftCodeAnalysisNetAnalyzersPkgVer>8.0.0</MicrosoftCodeAnalysisNetAnalyzersPkgVer>
 		<MonoOptionsPkgVer>6.12.0.148</MonoOptionsPkgVer>
-		<NewtonsoftJsonPkgVer>[12.0.1, 15.0.0)</NewtonsoftJsonPkgVer>
+		<NewtonsoftJsonPkgVer>13.0.1</NewtonsoftJsonPkgVer>
 	</PropertyGroup>
 
 	<ItemGroup>

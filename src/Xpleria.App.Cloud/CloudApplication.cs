@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="CloudApplication.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -16,19 +16,15 @@ using Xpleria.App.Service;
 /// <summary>
 /// The base class for a web application.
 /// </summary>
-public class CloudApplication : BaseApplication, ICloudApplication
+/// <remarks>
+/// Initializes a new instance of the <see cref="CloudApplication"/> class
+/// and loads all the modules.
+/// </remarks>
+/// <param name="container">The application-wide IoC container.</param>
+/// <param name="applicationStartupConfig">The startup configuration of the application.</param>
+/// <param name="logger">The loggin service.</param>
+public class CloudApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(container, applicationStartupConfig, logger), ICloudApplication
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CloudApplication"/> class
-    /// and loads all the modules.
-    /// </summary>
-    /// <param name="container">The application-wide IoC container.</param>
-    /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
-    /// <param name="logger">The loggin service.</param>
-    public CloudApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger)
-        : base(container, applicationStartupConfig, logger)
-    {
-    }
 
     /// <inheritdoc/>
     public void WaitForShutdown()

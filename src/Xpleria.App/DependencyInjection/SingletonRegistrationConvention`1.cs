@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="SingletonRegistrationConvention`1.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -8,7 +8,7 @@ namespace Xpleria.App.DependencyInjection;
 
 using System;
 using System.Linq;
-using BaselineTypeDiscovery;
+using JasperFx.Core.TypeScanning;
 using Lamar;
 using Lamar.Scanning.Conventions;
 using Microsoft.Extensions.DependencyInjection;

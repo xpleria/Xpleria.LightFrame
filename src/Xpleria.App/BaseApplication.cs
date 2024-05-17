@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="BaseApplication.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -90,12 +90,12 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     /// <summary>
     /// Gets the list of modules that weren't loaded due to conflicts.
     /// </summary>
-    protected IList<IModule> ConflictedModules { get; } = new List<IModule>();
+    protected IList<IModule> ConflictedModules { get; } = [];
 
     /// <summary>
     /// Gets the list of modules that failed to load.
     /// </summary>
-    protected IList<IModule> FailedModules { get; } = new List<IModule>();
+    protected IList<IModule> FailedModules { get; } = [];
 
     /// <summary>
     /// Gets or sets a value indicating whether the application is initialized.
@@ -105,7 +105,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     /// <summary>
     /// Gets the list of loaded modules.
     /// </summary>
-    protected IList<IModule> LoadedModules { get; } = new List<IModule>();
+    protected IList<IModule> LoadedModules { get; } = [];
 
     /// <summary>
     /// Gets the logging service.
@@ -115,12 +115,12 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     /// <summary>
     /// Gets the list of modules that were scanned.
     /// </summary>
-    protected IList<IModule> ScannedModules { get; } = new List<IModule>();
+    protected IList<IModule> ScannedModules { get; } = [];
 
     /// <summary>
     /// Gets the list of modules that were scanned.
     /// </summary>
-    protected IList<IPlugin> ScannedPlugins { get; } = new List<IPlugin>();
+    protected IList<IPlugin> ScannedPlugins { get; } = [];
 
     /// <summary>
     /// Configures the given DevConfigContainer.
@@ -658,7 +658,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             return;
         }
 
-        foreach (var subscriber in (this.DevConfigContainerUpdated?.GetInvocationList() ?? Array.Empty<Delegate>()).Cast<EventHandler<ConfigContainterUpdatedEventArgs>>())
+        foreach (var subscriber in (this.DevConfigContainerUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigContainterUpdatedEventArgs>>())
         {
             Task.Run(() =>
             {
@@ -684,7 +684,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             return;
         }
 
-        foreach (var subscriber in (this.UserSettingsContainerUpdated?.GetInvocationList() ?? Array.Empty<Delegate>()).Cast<EventHandler<ConfigContainterUpdatedEventArgs>>())
+        foreach (var subscriber in (this.UserSettingsContainerUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigContainterUpdatedEventArgs>>())
         {
             Task.Run(() =>
             {

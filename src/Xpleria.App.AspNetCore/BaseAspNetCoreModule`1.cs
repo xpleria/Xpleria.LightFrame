@@ -1,6 +1,6 @@
 ﻿// -------------------------------------------------------------------------------
 // <copyright file="BaseAspNetCoreModule`1.cs" company="Xpleria.com">
-//   Copyright (c) 2021 Xpleria.com. All rights reserved.
+//   Copyright (c) 2024 Xpleria.com. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
 
@@ -232,7 +232,7 @@ public abstract class BaseAspNetCoreModule<TPlugin> : BaseModule<TPlugin>, IAspN
     /// <inheritdoc/>
     protected override IEnumerable<TPlugin> IsPluginConflicted(TPlugin plugin)
     {
-        return plugin is not IAspNetCorePlugin aspNetCorePlugin || string.IsNullOrEmpty(aspNetCorePlugin.AspNetCoreSettings.WebPath) ? new List<TPlugin>() : this.LoadedPluginsList.OfType<IAspNetCorePlugin>().Where(p =>
+        return plugin is not IAspNetCorePlugin aspNetCorePlugin || string.IsNullOrEmpty(aspNetCorePlugin.AspNetCoreSettings.WebPath) ? [] : this.LoadedPluginsList.OfType<IAspNetCorePlugin>().Where(p =>
         {
             var conflicted = p.AspNetCoreSettings.WebPath.Equals(aspNetCorePlugin.AspNetCoreSettings.WebPath, StringComparison.InvariantCulture);
             if (conflicted)
