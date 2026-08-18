@@ -19,7 +19,7 @@ public class BaseApplicationOptions : IOptionsContainer
     /// </summary>
     public BaseApplicationOptions()
     {
-        this.OptionSet = [.. ConstantsInternal.InstanceArgs, .. ConstantsInternal.ConstantsFileArgs];
+        this.OptionSet = [.. Constants.InstanceArgs, .. Constants.ConstantsFileArgs];
     }
 
     /// <inheritdoc/>

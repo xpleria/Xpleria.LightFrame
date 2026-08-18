@@ -296,7 +296,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
         this.IsInitialized = true;
         this.Logger.LogTrace(" ==== Initialising Application ==== ");
 
-        this.Instance = ConstantsInternal.Instance;
+        this.Instance = Constants.Instance;
         this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
 
         this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");

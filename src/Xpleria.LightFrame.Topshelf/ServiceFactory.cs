@@ -15,6 +15,7 @@ using Mono.Options;
 using Topshelf;
 using Topshelf.Runtime.DotNetCore;
 using Xpleria.LightFrame.CommandLine;
+using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
@@ -61,6 +62,9 @@ public static class ServiceFactory
     public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TService : class, IService, new()
     {
+        // Ensure framework constants are initialized early and deterministically
+        Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
+
         NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
 
         AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);

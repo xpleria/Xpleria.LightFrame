@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.Web;
 
 using Lamar;
+using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.SeflHost;
 using Xpleria.LightFrame.Service;
@@ -26,6 +27,9 @@ public static class ServiceFactory
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     public static void RunSelfHostApplication(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
+        // Ensure framework constants are initialized before starting the host
+        Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
+
         LightFrame.ServiceFactory.Run<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 }

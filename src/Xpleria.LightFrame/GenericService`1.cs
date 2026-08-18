@@ -225,11 +225,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         try
         {
-            this.container = this.InitApplication(this.applicationStartupConfig, configureServices);
-            if (this.container is null)
-            {
-                throw new ApplicationException($"Null container was returned. Could not start application");
-            }
+            this.container = this.InitApplication(this.applicationStartupConfig, configureServices) ?? throw new ApplicationException($"Null container was returned. Could not start application");
 
             onContainerCreate?.Invoke(this.container);
         }

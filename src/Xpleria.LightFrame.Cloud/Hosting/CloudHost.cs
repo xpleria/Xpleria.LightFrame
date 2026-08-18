@@ -6,17 +6,17 @@
 
 namespace Xpleria.LightFrame.Cloud.Hosting;
 
-using System;
-using System.Threading;
 using Lamar;
 using Lamar.Microsoft.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System;
+using System.Threading;
 using Xpleria.LightFrame;
+using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Service;
 
@@ -35,6 +35,7 @@ public static class CloudHost
         where TStartup : class
     {
         var logger = NLog.LogManager.GetCurrentClassLogger();
+        ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
         {
@@ -65,6 +66,7 @@ public static class CloudHost
     public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
     {
         var logger = NLog.LogManager.GetCurrentClassLogger();
+        ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
         {
@@ -93,12 +95,7 @@ public static class CloudHost
     /// <returns>The web host object.</returns>
     public static IHost RunAsync(IApplicationContext applicationContext, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
     {
-        if (applicationContext is null)
-        {
-            throw new ArgumentNullException(nameof(applicationContext));
-        }
-
-        return RunAsync(applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken);
+        return applicationContext is null ? throw new ArgumentNullException(nameof(applicationContext)) : RunAsync(applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken);
     }
 
     /// <summary>
@@ -110,12 +107,7 @@ public static class CloudHost
     /// <returns>The web host object.</returns>
     public static IHost RunAsync(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
     {
-        if (applicationStartupConfig is null)
-        {
-            throw new ArgumentNullException(nameof(applicationStartupConfig));
-        }
-
-        return RunAsync(applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken);
+        return applicationStartupConfig is null ? throw new ArgumentNullException(nameof(applicationStartupConfig)) : RunAsync(applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken);
     }
 
     private static Action<IWebHostBuilder> CreateWebHostConfigurator(HostingEnvironmentType hostingEnvironment, Action<IApplicationBuilder> configure, Action<IWebHostBuilder>? configureHost = null)
