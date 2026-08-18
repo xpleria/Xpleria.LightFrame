@@ -1,0 +1,75 @@
+﻿// -------------------------------------------------------------------------------
+// <copyright file="CloudApplication.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.Cloud;
+
+using System.Linq;
+using System.Linq.Expressions;
+using Lamar;
+using Microsoft.Extensions.Logging;
+using Xpleria.LightFrame.Web;
+using Xpleria.LightFrame.Service;
+
+/// <summary>
+/// The base class for a web application.
+/// </summary>
+/// <remarks>
+/// Initializes a new instance of the <see cref="CloudApplication"/> class
+/// and loads all the modules.
+/// </remarks>
+/// <param name="container">The application-wide IoC container.</param>
+/// <param name="applicationStartupConfig">The startup configuration of the application.</param>
+/// <param name="logger">The loggin service.</param>
+public class CloudApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(container, applicationStartupConfig, logger), ICloudApplication
+{
+    /// <inheritdoc/>
+    public override void Notify(string message, NotificationType notificationType) => Expression.Empty();
+
+    /// <inheritdoc/>
+    public void WaitForShutdown()
+    {
+        if (!this.IsInitialized)
+        {
+            this.Logger.LogError("Cannot wait for shutdown before initialization. Initialize application first.");
+            return;
+        }
+
+        this.LoadedModules.OfType<ICloudModule>().FirstOrDefault(m => m is not null)?.WaitForShutdown();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnInit()
+    {
+        base.OnInit();
+
+        if (!this.LoadedModules.OfType<ICloudModule>().Any())
+        {
+            this.Logger.LogError("No cloud module was found. Application closing...");
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override bool CheckModuleForConflicts(IModule module)
+    {
+        if (module is ISelfHostModule)
+        {
+            this.Logger.LogError("Cannot load module: {module}. Self-Host modules can not be loaded in a cloud application.", module.Name);
+            return true;
+        }
+
+        if (module is ICloudModule cloudModule)
+        {
+            var loadedCloudModule = this.LoadedModules.FirstOrDefault(m => m is ICloudModule);
+            if (loadedCloudModule != null)
+            {
+                this.Logger.LogError("Cannot load module: {module}. Only one cloud module can be loaded per application. Already loaded: {loadedModule}", module.Name, loadedCloudModule.Name);
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

@@ -1,3 +1,3 @@
-using Xpleria.App.Cloud;
+using Xpleria.LightFrame.Cloud;
 
 CloudService.Run();

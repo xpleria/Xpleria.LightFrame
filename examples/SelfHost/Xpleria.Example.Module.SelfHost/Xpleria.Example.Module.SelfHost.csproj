@@ -1,16 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-	<Version>0.1.2</Version>
-  </PropertyGroup>
+	<PropertyGroup>
+		<TargetFramework>net6.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<Version>0.1.2</Version>
+	</PropertyGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\src\Xpleria.App.AspNetCore\Xpleria.App.AspNetCore.csproj" />
-    <ProjectReference Include="..\..\Common\Xpleria.Example.Module.Abstractions\Xpleria.Example.Module.Abstractions.csproj" />
-    <ProjectReference Include="..\..\Web\Xpleria.Example.Web\Xpleria.Example.Web.csproj" />
-  </ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\src\Xpleria.LightFrame.SelfHost\Xpleria.LightFrame.SelfHost.csproj" />
+		<ProjectReference Include="..\..\Common\Xpleria.Example.Module.Abstractions\Xpleria.Example.Module.Abstractions.csproj" />
+		<ProjectReference Include="..\..\Web\Xpleria.Example.Web\Xpleria.Example.Web.csproj" />
+	</ItemGroup>
 
 </Project>

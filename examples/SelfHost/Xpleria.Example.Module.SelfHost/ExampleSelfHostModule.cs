@@ -2,12 +2,12 @@
 
 using Lamar;
 using Microsoft.Extensions.Logging;
-using Xpleria.App.AspNetCore;
-using Xpleria.App.AspNetCore.Settings;
-using Xpleria.App.Config;
-using Xpleria.Example.Module.Abstractions;
+using Xpleria.Example.Module;
 using Xpleria.Example.Module.SelfHost.Config;
 using Xpleria.Example.Web;
+using Xpleria.LightFrame.SeflHost;
+using Xpleria.LightFrame.Web.Settings;
+using Xpleria.LightFrame.Config;
 
 public class ExampleSelfHostModule : SelfHostModule<IExamplePlugin>
 {
@@ -18,11 +18,11 @@ public class ExampleSelfHostModule : SelfHostModule<IExamplePlugin>
 
     public override IComponentConfig ComponentConfig { get; protected set; } = new ComponentConfig<ExampleDevConfig, EmptyJsonConfig>();
 
-    protected override void ConfigureSettings(IAspNetCoreSettings aspNetCoreSettings)
+    protected override void ConfigureSettings(IWebSettings webSettings)
     {
-        base.ConfigureSettings(aspNetCoreSettings);
+        base.ConfigureSettings(webSettings);
 
-        aspNetCoreSettings.WebRootAssembly = WebRootInfo.WebRootAssembly;
-        aspNetCoreSettings.WebRootNamespace = WebRootInfo.WebRootNamespace;
+        webSettings.WebRootAssembly = WebRootInfo.WebRootAssembly;
+        webSettings.WebRootNamespace = WebRootInfo.WebRootNamespace;
     }
 }

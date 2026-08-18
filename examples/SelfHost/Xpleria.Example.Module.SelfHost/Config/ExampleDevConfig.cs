@@ -1,6 +1,6 @@
 ﻿namespace Xpleria.Example.Module.SelfHost.Config;
 
-using Xpleria.App.Config;
+using Xpleria.LightFrame.Config;
 
 public class ExampleDevConfig : JsonConfig
 {

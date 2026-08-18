@@ -1,6 +1,6 @@
-﻿namespace Xpleria.Example.Module.Abstractions;
+﻿namespace Xpleria.Example.Module;
 
-using Xpleria.App;
+using Xpleria.LightFrame;
 
 public interface IExamplePlugin : IPlugin
 {

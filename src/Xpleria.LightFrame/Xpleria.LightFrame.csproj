@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Version>0.1.0</Version>
+		<Description>A lightweight framework for .NET Applications.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Remove="Logging\NLog.config" />
+		<None Remove="Logging\NLog.debug.config" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Logging\NLog.config" />
+		<EmbeddedResource Include="Logging\NLog.debug.config" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Lamar.Microsoft.DependencyInjection" Version="13.0.4" />
+		<PackageReference Include="Newtonsoft.Json" Version="$(NewtonsoftJsonPkgVer)" />
+		<PackageReference Include="NLog.Extensions.Logging" Version="1.7.4" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Xpleria.LightFrame.Abstractions\Xpleria.LightFrame.Abstractions.csproj" />
+	</ItemGroup>
+
+</Project>

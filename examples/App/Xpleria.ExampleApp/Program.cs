@@ -1,3 +1,3 @@
-using Xpleria.App;
+using Xpleria.LightFrame;
 
 ServiceFactory.RunConsoleApplication();

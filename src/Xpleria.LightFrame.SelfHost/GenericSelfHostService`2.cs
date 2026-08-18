@@ -1,0 +1,116 @@
+﻿// -------------------------------------------------------------------------------
+// <copyright file="GenericSelfHostService`2.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.SeflHost;
+
+using System;
+using System.IO;
+using System.Net;
+using Lamar;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.SeflHost.Config;
+using Xpleria.LightFrame.SeflHost.Hosting;
+using Xpleria.LightFrame.Service;
+using Xpleria.LightFrame.Web;
+using Xpleria.LightFrame.Web.DependencyInjection;
+
+/// <summary>
+/// A service class for the application with default settings.
+/// </summary>
+/// <typeparam name="TApplication">The type of application.</typeparam>
+/// <typeparam name="TSelfHostDevConfig">The type of application dev config.</typeparam>
+public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericService<TApplication>, IService<TApplication>, IDisposable
+    where TApplication : class, ISelfHostApplication, IApplicationContext
+    where TSelfHostDevConfig : SelfHostDevConfig, new()
+{
+    private TSelfHostDevConfig? devConfig;
+    private IHost? host;
+
+    /// <summary>
+    /// The method that configures the web host.
+    /// </summary>
+    /// <param name="app">The application builder object that is used to configure the application's request pipeline.</param>
+    protected virtual void Configure(IApplicationBuilder app)
+    {
+        if (app is null)
+        {
+            throw new ArgumentNullException(nameof(app));
+        }
+
+        var application = app.ApplicationServices.GetService<TApplication>();
+        application?.ConfigureApp(app);
+        application?.Init();
+    }
+
+    /// <summary>
+    /// Configures the IoC container of the application.
+    /// </summary>
+    /// <param name="services">The service registry object.</param>
+    protected virtual void ConfigureContainer(ServiceRegistry services)
+    {
+        DefaultWebConfiguration.ConfigureWebServices(services);
+        this.ConfigureBaseServices(services);
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            this.host?.Dispose();
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override IContainer? InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry>? configureServices = null)
+    {
+        var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
+        try
+        {
+            this.devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath);
+        }
+        catch (Exception e)
+        {
+            this.Logger.Error("Loading config failed due to an exception.");
+            this.Logger.Error(e.Message);
+            this.Logger.Error("Press any key to exit...");
+            Console.ReadKey();
+            throw;
+        }
+
+        if (this.devConfig.IpAddress is null || this.devConfig.Port == 0)
+        {
+            throw new ApplicationException($"Configure the IP Address and Port for the Self Host Application in {configFilePath}");
+        }
+
+        if (!IPAddress.TryParse(this.devConfig.IpAddress, out var _))
+        {
+            throw new ApplicationException($"Could not parse IP Address: {this.devConfig.IpAddress}");
+        }
+
+        if (this.devConfig.Port is < 1 or > 65535)
+        {
+            throw new ApplicationException($"Invalid Port Number: {this.devConfig.Port}");
+        }
+
+        var url = "http://" + this.devConfig.IpAddress + ":" + this.devConfig.Port;
+
+        this.host = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
+        this.Application = this.host.Services.GetService<TApplication>();
+        return this.host.Services.GetService<IContainer>() ?? throw new ApplicationException("Could not fetch container.");
+
+        void ConfigureServices(ServiceRegistry services)
+        {
+            this.ConfigureBaseServices(services);
+            configureServices?.Invoke(services);
+        }
+    }
+}

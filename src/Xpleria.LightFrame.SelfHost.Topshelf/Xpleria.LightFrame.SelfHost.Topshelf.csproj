@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Version>0.1.0</Version>
+		<Description>The Topshelf extension for Self-Host LightFrame Applications.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Xpleria.LightFrame.SelfHost\Xpleria.LightFrame.SelfHost.csproj" />
+		<ProjectReference Include="..\Xpleria.LightFrame.Topshelf\Xpleria.LightFrame.Topshelf.csproj" />
+	</ItemGroup>
+
+</Project>

@@ -1,0 +1,73 @@
+﻿// -------------------------------------------------------------------------------
+// <copyright file="CloudService.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.Cloud;
+
+using System;
+using System.Diagnostics;
+using Lamar;
+using Xpleria.LightFrame.Enums;
+using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Reflection;
+using Xpleria.LightFrame.Service;
+using Xpleria.LightFrame.Web;
+
+/// <summary>
+/// A static class used to run ASP .Net Core Cloud Applications.
+/// </summary>
+public static class CloudService
+{
+    /// <summary>
+    /// Starts the cloud service. This call is blocking.
+    /// </summary>
+    /// <typeparam name="TService">The type of the service.</typeparam>
+    /// <typeparam name="TCloudApplication">The type of the cloud application.</typeparam>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    public static void Run<TService, TCloudApplication>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+        where TService : class, IService<TCloudApplication>, new()
+        where TCloudApplication : ICloudApplication
+    {
+        NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
+        var logger = NLog.LogManager.GetCurrentClassLogger();
+
+        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
+
+        var service = new TService();
+
+        if (singleInstanceProcess && Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1)
+        {
+            logger.Error("Instance already running! Cannot start Application");
+            logger.Error("Press any key to exit...");
+            Console.ReadKey();
+            return;
+        }
+
+        serviceInfo ??= ServiceInfo.Default();
+
+        service.OnStart(serviceInfo, hostingEnvironment, configureServices, onContainerCreate);
+
+        service.WaitForInitialization();
+
+        service.Application?.WaitForShutdown();
+    }
+
+    /// <summary>
+    /// Starts the service.
+    /// </summary>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    public static void Run(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    {
+        Run<GenericService<CloudApplication>, CloudApplication>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+    }
+}

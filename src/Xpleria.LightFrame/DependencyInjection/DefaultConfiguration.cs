@@ -1,0 +1,124 @@
+﻿// -------------------------------------------------------------------------------
+// <copyright file="DefaultConfiguration.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.DependencyInjection;
+
+using System;
+using System.IO;
+using System.Linq;
+using Lamar;
+using Lamar.Microsoft.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using NLog.Extensions.Logging;
+using Xpleria.LightFrame;
+using Xpleria.LightFrame.CommandLine;
+
+/// <summary>
+/// A class that contains methods for default configurations.
+/// </summary>
+public static class DefaultConfiguration
+{
+    /// <summary>
+    /// Scans and adds modules to the service registry.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    /// <typeparam name="TApplication">The type of the application.</typeparam>
+    public static void AddApplication<TApplication>(ServiceRegistry services)
+        where TApplication : class, IApplication, IApplicationContext
+    {
+        services.AddSingleton<TApplication>();
+        services.AddSingleton<IApplication>(x => x.GetRequiredService<TApplication>());
+        services.AddSingleton<IApplicationContext>(x => x.GetRequiredService<TApplication>());
+    }
+
+    /// <summary>
+    /// Adds command line options to be used for help text.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    public static void AddConsoleHelp(ServiceRegistry services)
+    {
+        services.AddSingleton<IOptionsContainer, BaseApplicationOptions>();
+    }
+
+    /// <summary>
+    /// Adds Lamar.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    public static void AddLamar(ServiceRegistry services)
+    {
+        services.AddLamar();
+    }
+
+    /// <summary>
+    /// Adds NLog logging.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    public static void AddLogging(ServiceRegistry services)
+    {
+        services.AddLogging(logging =>
+        {
+            logging.ClearProviders();
+            logging.AddFilter("*", LogLevel.Trace);
+            logging.AddNLog(Path.Combine(Constants.BaseDirectory, Constants.NLogConfigFile));
+        });
+    }
+
+    /// <summary>
+    /// Scans and adds modules and plugins to the service registry.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    public static void AddModulesAndPlugins(ServiceRegistry services)
+    {
+        // 1. Base directory
+        ScanRegistrations<IModule>(services, Constants.BaseDirectory);
+        ScanRegistrations<IPlugin>(services, Constants.BaseDirectory);
+
+        // 2. Modules & Modules/Plugins
+        if (!Directory.Exists(Constants.ModulesFolderPath))
+        {
+            return;
+        }
+
+        ScanRegistrations<IModule>(services, Constants.ModulesFolderPath);
+
+        if (!Directory.Exists(Constants.PluginsFolderPath))
+        {
+            return;
+        }
+
+        ScanRegistrations<IPlugin>(services, Constants.PluginsFolderPath);
+
+        // 3. Modules/{module_name} & Modules/{module_name}/{plugin_name}
+        // [Dependencies: Modules/{module_name}/Dependencies & Modules/{module_name}/{plugin_name}/Dependencies]
+        var moduleFolders = Directory.GetDirectories(Constants.ModulesFolderPath); // Modules/{**module_name}
+        foreach (var moduleFolder in moduleFolders)
+        {
+            ScanRegistrations<IModule>(services, moduleFolder);
+            var pluginFolders = Directory.GetDirectories(moduleFolder).Where(f => f != Constants.DependenciesFolderName); // Modules/{module_name}/{plugin_name}
+            foreach (var pluginFolder in pluginFolders)
+            {
+                ScanRegistrations<IPlugin>(services, pluginFolder);
+            }
+        }
+    }
+
+    private static void ScanRegistrations<TType>(ServiceRegistry services, string folder)
+        where TType : class
+    {
+        try
+        {
+            services?.Scan(_ =>
+            {
+                _.AssembliesFromPath(folder, (assembly) => assembly.FullName?.StartsWith("Microsoft") == false);
+                _.Convention<SingletonRegistrationConvention<TType>>();
+            });
+        }
+        catch (ArgumentException)
+        {
+        }
+    }
+}
