@@ -74,6 +74,11 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Xpleria.LightFrame.Web", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Xpleria.LightFrame.Tests", "test\Xpleria.LightFrame.Tests\Xpleria.LightFrame.Tests.csproj", "{B0A5BCB4-A4A1-4DE3-A8E5-64E7361A8870}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{E344C28A-5264-46D7-9D99-419A8F3CB9D4}"
+	ProjectSection(SolutionItems) = preProject
+		docs\journal.md = docs\journal.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
