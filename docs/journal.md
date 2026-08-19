@@ -9,7 +9,7 @@ This journal captures the current state of the architecture, design strengths, w
 The system is built around a host–module–plugin model:
 
 - **Application → Modules → Plugins**, all implementing a shared `IComponent` contract (`Name`, `Icon`, `Config`, `Init()`).
-- Each module owns its own nested `IServiceProvider` and AutoMapper instance, built from the plugins loaded into that module.
+- Each module owns its own nested `IServiceProvider`, built from the plugins loaded into that module.
 - Configuration is split into **developer config** and **user settings**, both JSON-backed and hot‑reloadable via change events.
 - Multiple hosting modes are supported: console, ASP.NET Core self-host, Windows service (Topshelf), and cloud hosting.
 - SignalR hubs provide real-time logs, notifications, and settings updates to a UI.
@@ -41,7 +41,7 @@ Notifications, logs, and settings updates are pushed through SignalR hubs, provi
 ## Issues and Pain Points
 
 ### Heavy dependency footprint
-The framework currently pulls in a fairly large set of dependencies: Newtonsoft.Json, AutoMapper, NLog, SignalR, Mono.Options, and Topshelf. AutoMapper is also tied directly into the plugin contract through `ConfigureMapper`, which means every plugin ends up referencing it even if it doesn’t actually need mapping.
+The framework currently pulls in a fairly large set of dependencies: Newtonsoft.Json, NLog, SignalR, Mono.Options, and Topshelf.
 
 ### Topshelf maintenance status
 Topshelf is effectively unmaintained. `Microsoft.Extensions.Hosting.WindowsServices` would remove an external dependency and align with modern .NET hosting.
@@ -52,7 +52,7 @@ This makes testing and multi-instance hosting harder.
 
 ### Fragile config identity
 Config keys derived from `AssemblyQualifiedName` are vulnerable to type renames or assembly version changes.  
-A TODO comment acknowledges this but it needs a real migration/versioning strategy.
+This needs a real migration/versioning strategy.
 
 ### Inconsistent error handling
 Some exceptions are logged and swallowed, others logged and rethrown, with no clear policy.  
