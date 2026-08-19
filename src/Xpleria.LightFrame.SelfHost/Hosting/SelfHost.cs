@@ -93,6 +93,7 @@ public static class SelfHost
         try
         {
             var webHostBuilder = new HostBuilder()
+                .ConfigureServices(configureServices)
                 .ConfigureWebHost(CreateWebHostConfigurator(url, hostingEnvironment, options, configureHost, configureApp))
                 .UseEnvironment(hostingEnvironment.ToString());
 

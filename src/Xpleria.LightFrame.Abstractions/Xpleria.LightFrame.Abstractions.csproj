@@ -7,7 +7,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="AutoMapper" Version="$(AutoMapperPkgVer)" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftFrameworkPkgVer)" />
 		<PackageReference Include="Mono.Options" Version="$(MonoOptionsPkgVer)" />
 	</ItemGroup>
 

@@ -170,6 +170,11 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     {
         this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
 
+        var mvcBuilder = services.AddControllersWithViews();
+        mvcBuilder.AddApplicationPart(this.WebSettings.WebRootAssembly);
+
+        services.AddRouting();
+
         this.ConfigureBaseServices(services);
 
         if (this.WebSettings.CorsPolicy != null)
@@ -193,14 +198,12 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     /// <inheritdoc/>
     protected override void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
     {
-        var mvcBuilder = services.AddControllersWithViews();
-        mvcBuilder.AddApplicationPart(this.WebSettings.WebRootAssembly);
         if (plugin is IWebPlugin webPlugin)
         {
             webPlugin.WebSettings.ModuleWebPath = this.WebSettings.WebPath;
             if (webPlugin.WebSettings.WebRootAssembly is not null)
             {
-                mvcBuilder.AddApplicationPart(webPlugin.WebSettings.WebRootAssembly);
+                services.AddControllersWithViews().AddApplicationPart(webPlugin.WebSettings.WebRootAssembly);
             }
         }
     }

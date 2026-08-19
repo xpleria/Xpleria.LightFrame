@@ -9,7 +9,6 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AutoMapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
@@ -89,11 +88,6 @@ public abstract class BaseModule<TPlugin> : IModule
     /// Gets the logging service.
     /// </summary>
     protected ILogger Logger { get; }
-
-    /// <summary>
-    /// Gets or sets the AutoMapper configuration.
-    /// </summary>
-    protected MapperConfiguration? AutoMapperConfiguration { get; set; }
 
     /// <summary>
     /// Gets the list of plugins that were scanned.
@@ -199,29 +193,6 @@ public abstract class BaseModule<TPlugin> : IModule
         this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
         var loggerFactory = this.ApplicationContext.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
-        this.AutoMapperConfiguration = new MapperConfiguration(
-            config =>
-            {
-                this.ConfigureMapper(config);
-
-                foreach (var plugin in this.LoadedPluginsList.ToList())
-                {
-                    try
-                    {
-                        plugin.ConfigureMapper(config);
-                    }
-                    catch (Exception e)
-                    {
-                        this.Logger.LogError(e, "An exception occurred when configuring the mapper for '{name}' plugin: {message}", plugin.Name, e.Message);
-                        this.LoadedPluginsList.Remove(plugin);
-                        this.FailedPluginsList.Add(plugin);
-                    }
-                }
-            },
-            loggerFactory);
-
-        services.AddSingleton(this.AutoMapperConfiguration.CreateMapper());
-
         services.AddSingleton(this.ApplicationContext);
 
         this.AddLogging(services);
@@ -242,14 +213,6 @@ public abstract class BaseModule<TPlugin> : IModule
                 throw;
             }
         }
-    }
-
-    /// <summary>
-    /// Configures the AutoMapper instance.
-    /// </summary>
-    /// <param name="config">The mapper configuration expression.</param>
-    protected virtual void ConfigureMapper(IMapperConfigurationExpression config)
-    {
     }
 
     /// <summary>

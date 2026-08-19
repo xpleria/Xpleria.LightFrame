@@ -1,3 +1,3 @@
 <Project>
-	<Import Project="$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), 'Xpleria.LightFrame.sln'))\build\common.prod.props"/>
+	<Import Project="$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), 'Xpleria.LightFrame.slnx'))\build\common.prod.props"/>
 </Project>

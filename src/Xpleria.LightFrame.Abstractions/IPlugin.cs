@@ -6,7 +6,6 @@
 
 namespace Xpleria.LightFrame;
 
-using AutoMapper;
 using System;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,12 +25,6 @@ public interface IPlugin : IComponent
     /// </summary>
     /// <param name="services">The service registry of the container.</param>
     void ConfigureServices(IServiceCollection services);
-
-    /// <summary>
-    /// Configures the AutoMapper instance.
-    /// </summary>
-    /// <param name="config">The mapper configuration expression.</param>
-    void ConfigureMapper(IMapperConfigurationExpression config);
 
     /// <summary>
     /// Disables the plugin.

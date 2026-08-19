@@ -6,7 +6,6 @@
 
 namespace Xpleria.LightFrame;
 
-using AutoMapper;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Config;
@@ -68,11 +67,6 @@ public abstract class ConsolePlugin : IPlugin
 
     /// <inheritdoc/>
     public virtual void ConfigureServices(IServiceCollection services)
-    {
-    }
-
-    /// <inheritdoc/>
-    public virtual void ConfigureMapper(IMapperConfigurationExpression config)
     {
     }
 

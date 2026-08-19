@@ -1,0 +1,51 @@
+<Solution>
+  <Folder Name="/build/">
+    <File Path="build/common.prod.props" />
+    <File Path="build/common.props" />
+    <File Path="build/common.test.props" />
+    <File Path="build/stylecop.json" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/journal.md" />
+  </Folder>
+  <Folder Name="/examples/" />
+  <Folder Name="/examples/App/">
+    <Project Path="examples/App/Xpleria.ExampleApp/Xpleria.ExampleApp.csproj" />
+  </Folder>
+  <Folder Name="/examples/Cloud/">
+    <Project Path="examples/Cloud/Xpleria.Example.Cloud/Xpleria.Example.Cloud.csproj" />
+    <Project Path="examples/Cloud/Xpleria.Example.Module.Cloud/Xpleria.Example.Module.Cloud.csproj" />
+  </Folder>
+  <Folder Name="/examples/Common/">
+    <Project Path="examples/Common/Xpleria.Example.Module.Abstractions/Xpleria.Example.Module.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/examples/Console/" />
+  <Folder Name="/examples/SelfHost/">
+    <Project Path="examples/SelfHost/Xpleria.Example.Module.SelfHost/Xpleria.Example.Module.SelfHost.csproj" />
+  </Folder>
+  <Folder Name="/examples/Web/">
+    <Project Path="examples/Web/Xpleria.Example.Web/Xpleria.Example.Web.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+  </Folder>
+  <Folder Name="/src/">
+    <File Path="src/Directory.build.props" />
+    <File Path="src/Directory.build.targets" />
+    <Project Path="src/Xpleria.LightFrame.Abstractions/Xpleria.LightFrame.Abstractions.csproj" />
+    <Project Path="src/Xpleria.LightFrame.Cloud/Xpleria.LightFrame.Cloud.csproj" />
+    <Project Path="src/Xpleria.LightFrame.SelfHost.Topshelf/Xpleria.LightFrame.SelfHost.Topshelf.csproj" />
+    <Project Path="src/Xpleria.LightFrame.SelfHost/Xpleria.LightFrame.SelfHost.csproj" />
+    <Project Path="src/Xpleria.LightFrame.Topshelf/Xpleria.LightFrame.Topshelf.csproj" />
+    <Project Path="src/Xpleria.LightFrame.Web.Abstractions/Xpleria.LightFrame.Web.Abstractions.csproj" />
+    <Project Path="src/Xpleria.LightFrame.Web/Xpleria.LightFrame.Web.csproj" />
+    <Project Path="src/Xpleria.LightFrame/Xpleria.LightFrame.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <File Path="test/Directory.build.props" />
+    <File Path="test/Directory.build.targets" />
+    <Project Path="test/Xpleria.LightFrame.Tests/Xpleria.LightFrame.Tests.csproj" />
+  </Folder>
+</Solution>
