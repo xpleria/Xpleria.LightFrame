@@ -32,7 +32,6 @@
 		<MicrosoftCodeAnalysisNetAnalyzersPkgVer>10.0.400</MicrosoftCodeAnalysisNetAnalyzersPkgVer>
 		<MonoOptionsPkgVer>6.12.0.148</MonoOptionsPkgVer>
 		<NewtonsoftJsonPkgVer>13.0.1</NewtonsoftJsonPkgVer>
-		<NLogPkgVer>6.0.0</NLogPkgVer>
 		<StyleCopAnalyzersPkgVer>1.2.0-beta.556</StyleCopAnalyzersPkgVer>
 		<TopshelfPkgVer>4.3.0</TopshelfPkgVer>
 	</PropertyGroup>

@@ -18,6 +18,7 @@ using System.Reflection;
 using System.Threading;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Enums;
+using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -37,7 +38,7 @@ public static class SelfHost
     public static IHost RunAsync<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
         where TStartup : class
     {
-        var logger = NLog.LogManager.GetCurrentClassLogger();
+        var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
 
         options ??= (o) => { };
         try
@@ -57,19 +58,19 @@ public static class SelfHost
                 var urlString = url.ToString();
                 urlString = urlString.ElementAt(urlString.Length - 1) != '/' ? urlString + '/' : urlString;
 
-                logger.Error("Error starting Web Service, access is denied.");
+                logger.LogError("Error starting Web Service, access is denied.");
 #if _WINDOWS
-                logger.Error("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
-                logger.Error("For Windows 10, use http://+:port/ instead of http://*:port/");
+                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
+                logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
 #endif
             }
 
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
         catch (Exception e)
         {
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
     }
@@ -87,7 +88,7 @@ public static class SelfHost
     /// <returns>The web host object.</returns>
     public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configureApp, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
     {
-        var logger = NLog.LogManager.GetCurrentClassLogger();
+        var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
 
         options ??= (o) => { };
         try
@@ -108,19 +109,19 @@ public static class SelfHost
                 var urlString = url.ToString();
                 urlString = urlString.ElementAt(urlString.Length - 1) != '/' ? urlString + '/' : urlString;
 
-                logger.Error("Error starting Web Service, access is denied.");
+                logger.LogError("Error starting Web Service, access is denied.");
 #if _WINDOWS
-                logger.Error("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
-                logger.Error("For Windows 10, use http://+:port/ instead of http://*:port/");
+                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
+                logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
 #endif
             }
 
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
         catch (Exception e)
         {
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
     }

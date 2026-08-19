@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.CommandLine;
 
 using Mono.Options;
+using Xpleria.LightFrame.Topshelf;
 
 /// <summary>
 /// The topshelf options.

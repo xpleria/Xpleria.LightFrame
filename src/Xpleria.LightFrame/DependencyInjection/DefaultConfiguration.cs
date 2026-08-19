@@ -7,14 +7,13 @@
 namespace Xpleria.LightFrame.DependencyInjection;
 
 using System;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using NLog.Extensions.Logging;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.CommandLine;
+using Xpleria.LightFrame.Logging;
 
 /// <summary>
 /// A class that contains methods for default configurations.
@@ -44,7 +43,7 @@ public static class DefaultConfiguration
     }
 
     /// <summary>
-    /// Adds NLog logging.
+    /// Adds logging provided in <see cref="LightFrameLogging.Configure"/> if not null, else adds a simple console logger.
     /// </summary>
     /// <param name="services">The service registry.</param>
     public static void AddLogging(IServiceCollection services)
@@ -53,7 +52,18 @@ public static class DefaultConfiguration
         {
             logging.ClearProviders();
             logging.AddFilter("*", LogLevel.Trace);
-            logging.AddNLog(Path.Combine(Constants.BaseDirectory, Constants.NLogConfigFile));
+            if (LightFrameLogging.Configure is null)
+            {
+                logging.AddSimpleConsole(o =>
+                {
+                    o.SingleLine = true;
+                    o.TimestampFormat = "HH:mm:ss ";
+                });
+            }
+            else
+            {
+                LightFrameLogging.Configure(logging);
+            }
         });
     }
 

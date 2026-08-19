@@ -11,7 +11,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
-using NLog;
+using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
@@ -25,7 +25,6 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     where TApplication : class, IApplication, IApplicationContext
 {
     private readonly ManualResetEvent initializationEvent = new(false);
-    private readonly NLog.LogFactory logFactory;
     private IServiceProvider? serviceProvider;
     private IApplicationStartupConfig? applicationStartupConfig;
     private CancellationTokenSource? cancellationTokenSource;
@@ -35,8 +34,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// </summary>
     public GenericService()
     {
-        this.logFactory = NLogConfig.CreateDefault();
-        this.Logger = this.logFactory.GetCurrentClassLogger();
+        this.Logger = LogFactory.GetLogger<GenericService<TApplication>>();
     }
 
     /// <inheritdoc/>
@@ -51,7 +49,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <summary>
     /// Gets the logging service.
     /// </summary>
-    protected Logger Logger { get; }
+    protected ILogger Logger { get; }
 
     /// <inheritdoc/>
     public void Dispose()
@@ -75,7 +73,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 }
                 catch (Exception e)
                 {
-                    this.Logger.Error(e, e.Message);
+                    this.Logger.LogError(e, "{message}", e.Message);
                     throw;
                 }
             });
@@ -103,13 +101,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                     }
                     catch (Exception e)
                     {
-                        this.Logger.Error(e, e.Message);
+                        this.Logger.LogError(e, "{message}", e.Message);
                         throw;
                     }
                 });
             }
-
-            Task.Run(() => LogManager.Shutdown());
         }
         catch (Exception e)
         {
@@ -141,7 +137,6 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     {
         if (disposing)
         {
-            this.logFactory?.Dispose();
             if (this.serviceProvider is IDisposable disposable)
             {
                 disposable.Dispose();
@@ -195,18 +190,18 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         }
         catch (Exception e)
         {
-            this.Logger.Error("Startup failed due to an exception.");
-            this.Logger.Error(e, e.Message);
+            this.Logger.LogError("Startup failed due to an exception.");
+            this.Logger.LogError(e, "{message}", e.Message);
 
             if (e is ReflectionTypeLoadException loadExcption)
             {
                 foreach (var loaderException in loadExcption.LoaderExceptions ?? [])
                 {
-                    this.Logger.Error(loaderException, loaderException?.Message ?? "Unknown loader exception.");
+                    this.Logger.LogError(loaderException, "{message}", loaderException?.Message ?? "Unknown loader exception.");
                 }
             }
 
-            this.Logger.Error("Press any key to exit...");
+            this.Logger.LogError("Press any key to exit...");
             Console.ReadKey();
             throw;
         }
@@ -218,7 +213,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         if (ThreadPool.SetMinThreads(25, minIOC))
         {
-            this.Logger.Trace("\n\nChanged minimum worker threads from {0} to 25\n", minWorker);
+            this.Logger.LogTrace("\n\nChanged minimum worker threads from {minWorker} to 25\n", minWorker);
         }
 
         this.cancellationTokenSource = new CancellationTokenSource();
@@ -232,7 +227,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         }
         catch (Exception e)
         {
-            this.Logger.Error(e, e.Message);
+            this.Logger.LogError(e, "{message}", e.Message);
             throw;
         }
         finally

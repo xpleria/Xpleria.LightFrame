@@ -8,6 +8,7 @@ namespace Xpleria.LightFrame.Config;
 
 using System;
 using System.IO;
+using Microsoft.Extensions.Logging;
 using Mono.Options;
 using Newtonsoft.Json;
 using Xpleria.LightFrame.Logging;
@@ -36,7 +37,7 @@ public class ConstantsInitializer
             var resolved = Path.IsPathRooted(path) ? path : Path.Combine(Environment.CurrentDirectory, path);
             if (!File.Exists(resolved))
             {
-                logger.Error("Constants file {file} not found.", path);
+                logger.LogError("Constants file {file} not found.", path);
                 return null;
             }
 
@@ -46,7 +47,7 @@ public class ConstantsInitializer
         }
         catch (Exception ex)
         {
-            logger.Error(ex, "Error reading constants file: {message}", ex.Message);
+            logger.LogError(ex, "Error reading constants file: {message}", ex.Message);
             return null;
         }
     }

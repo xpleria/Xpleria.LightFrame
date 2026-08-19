@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Version>0.1.0</Version>
+		<Description>The LightFrame extension for NLog Logging Framework.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Remove="NLog.config" />
+		<None Remove="NLog.debug.config" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="NLog.config" />
+		<EmbeddedResource Include="NLog.debug.config" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="NLog.Extensions.Logging" Version="6.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="NLog.xsd">
+			<SubType>Designer</SubType>
+		</None>
+	</ItemGroup>
+
+</Project>

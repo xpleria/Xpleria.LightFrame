@@ -18,6 +18,7 @@ using Xpleria.LightFrame.SelfHost.Hosting;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Web.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// A service class for the application with default settings.
@@ -72,9 +73,9 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
         }
         catch (Exception e)
         {
-            this.Logger.Error("Loading config failed due to an exception.");
-            this.Logger.Error(e.Message);
-            this.Logger.Error("Press any key to exit...");
+            this.Logger.LogError("Loading config failed due to an exception.");
+            this.Logger.LogError(e, "{message}", e.Message);
+            this.Logger.LogError("Press any key to exit...");
             Console.ReadKey();
             throw;
         }

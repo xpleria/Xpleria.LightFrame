@@ -30,6 +30,6 @@ public static class ServiceFactory
         // Ensure framework constants are initialized before starting the host
         Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
 
-        LightFrame.ServiceFactory.Run<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        Topshelf.ServiceFactory.Run<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 }

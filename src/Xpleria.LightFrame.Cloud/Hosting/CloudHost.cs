@@ -16,6 +16,7 @@ using System.Threading;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
+using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -32,7 +33,7 @@ public static class CloudHost
     public static IHost RunAsync<TStartup>(HostingEnvironmentType hostingEnvironment)
         where TStartup : class
     {
-        var logger = NLog.LogManager.GetCurrentClassLogger();
+        var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
@@ -47,7 +48,7 @@ public static class CloudHost
         }
         catch (Exception e)
         {
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
     }
@@ -62,7 +63,7 @@ public static class CloudHost
     /// <returns>The web host object.</returns>
     public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
     {
-        var logger = NLog.LogManager.GetCurrentClassLogger();
+        var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
@@ -81,7 +82,7 @@ public static class CloudHost
         }
         catch (Exception e)
         {
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
     }

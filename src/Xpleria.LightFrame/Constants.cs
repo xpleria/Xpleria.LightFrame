@@ -103,16 +103,6 @@ public static class Constants
     public static string ModulesFolderPath => Current.ModulesFolderPath;
 
     /// <summary>
-    /// Gets the NLog config file name.
-    /// </summary>
-    public static string NLogConfigFile => FixedConstants.NLogConfigFile;
-
-    /// <summary>
-    /// Gets the NLog debug config file name.
-    /// </summary>
-    public static string NLogDebugConfigFile => FixedConstants.NLogDebugConfigFile;
-
-    /// <summary>
     /// Gets the plugins folder path.
     /// </summary>
     public static string PluginsFolderPath => Current.PluginsFolderPath;

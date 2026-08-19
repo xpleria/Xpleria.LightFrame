@@ -4,22 +4,22 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame;
+namespace Xpleria.LightFrame.Topshelf;
 
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Mono.Options;
-using NLog;
-using Topshelf;
-using Topshelf.Runtime.DotNetCore;
+using global::Topshelf;
+using global::Topshelf.Runtime.DotNetCore;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// A static class used to run an application as a Service using Topshelf.
@@ -65,17 +65,15 @@ public static class ServiceFactory
         // Ensure framework constants are initialized early and deterministically
         Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
 
-        NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
-
         AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
         var type = typeof(ServiceFactory);
-        var logger = LogManager.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
+        var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
         if (singleInstanceProcess && Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1)
         {
-            logger.Error("Instance already running! Cannot start Application");
-            logger.Error("Press any key to exit...");
+            logger.LogError("Instance already running! Cannot start Application");
+            logger.LogError("Press any key to exit...");
             Console.ReadKey();
             return;
         }
@@ -107,7 +105,7 @@ public static class ServiceFactory
         }
         catch (Exception e)
         {
-            logger.Error(e.Message);
+            logger.LogError(e, "{message}", e.Message);
             throw;
         }
 

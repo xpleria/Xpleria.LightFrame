@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame.Cloud;
 using System;
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
@@ -34,8 +35,7 @@ public static class CloudService
         where TService : class, IService<TCloudApplication>, new()
         where TCloudApplication : ICloudApplication
     {
-        NLogConfig.CreateDefault(hostingEnvironment == HostingEnvironmentType.Development);
-        var logger = NLog.LogManager.GetCurrentClassLogger();
+        var logger = LogFactory.GetLogger(typeof(CloudService).FullName!);
 
         AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
@@ -43,8 +43,8 @@ public static class CloudService
 
         if (singleInstanceProcess && Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1)
         {
-            logger.Error("Instance already running! Cannot start Application");
-            logger.Error("Press any key to exit...");
+            logger.LogError("Instance already running! Cannot start Application");
+            logger.LogError("Press any key to exit...");
             Console.ReadKey();
             return;
         }

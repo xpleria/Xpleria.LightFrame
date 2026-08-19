@@ -39,7 +39,7 @@ public static class DefaultWebConfiguration
     }
 
     /// <summary>
-    /// Adds NLog logging.
+    /// Adds logging.
     /// </summary>
     /// <param name="services">The service registry.</param>
     public static void AddLogging(IServiceCollection services) => DefaultConfiguration.AddLogging(services);

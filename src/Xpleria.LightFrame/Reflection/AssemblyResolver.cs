@@ -6,11 +6,12 @@
 
 namespace Xpleria.LightFrame.Reflection;
 
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using NLog;
+using Xpleria.LightFrame.Logging;
 
 /// <summary>
 /// A static class used to resolve assembles.
@@ -34,13 +35,9 @@ public static class AssemblyResolver
         // TODO: Make platform independent
         var packageName = args.Name.Split(',')[0];
         var fileName = packageName + ".dll";
-        if (packageName.StartsWith("NLog"))
-        {
-            return null;
-        }
 
         var type = typeof(AssemblyResolver);
-        var logger = LogManager.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
+        var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
         foreach (var file in GetFiles(Constants.BaseDirectory))
         {
@@ -104,12 +101,12 @@ public static class AssemblyResolver
             }
             catch (Exception e)
             {
-                logger.Error(e, e.Message);
+                logger.LogError(e, "{message}", e.Message);
                 throw;
             }
         }
 
-        logger.Error($"Error: {fileName} assembly not found.");
+        logger.LogError("Error: {fileName} assembly not found.", fileName);
         return null;
     }
 
