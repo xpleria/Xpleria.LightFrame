@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame.SeflHost;
+namespace Xpleria.LightFrame.SelfHost;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
@@ -15,8 +15,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Web.Extensions;
-using Xpleria.LightFrame.SeflHost.Hosting;
-using Xpleria.LightFrame.SeflHost.Settings;
+using Xpleria.LightFrame.SelfHost.Hosting;
+using Xpleria.LightFrame.SelfHost.Settings;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Web.Settings;
 using Xpleria.LightFrame.Web.SignalR.Hubs;

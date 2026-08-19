@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame.SeflHost.Hosting;
+namespace Xpleria.LightFrame.SelfHost.Hosting;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;

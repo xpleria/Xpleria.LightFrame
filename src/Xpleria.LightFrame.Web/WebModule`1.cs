@@ -17,7 +17,7 @@ using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Web.DependencyInjection;
 using Xpleria.LightFrame.Web.Settings;
-using Xpleria.LightFrame.SeflHost.Extensions;
+using Xpleria.LightFrame.SelfHost.Extensions;
 
 /// <summary>
 /// The abstract class for an application module.

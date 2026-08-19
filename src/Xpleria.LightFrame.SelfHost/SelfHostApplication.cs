@@ -4,13 +4,13 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame.SeflHost;
+namespace Xpleria.LightFrame.SelfHost;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
-using Xpleria.LightFrame.SeflHost.Extensions;
-using Xpleria.LightFrame.SeflHost.Settings;
+using Xpleria.LightFrame.SelfHost.Extensions;
+using Xpleria.LightFrame.SelfHost.Settings;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Web.Extensions;
 using Xpleria.LightFrame.Web.Settings;

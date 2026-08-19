@@ -9,7 +9,7 @@ namespace Xpleria.LightFrame.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.SeflHost;
+using Xpleria.LightFrame.SelfHost;
 using Xpleria.LightFrame.Service;
 
 /// <summary>

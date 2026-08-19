@@ -4,10 +4,10 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame.SeflHost;
+namespace Xpleria.LightFrame.SelfHost;
 
 using System;
-using Xpleria.LightFrame.SeflHost.Config;
+using Xpleria.LightFrame.SelfHost.Config;
 using Xpleria.LightFrame.Service;
 
 /// <summary>

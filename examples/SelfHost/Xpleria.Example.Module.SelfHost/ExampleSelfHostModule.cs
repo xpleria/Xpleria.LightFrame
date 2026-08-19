@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Xpleria.Example.Module;
 using Xpleria.Example.Module.SelfHost.Config;
 using Xpleria.Example.Web;
-using Xpleria.LightFrame.SeflHost;
+using Xpleria.LightFrame.SelfHost;
 using Xpleria.LightFrame.Web.Settings;
 using Xpleria.LightFrame.Config;
 

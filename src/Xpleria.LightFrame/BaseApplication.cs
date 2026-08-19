@@ -273,6 +273,13 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <inheritdoc/>
     public void Init()
     {
+        if (ShouldShowHelp())
+        {
+            this.PrintHelp();
+            this.initializationEvent.Set();
+            return;
+        }
+
         if (this.IsInitialized)
         {
             return;
@@ -290,31 +297,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
         ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
         this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
-
-        var showHelp = false;
-        var helpOption = new OptionSet()
-        {
-            { "h|help", "Shows the description for available command line options.", v => showHelp = true },
-        };
-
-        helpOption.Parse(Environment.GetCommandLineArgs());
-
-        if (showHelp)
-        {
-            helpOption.WriteOptionDescriptions(Console.Out);
-            foreach (var optionSet in this.ServiceProvider.GetServices<IOptionsProvider>().Select(o => o.OptionSet))
-            {
-                optionSet.WriteOptionDescriptions(Console.Out);
-            }
-
-            foreach (var optionSet in this.ScannedModules.Select(m => m.CommandLineOptions))
-            {
-                optionSet.WriteOptionDescriptions(Console.Out);
-            }
-
-            Console.WriteLine("Press Ctrl + C to exit...");
-            return;
-        }
 
         Task.Run(() =>
         {
@@ -440,7 +422,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             this.DevConfigStore = JsonConvert.DeserializeObject<ConfigStore>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigStore();
         }
 
-        // TODO: Handle version changes
         var assemblyQualifiedName = this.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
         {
@@ -502,7 +483,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             this.UserSettingsStore = JsonConvert.DeserializeObject<ConfigStore>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigStore();
         }
 
-        // TODO: Handle version changes
         var assemblyQualifiedName = this.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
         {
@@ -636,6 +616,19 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
     }
 
+    private static bool ShouldShowHelp()
+    {
+        var showHelp = false;
+        var helpOption = new OptionSet()
+        {
+            { "h|help", "Shows the description for available command line options.", v => showHelp = true },
+        };
+
+        helpOption.Parse(Environment.GetCommandLineArgs());
+
+        return showHelp;
+    }
+
     private void DevConfig_ConfigUpdated(object? sender, ConfigUpdatedEventArgs eventArgs)
     {
         if (this.DevConfigStore == null)
@@ -660,6 +653,27 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
 
         this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
+    }
+
+    private void PrintHelp()
+    {
+        var helpOption = new OptionSet()
+        {
+            { "h|help", "Shows the description for available command line options.", v => { } },
+        };
+
+        helpOption.WriteOptionDescriptions(Console.Out);
+        foreach (var optionSet in this.ServiceProvider.GetServices<IOptionsProvider>().Select(o => o.OptionSet))
+        {
+            optionSet.WriteOptionDescriptions(Console.Out);
+        }
+
+        foreach (var optionSet in this.ScannedModules.Select(m => m.CommandLineOptions))
+        {
+            optionSet.WriteOptionDescriptions(Console.Out);
+        }
+
+        Console.WriteLine("Press Ctrl + C to exit...");
     }
 
     private void UserSettings_ConfigUpdated(object? sender, ConfigUpdatedEventArgs eventArgs)

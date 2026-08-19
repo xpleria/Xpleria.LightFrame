@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame.SeflHost.Config;
+namespace Xpleria.LightFrame.SelfHost.Config;
 
 using System.Reflection;
 using Xpleria.LightFrame.Config;
