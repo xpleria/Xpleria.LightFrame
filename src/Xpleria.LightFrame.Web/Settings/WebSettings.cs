@@ -94,8 +94,8 @@ public class WebSettings : IWebSettings
     public virtual string GetBaseHref() => this.WebPath;
 
     /// <inheritdoc/>
-    public IList<IMvcRouteMapping> GetMvcRouteMappings() => this.MvcRouteMappingList.Select(m => m).ToList();
+    public IList<IMvcRouteMapping> GetMvcRouteMappings() => [.. this.MvcRouteMappingList.Select(m => m)];
 
     /// <inheritdoc/>
-    public IList<ISignalRMapping> GetSignalRMappings() => this.SignalRMappingsList.Select(s => s).ToList();
+    public IList<ISignalRMapping> GetSignalRMappings() => [.. this.SignalRMappingsList.Select(s => s)];
 }

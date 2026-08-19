@@ -19,9 +19,8 @@ public class OrderedCamelCasePropertyNamesContractResolver : CamelCasePropertyNa
     protected override IList<JsonProperty> CreateProperties(Type type, MemberSerialization memberSerialization)
     {
         var @base = base.CreateProperties(type, memberSerialization);
-        return @base
+        return [.. @base
             .OrderBy(p => p.Order ?? int.MaxValue)
-            .ThenBy(p => p.PropertyName)
-            .ToList();
+            .ThenBy(p => p.PropertyName)];
     }
 }

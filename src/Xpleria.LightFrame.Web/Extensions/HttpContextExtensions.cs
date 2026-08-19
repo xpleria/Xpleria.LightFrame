@@ -29,7 +29,7 @@ public static class HttpContextExtensions
     {
         if (context is null)
         {
-            throw new System.ArgumentNullException(nameof(context));
+            throw new ArgumentNullException(nameof(context));
         }
 
         var fileProvider = new EmbeddedFileProvider(assembly, webRootNamespace);

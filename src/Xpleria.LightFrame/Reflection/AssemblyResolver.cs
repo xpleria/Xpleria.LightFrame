@@ -39,7 +39,8 @@ public static class AssemblyResolver
             return null;
         }
 
-        var logger = LogManager.GetLogger(typeof(AssemblyResolver).FullName);
+        var type = typeof(AssemblyResolver);
+        var logger = LogManager.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
         foreach (var file in GetFiles(Constants.BaseDirectory))
         {
@@ -65,7 +66,7 @@ public static class AssemblyResolver
         {
             try
             {
-                var files = Directory.Exists(Constants.ModulesFolderPath) ? Directory.GetFiles(Constants.ModulesFolderPath, fileName, SearchOption.AllDirectories) : Array.Empty<string>();
+                var files = Directory.Exists(Constants.ModulesFolderPath) ? Directory.GetFiles(Constants.ModulesFolderPath, fileName, SearchOption.AllDirectories) : [];
                 if (files.Length != 0)
                 {
                     foreach (var file in files)

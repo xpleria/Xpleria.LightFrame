@@ -6,7 +6,7 @@
 
 namespace Xpleria.LightFrame.Web;
 
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.SeflHost;
@@ -25,7 +25,7 @@ public static class ServiceFactory
     /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void RunSelfHostApplication(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunSelfHostApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
         // Ensure framework constants are initialized before starting the host
         Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));

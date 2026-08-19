@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="ConfigContainer.cs" company="Xpleria.com">
+// <copyright file="ConfigStore.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -10,9 +10,9 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 
 /// <summary>
-/// The common container for config of the application, modules and plugins.
+/// The common store for config of the application, modules and plugins.
 /// </summary>
-public class ConfigContainer : IConfigContainer
+public class ConfigStore : IConfigStore
 {
     /// <summary>
     /// Gets the list of config of application, modules and plugins.

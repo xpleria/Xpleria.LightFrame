@@ -6,7 +6,6 @@
 		<OutputType>Library</OutputType>
         <Version>0.1.3</Version>
 
-        <Nullable>enable</Nullable>
         <Deterministic>true</Deterministic>
 
         <EnableNETAnalyzers>true</EnableNETAnalyzers>

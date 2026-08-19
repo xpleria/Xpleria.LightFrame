@@ -8,7 +8,6 @@
 
 	<ItemGroup>
 		<PackageReference Include="AutoMapper" Version="$(AutoMapperPkgVer)" />
-		<PackageReference Include="Lamar" Version="$(LamarPkgVer)" />
 		<PackageReference Include="Mono.Options" Version="$(MonoOptionsPkgVer)" />
 	</ItemGroup>
 

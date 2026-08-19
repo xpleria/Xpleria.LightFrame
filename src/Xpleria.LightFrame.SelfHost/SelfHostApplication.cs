@@ -6,7 +6,6 @@
 
 namespace Xpleria.LightFrame.SeflHost;
 
-using Lamar;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
@@ -26,11 +25,11 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     /// Initializes a new instance of the <see cref="SelfHostApplication"/> class
     /// and loads all the modules.
     /// </summary>
-    /// <param name="container">The application-wide IoC container.</param>
+    /// <param name="serviceProvider">The application-wide IoC container.</param>
     /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
     /// <param name="logger">The loggin service.</param>
-    public SelfHostApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
-        : base(container, applicationStartupConfig, logger)
+    public SelfHostApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
+        : base(serviceProvider, applicationStartupConfig, logger)
     {
         this.SelfHostSettings = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
         this.ConfigureSettings(this.SelfHostSettings);

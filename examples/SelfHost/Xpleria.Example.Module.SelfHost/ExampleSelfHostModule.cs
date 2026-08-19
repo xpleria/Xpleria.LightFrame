@@ -1,6 +1,5 @@
 ﻿namespace Xpleria.Example.Module.SelfHost;
 
-using Lamar;
 using Microsoft.Extensions.Logging;
 using Xpleria.Example.Module;
 using Xpleria.Example.Module.SelfHost.Config;
@@ -9,13 +8,8 @@ using Xpleria.LightFrame.SeflHost;
 using Xpleria.LightFrame.Web.Settings;
 using Xpleria.LightFrame.Config;
 
-public class ExampleSelfHostModule : SelfHostModule<IExamplePlugin>
+public class ExampleSelfHostModule(IServiceProvider applicationServiceProvider, ILogger<ExampleSelfHostModule> logger) : SelfHostModule<IExamplePlugin>("Example Self Host Module", applicationServiceProvider, logger)
 {
-    public ExampleSelfHostModule(IContainer applicationContainer, ILogger<ExampleSelfHostModule> logger)
-        : base("Example Self Host Module", applicationContainer, logger)
-    {
-    }
-
     public override IComponentConfig ComponentConfig { get; protected set; } = new ComponentConfig<ExampleDevConfig, EmptyJsonConfig>();
 
     protected override void ConfigureSettings(IWebSettings webSettings)

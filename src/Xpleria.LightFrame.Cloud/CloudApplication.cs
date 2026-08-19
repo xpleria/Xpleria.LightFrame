@@ -8,7 +8,6 @@ namespace Xpleria.LightFrame.Cloud;
 
 using System.Linq;
 using System.Linq.Expressions;
-using Lamar;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Service;
@@ -23,7 +22,7 @@ using Xpleria.LightFrame.Service;
 /// <param name="container">The application-wide IoC container.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The loggin service.</param>
-public class CloudApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(container, applicationStartupConfig, logger), ICloudApplication
+public class CloudApplication(IServiceProvider container, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(container, applicationStartupConfig, logger), ICloudApplication
 {
     /// <inheritdoc/>
     public override void Notify(string message, NotificationType notificationType) => Expression.Empty();

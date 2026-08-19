@@ -9,8 +9,7 @@ namespace Xpleria.LightFrame.DependencyInjection;
 using System;
 using System.IO;
 using System.Linq;
-using Lamar;
-using Lamar.Microsoft.DependencyInjection;
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NLog.Extensions.Logging;
@@ -27,7 +26,7 @@ public static class DefaultConfiguration
     /// </summary>
     /// <param name="services">The service registry.</param>
     /// <typeparam name="TApplication">The type of the application.</typeparam>
-    public static void AddApplication<TApplication>(ServiceRegistry services)
+    public static void AddApplication<TApplication>(IServiceCollection services)
         where TApplication : class, IApplication, IApplicationContext
     {
         services.AddSingleton<TApplication>();
@@ -39,25 +38,16 @@ public static class DefaultConfiguration
     /// Adds command line options to be used for help text.
     /// </summary>
     /// <param name="services">The service registry.</param>
-    public static void AddConsoleHelp(ServiceRegistry services)
+    public static void AddConsoleHelp(IServiceCollection services)
     {
-        services.AddSingleton<IOptionsContainer, BaseApplicationOptions>();
-    }
-
-    /// <summary>
-    /// Adds Lamar.
-    /// </summary>
-    /// <param name="services">The service registry.</param>
-    public static void AddLamar(ServiceRegistry services)
-    {
-        services.AddLamar();
+        services.AddSingleton<IOptionsProvider, BaseApplicationOptions>();
     }
 
     /// <summary>
     /// Adds NLog logging.
     /// </summary>
     /// <param name="services">The service registry.</param>
-    public static void AddLogging(ServiceRegistry services)
+    public static void AddLogging(IServiceCollection services)
     {
         services.AddLogging(logging =>
         {
@@ -71,7 +61,7 @@ public static class DefaultConfiguration
     /// Scans and adds modules and plugins to the service registry.
     /// </summary>
     /// <param name="services">The service registry.</param>
-    public static void AddModulesAndPlugins(ServiceRegistry services)
+    public static void AddModulesAndPlugins(IServiceCollection services)
     {
         // 1. Base directory
         ScanRegistrations<IModule>(services, Constants.BaseDirectory);
@@ -106,16 +96,31 @@ public static class DefaultConfiguration
         }
     }
 
-    private static void ScanRegistrations<TType>(ServiceRegistry services, string folder)
+    private static void ScanRegistrations<TType>(IServiceCollection services, string folder)
         where TType : class
     {
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
         try
         {
-            services?.Scan(_ =>
+            foreach (var dll in Directory.GetFiles(folder, "*.dll"))
             {
-                _.AssembliesFromPath(folder, (assembly) => assembly.FullName?.StartsWith("Microsoft") == false);
-                _.Convention<SingletonRegistrationConvention<TType>>();
-            });
+                try
+                {
+                    var assembly = Assembly.LoadFrom(dll);
+                    foreach (var type in assembly.GetTypes().Where(t => typeof(TType).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract))
+                    {
+                        services.AddSingleton(typeof(TType), type);
+                    }
+                }
+                catch
+                {
+                    // ignore bad assemblies
+                }
+            }
         }
         catch (ArgumentException)
         {

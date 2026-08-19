@@ -87,10 +87,10 @@ public abstract class JsonConfig : IJsonConfig
             configString = reader.ReadToEnd();
         }
 
-        var configContainer = new ConfigContainer();
+        var configStore = new ConfigStore();
         if (!string.IsNullOrEmpty(configString))
         {
-            configContainer = JsonConvert.DeserializeObject<ConfigContainer>(configString);
+            configStore = JsonConvert.DeserializeObject<ConfigStore>(configString);
         }
 
         var assemblyQualifiedName = jsonConfig.GetType().AssemblyQualifiedName;
@@ -101,20 +101,20 @@ public abstract class JsonConfig : IJsonConfig
 
         var applicationConfig = new ComponentConfig<TJsonConfig, EmptyJsonConfig>();
 
-        if (configContainer?.List.ContainsKey(assemblyQualifiedName) == true)
+        if (configStore?.List.ContainsKey(assemblyQualifiedName) == true)
         {
-            jsonConfig = configContainer.List[assemblyQualifiedName] as TJsonConfig;
+            jsonConfig = configStore.List[assemblyQualifiedName] as TJsonConfig;
         }
         else if (jsonConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
-            var keysFound = configContainer?.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
-            if (keysFound?.Any() == true && configContainer is not null)
+            var keysFound = configStore?.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
+            if (keysFound?.Any() == true && configStore is not null)
             {
                 foreach (var key in keysFound)
                 {
                     // TODO: Delele old key?
-                    jsonConfig = configContainer.List[key] as TJsonConfig;
+                    jsonConfig = configStore.List[key] as TJsonConfig;
                 }
             }
         }
@@ -135,7 +135,7 @@ public abstract class JsonConfig : IJsonConfig
     {
         JsonConvert.PopulateObject(config, this);
 
-        foreach (var subscriber in (this.ConfigUpdated?.GetInvocationList() ?? Array.Empty<Delegate>()).Cast<EventHandler<ConfigUpdatedEventArgs>>())
+        foreach (var subscriber in (this.ConfigUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigUpdatedEventArgs>>())
         {
             Task.Run(() =>
             {

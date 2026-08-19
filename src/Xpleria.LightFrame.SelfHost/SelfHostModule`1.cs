@@ -6,7 +6,7 @@
 
 namespace Xpleria.LightFrame.SeflHost;
 
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -17,9 +17,9 @@ using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Web.Extensions;
 using Xpleria.LightFrame.SeflHost.Hosting;
 using Xpleria.LightFrame.SeflHost.Settings;
-using Xpleria.LightFrame.Web.SignalR.Hubs;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Web.Settings;
+using Xpleria.LightFrame.Web.SignalR.Hubs;
 
 /// <summary>
 /// The abstract class for an application module.
@@ -33,9 +33,9 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public SelfHostModule(string moduleName, IContainer applicationContainer, ILogger<SelfHostModule<TPlugin>> logger)
-        : base(moduleName, applicationContainer, logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public SelfHostModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TPlugin>> logger)
+        : base(moduleName, applicationServiceProvider, logger)
     {
     }
 
@@ -45,9 +45,9 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public SelfHostModule(string moduleName, string moduleWebPath, IContainer applicationContainer, ILogger<SelfHostModule<TPlugin>> logger)
-        : base(moduleName, moduleWebPath, applicationContainer, logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public SelfHostModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TPlugin>> logger)
+        : base(moduleName, moduleWebPath, applicationServiceProvider, logger)
     {
     }
 
@@ -76,7 +76,7 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
 
         this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
 
-        this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServices, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
+        this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
         if (this.SelfHostSettings.LaunchBrowser)
         {
             var uriBuilder = new UriBuilder(this.SelfHostSettings.Url);
@@ -119,9 +119,9 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
     {
     }
 
-    private void ApplicationContext_UserSettingsContainerUpdated(object? sender, ConfigContainterUpdatedEventArgs e)
+    private void ApplicationContext_UserSettingsStoreUpdated(object? sender, ConfigStoreUpdatedEventArgs e)
     {
-        this.Container?.GetInstance<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsContainer);
+        this.ServiceProvider?.GetService<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsStore);
     }
 
     private void ConfigureApp(IApplicationBuilder app)
@@ -129,13 +129,11 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
         this.ConfigureAppInternal(app);
         app.UseEndpoints(endpoints =>
         {
-            if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
-            {
-                endpoints.AddFrameworkHubs(this.WebSettings.GetBaseHref());
-                this.ApplicationContext.UserSettingsContainerUpdated += this.ApplicationContext_UserSettingsContainerUpdated;
-            }
+                if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
+                {
+                    endpoints.AddFrameworkHubs(this.WebSettings.GetBaseHref());
+                    this.ApplicationContext.UserSettingsStoreUpdated += this.ApplicationContext_UserSettingsStoreUpdated;
+                }
         });
     }
-
-    private void ConfigureServices(ServiceRegistry services) => this.ConfigureServicesInternal(services);
 }

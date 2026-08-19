@@ -6,7 +6,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Topshelf" Version="4.3.0" />
+		<PackageReference Include="Topshelf" Version="$(TopshelfPkgVer)" />
 	</ItemGroup>
 
 	<ItemGroup>

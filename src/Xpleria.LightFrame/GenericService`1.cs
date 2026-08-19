@@ -10,7 +10,6 @@ using System;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using Lamar;
 using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using Xpleria.LightFrame.DependencyInjection;
@@ -27,7 +26,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 {
     private readonly ManualResetEvent initializationEvent = new(false);
     private readonly NLog.LogFactory logFactory;
-    private IContainer? container;
+    private IServiceProvider? serviceProvider;
     private IApplicationStartupConfig? applicationStartupConfig;
     private CancellationTokenSource? cancellationTokenSource;
 
@@ -62,11 +61,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <inheritdoc/>
-    public bool OnStart(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null)
+    public bool OnStart(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
     {
-        Task.Run(() => this.InitMethod(serviceInfo, hostingEnvironment, configureServices, onContainerCreate));
+        Task.Run(() => this.InitMethod(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated));
 
-        foreach (var subscriber in (this.Started?.GetInvocationList() ?? Array.Empty<Delegate>()).Cast<EventHandler<EventArgs>>())
+        foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
         {
             Task.Run(() =>
             {
@@ -94,7 +93,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         try
         {
             this.cancellationTokenSource?.Cancel();
-            foreach (var subscriber in (this.Stopped?.GetInvocationList() ?? Array.Empty<Delegate>()).Cast<EventHandler<EventArgs>>())
+            foreach (var subscriber in (this.Stopped?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
             {
                 Task.Run(() =>
                 {
@@ -129,10 +128,10 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <summary>
-    /// Adds logging dependancy.
+    /// Adds logging dependency.
     /// </summary>
-    /// <param name="services">The service registry of the container.</param>
-    protected virtual void AddLogging(ServiceRegistry services) => DefaultConfiguration.AddLogging(services);
+    /// <param name="services">The service collection.</param>
+    protected virtual void AddLogging(IServiceCollection services) => DefaultConfiguration.AddLogging(services);
 
     /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
@@ -143,7 +142,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         if (disposing)
         {
             this.logFactory?.Dispose();
-            this.container?.Dispose();
+            if (this.serviceProvider is IDisposable disposable)
+            {
+                disposable.Dispose();
+            }
+
             this.cancellationTokenSource?.Dispose();
         }
     }
@@ -153,15 +156,19 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// </summary>
     /// <param name="applicationStartupConfig">The startup config of the application.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <returns>Returns the IoC container for the application.</returns>
-    protected virtual IContainer? InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry>? configureServices = null)
+    /// <returns>Returns the IServiceProvider for the application.</returns>
+    protected virtual IServiceProvider InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
-        var container = new Container(ConfigureServices);
-        this.Application = container.GetInstance<TApplication>();
-        this.Application.Init();
-        return container;
+        var services = new ServiceCollection();
 
-        void ConfigureServices(ServiceRegistry services)
+        ConfigureServices(services);
+
+        var provider = services.BuildServiceProvider();
+        this.Application = provider.GetRequiredService<TApplication>();
+        this.Application.Init();
+        return provider;
+
+        void ConfigureServices(IServiceCollection services)
         {
             this.ConfigureBaseServices(services);
             configureServices?.Invoke(services);
@@ -169,16 +176,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <summary>
-    /// Add the application, modules &amp; plugins, Lamar and logging to the IoC container.
+    /// Add the application, modules &amp; plugins and logging to the service collection.
     /// </summary>
-    /// <param name="services">The service registry.</param>
-    protected void ConfigureBaseServices(ServiceRegistry services)
+    /// <param name="services">The service collection.</param>
+    protected void ConfigureBaseServices(IServiceCollection services)
     {
-        if (services == null)
-        {
-            throw new ArgumentNullException(nameof(services));
-        }
-
         try
         {
             if (this.applicationStartupConfig is not null)
@@ -188,7 +190,6 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
             DefaultConfiguration.AddApplication<TApplication>(services);
             DefaultConfiguration.AddConsoleHelp(services);
-            DefaultConfiguration.AddLamar(services);
             DefaultConfiguration.AddModulesAndPlugins(services);
             this.AddLogging(services);
         }
@@ -199,7 +200,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
             if (e is ReflectionTypeLoadException loadExcption)
             {
-                foreach (var loaderException in loadExcption.LoaderExceptions ?? Array.Empty<Exception>())
+                foreach (var loaderException in loadExcption.LoaderExceptions ?? [])
                 {
                     this.Logger.Error(loaderException, loaderException?.Message ?? "Unknown loader exception.");
                 }
@@ -211,7 +212,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         }
     }
 
-    private void InitMethod(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null)
+    private void InitMethod(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
     {
         ThreadPool.GetMinThreads(out var minWorker, out var minIOC);
 
@@ -225,9 +226,9 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         try
         {
-            this.container = this.InitApplication(this.applicationStartupConfig, configureServices) ?? throw new ApplicationException($"Null container was returned. Could not start application");
+            this.serviceProvider = this.InitApplication(this.applicationStartupConfig, configureServices);
 
-            onContainerCreate?.Invoke(this.container);
+            onServiceProviderCreated?.Invoke(this.serviceProvider);
         }
         catch (Exception e)
         {

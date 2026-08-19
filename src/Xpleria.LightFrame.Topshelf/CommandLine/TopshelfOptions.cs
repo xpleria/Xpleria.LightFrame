@@ -11,7 +11,7 @@ using Mono.Options;
 /// <summary>
 /// The topshelf options.
 /// </summary>
-public class TopshelfOptions : IOptionsContainer
+public class TopshelfOptions : IOptionsProvider
 {
     /// <inheritdoc/>
     public OptionSet OptionSet => ServiceFactory.TopshelfArgs;

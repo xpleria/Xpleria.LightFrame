@@ -16,26 +16,20 @@ using Xpleria.LightFrame;
 /// The SignalR hub that is used by the frontend to
 /// fetch or update the settings.
 /// </summary>
-public class SettingsHub : Hub
+/// <remarks>
+/// Initializes a new instance of the <see cref="SettingsHub"/> class.
+/// </remarks>
+/// <param name="applicationContext">The application context object.</param>
+/// <param name="logger">The logging service.</param>
+public class SettingsHub(IApplicationContext applicationContext, ILogger<SettingsHub> logger) : Hub
 {
-    private readonly IApplicationContext applicationContext;
-    private readonly ILogger logger;
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SettingsHub"/> class.
-    /// </summary>
-    /// <param name="applicationContext">The application context object.</param>
-    /// <param name="logger">The logging service.</param>
-    public SettingsHub(IApplicationContext applicationContext, ILogger<SettingsHub> logger)
-    {
-        this.applicationContext = applicationContext;
-        this.logger = logger;
-    }
+    private readonly IApplicationContext applicationContext = applicationContext;
+    private readonly ILogger logger = logger;
 
     /// <inheritdoc/>
     public override Task OnConnectedAsync()
     {
-        this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsContainer);
+        this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsStore);
         return base.OnConnectedAsync();
     }
 
@@ -52,9 +46,9 @@ public class SettingsHub : Hub
     /// <param name="settingsString">The JSON string of the settings object.</param>
     public void UpdateSettings(string userSettingsFullyQualifiedName, string settingsString)
     {
-        if (this.applicationContext.UserSettingsContainer?.List.ContainsKey(userSettingsFullyQualifiedName) == true)
+        if (this.applicationContext.UserSettingsStore?.List.ContainsKey(userSettingsFullyQualifiedName) == true)
         {
-            this.applicationContext.UserSettingsContainer.List[userSettingsFullyQualifiedName].UpdateConfig(settingsString);
+            this.applicationContext.UserSettingsStore.List[userSettingsFullyQualifiedName].UpdateConfig(settingsString);
             this.logger.LogInformation("Settings Updated");
         }
         else

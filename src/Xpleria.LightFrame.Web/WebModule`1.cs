@@ -10,7 +10,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Lamar;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -32,18 +31,13 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public WebModule(string moduleName, IContainer applicationContainer, ILogger<WebModule<TPlugin>> logger)
-        : base(moduleName, applicationContainer, logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public WebModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<WebModule<TPlugin>> logger)
+        : base(moduleName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(moduleName))
         {
             throw new ArgumentException("Module name cannot be null or empty.", nameof(moduleName));
-        }
-
-        if (applicationContainer is null)
-        {
-            throw new ArgumentNullException(nameof(applicationContainer));
         }
 
         this.WebSettings = new WebSettings(this.GetType().Assembly, this.GetType().Namespace + ".WebRoot");
@@ -55,18 +49,13 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public WebModule(string moduleName, string moduleWebPath, IContainer applicationContainer, ILogger<WebModule<TPlugin>> logger)
-        : base(moduleName, applicationContainer, logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public WebModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<WebModule<TPlugin>> logger)
+        : base(moduleName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(moduleName))
         {
             throw new ArgumentException("Module name cannot be null or empty.", nameof(moduleName));
-        }
-
-        if (applicationContainer is null)
-        {
-            throw new ArgumentNullException(nameof(applicationContainer));
         }
 
         this.WebSettings = new WebSettings
@@ -86,7 +75,7 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     }
 
     /// <inheritdoc/>
-    protected override void AddLogging(ServiceRegistry services) => DefaultWebConfiguration.AddLogging(services);
+    protected override void AddLogging(IServiceCollection services) => DefaultWebConfiguration.AddLogging(services);
 
     /// <summary>
     /// Configures the ASP .NET Core app.
@@ -94,12 +83,7 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     /// <param name="app">The application builder object that is used to configure the application's request pipeline.</param>
     protected void ConfigureAppInternal(IApplicationBuilder app)
     {
-        if (app is null)
-        {
-            throw new ArgumentNullException(nameof(app));
-        }
-
-        this.Container = app.ApplicationServices.GetService<IContainer>();
+        this.ServiceProvider = app.ApplicationServices;
 
         if (this.WebSettings.CorsPolicy != null)
         {
@@ -182,7 +166,7 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     /// Configures the IoC Container.
     /// </summary>
     /// <param name="services">The service registry of the container.</param>
-    protected void ConfigureServicesInternal(ServiceRegistry services)
+    protected void ConfigureServicesInternal(IServiceCollection services)
     {
         this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
 
@@ -195,7 +179,7 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
 
         DefaultWebConfiguration.ConfigureWebServices(services, this.WebSettings.WebRootAssembly, this.ApplicationContext.HostingEnvironment == HostingEnvironmentType.Development);
 
-        this.ConfigureContainer(services);
+        this.ConfigureServices(services);
     }
 
     /// <summary>
@@ -207,9 +191,9 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     }
 
     /// <inheritdoc/>
-    protected override void ConfigurePlugin(ServiceRegistry services, TPlugin plugin)
+    protected override void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
     {
-        var mvcBuilder = services.AddMvc();
+        var mvcBuilder = services.AddControllersWithViews();
         mvcBuilder.AddApplicationPart(this.WebSettings.WebRootAssembly);
         if (plugin is IWebPlugin webPlugin)
         {

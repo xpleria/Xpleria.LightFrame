@@ -6,23 +6,18 @@
 
 namespace Xpleria.LightFrame;
 
-using Lamar;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
 /// The class for a console application.
 /// </summary>
-public class ConsoleApplication : BaseApplication
+/// <remarks>
+/// Initializes a new instance of the <see cref="ConsoleApplication"/> class.
+/// </remarks>
+/// <param name="container">The application-wide IoC container.</param>
+/// <param name="applicationStartupConfig">The startup configuration of the application.</param>
+/// <param name="logger">The logging service.</param>
+public class ConsoleApplication(IServiceProvider container, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(container, applicationStartupConfig, logger)
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConsoleApplication"/> class.
-    /// </summary>
-    /// <param name="container">The application-wide IoC container.</param>
-    /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
-    /// <param name="logger">The logging service.</param>
-    public ConsoleApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
-        : base(container, applicationStartupConfig, logger)
-    {
-    }
 }

@@ -6,7 +6,7 @@
 
 namespace Xpleria.LightFrame.Web;
 
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.Web.DependencyInjection;
 using Xpleria.LightFrame.Service;
 
@@ -16,5 +16,5 @@ using Xpleria.LightFrame.Service;
 public class WebService : GenericService<WebApplication>, IService<WebApplication>, IDisposable
 {
     /// <inheritdoc/>
-    protected override void AddLogging(ServiceRegistry services) => DefaultWebConfiguration.AddLogging(services);
+    protected override void AddLogging(IServiceCollection services) => DefaultWebConfiguration.AddLogging(services);
 }

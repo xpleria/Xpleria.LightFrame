@@ -6,8 +6,9 @@
 
 namespace Xpleria.LightFrame.Logging;
 
-using System.IO;
+using NLog;
 using NLog.Config;
+using System.IO;
 using Xpleria.LightFrame.Config;
 
 /// <summary>
@@ -31,6 +32,9 @@ public static class NLogConfig
             embeddedFileStream.CopyTo(stream);
         }
 
-        return new NLog.LogFactory(new XmlLoggingConfiguration(nlogFilePath));
+        return LogManager
+            .Setup()
+            .LoadConfigurationFromFile(nlogFilePath)
+            .LogFactory;
     }
 }

@@ -9,7 +9,6 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Lamar;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 
@@ -22,17 +21,17 @@ public interface IApplicationContext
     /// <summary>
     /// The event fired when the dev config has been updated.
     /// </summary>
-    event EventHandler<ConfigContainterUpdatedEventArgs> DevConfigContainerUpdated;
+    event EventHandler<ConfigStoreUpdatedEventArgs> DevConfigStoreUpdated;
 
     /// <summary>
     /// The event fired when the user config has been updated.
     /// </summary>
-    event EventHandler<ConfigContainterUpdatedEventArgs> UserSettingsContainerUpdated;
+    event EventHandler<ConfigStoreUpdatedEventArgs> UserSettingsStoreUpdated;
 
     /// <summary>
-    /// Gets the application IoC container.
+    /// Gets the application's IServiceProvider.
     /// </summary>
-    IContainer Container { get; }
+    IServiceProvider ServiceProvider { get; }
 
     /// <summary>
     /// Gets the cancellation token of the application.
@@ -40,9 +39,9 @@ public interface IApplicationContext
     CancellationToken CancellationToken { get; }
 
     /// <summary>
-    /// Gets the dev config container.
+    /// Gets the dev config store.
     /// </summary>
-    IConfigContainer? DevConfigContainer { get; }
+    IConfigStore? DevConfigStore { get; }
 
     /// <summary>
     /// Gets the hosting environment of the application.
@@ -55,9 +54,9 @@ public interface IApplicationContext
     string Instance { get; }
 
     /// <summary>
-    /// Gets the user config container.
+    /// Gets the user config store.
     /// </summary>
-    IConfigContainer? UserSettingsContainer { get; }
+    IConfigStore? UserSettingsStore { get; }
 
     /// <summary>
     /// Gets the module for the given concrete type.

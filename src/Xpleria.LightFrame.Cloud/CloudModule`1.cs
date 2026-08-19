@@ -7,7 +7,6 @@
 namespace Xpleria.LightFrame.Cloud;
 
 using System.Threading;
-using Lamar;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
@@ -29,9 +28,9 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public CloudModule(string moduleName, IContainer applicationContainer, ILogger<CloudModule<TPlugin>> logger)
-        : base(moduleName, applicationContainer, logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public CloudModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TPlugin>> logger)
+        : base(moduleName, applicationServiceProvider, logger)
     {
     }
 
@@ -42,7 +41,7 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationContainer">The application's IoC Container.</param>
-    public CloudModule(string moduleName, string moduleWebPath, IContainer applicationContainer, ILogger<CloudModule<TPlugin>> logger)
+    public CloudModule(string moduleName, string moduleWebPath, IServiceProvider applicationContainer, ILogger<CloudModule<TPlugin>> logger)
         : base(moduleName, moduleWebPath, applicationContainer, logger)
     {
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedEvent.Set());
@@ -63,15 +62,6 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
         this.webHostStartedEvent.Set();
     }
 
-    /// <summary>
-    /// Configures the services.
-    /// </summary>
-    /// <param name="services">The service registry.</param>
-    public void ConfigureServices(ServiceRegistry services)
-    {
-        this.ConfigureServicesInternal(services);
-    }
-
     /// <inheritdoc/>
     public sealed override void Init()
     {
@@ -79,7 +69,8 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
 
         this.LoadAllPlugins();
 
-        this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServices, this.ConfigureApp);
+        // TODO: Verify if you still need a public ConfigureServices method.
+        this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp);
 
         this.webHostStartedEvent.WaitOne();
 

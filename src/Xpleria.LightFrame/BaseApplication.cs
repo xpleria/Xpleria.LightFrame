@@ -13,7 +13,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
 using Newtonsoft.Json;
@@ -25,43 +25,28 @@ using Xpleria.LightFrame.Service;
 /// <summary>
 /// The base class for a web application.
 /// </summary>
-public abstract class BaseApplication : IApplication, IApplicationContext
+/// <remarks>
+/// Initializes a new instance of the <see cref="BaseApplication"/> class
+/// and loads all the modules.
+/// </remarks>
+/// <param name="serviceProvider">The application-wide IoC container.</param>
+/// <param name="applicationStartupConfig">The startup configuration of the application.</param>
+/// <param name="logger">The logging service.</param>
+public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : IApplication, IApplicationContext
 {
     private readonly ManualResetEvent initializationEvent = new(false);
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="BaseApplication"/> class
-    /// and loads all the modules.
-    /// </summary>
-    /// <param name="container">The application-wide IoC container.</param>
-    /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
-    /// <param name="logger">The logging service.</param>
-    protected BaseApplication(IContainer container, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
-    {
-        if (applicationStartupConfig is null)
-        {
-            throw new ArgumentNullException(nameof(applicationStartupConfig));
-        }
-
-        this.Container = container ?? throw new ArgumentNullException(nameof(container));
-        this.Logger = logger ?? throw new ArgumentNullException(nameof(logger));
-
-        this.CancellationToken = applicationStartupConfig.CancellationToken;
-        this.HostingEnvironment = applicationStartupConfig.HostingEnvironment;
-        this.Name = applicationStartupConfig.ServiceInfo.Name;
-    }
+    /// <inheritdoc/>
+    public event EventHandler<ConfigStoreUpdatedEventArgs>? DevConfigStoreUpdated;
 
     /// <inheritdoc/>
-    public event EventHandler<ConfigContainterUpdatedEventArgs>? DevConfigContainerUpdated;
+    public event EventHandler<ConfigStoreUpdatedEventArgs>? UserSettingsStoreUpdated;
 
     /// <inheritdoc/>
-    public event EventHandler<ConfigContainterUpdatedEventArgs>? UserSettingsContainerUpdated;
+    public IServiceProvider ServiceProvider { get; } = serviceProvider;
 
     /// <inheritdoc/>
-    public IContainer Container { get; }
-
-    /// <inheritdoc/>
-    public CancellationToken CancellationToken { get; }
+    public CancellationToken CancellationToken { get; } = applicationStartupConfig.CancellationToken;
 
     /// <inheritdoc/>
     public virtual IComponentConfig ComponentConfig { get; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
@@ -70,10 +55,10 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     public ComponentType ComponentType => ComponentType.Application;
 
     /// <inheritdoc/>
-    public IConfigContainer? DevConfigContainer { get; private set; }
+    public IConfigStore? DevConfigStore { get; private set; }
 
     /// <inheritdoc/>
-    public HostingEnvironmentType HostingEnvironment { get; }
+    public HostingEnvironmentType HostingEnvironment { get; } = applicationStartupConfig.HostingEnvironment;
 
     /// <inheritdoc/>
     public virtual string Icon { get; protected set; } = string.Empty;
@@ -82,10 +67,10 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     public string Instance { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
-    public virtual string Name { get; protected set; } = "App Launcher";
+    public virtual string Name { get; protected set; } = applicationStartupConfig.ServiceInfo.Name;
 
     /// <inheritdoc/>
-    public IConfigContainer? UserSettingsContainer { get; private set; }
+    public IConfigStore? UserSettingsStore { get; private set; }
 
     /// <summary>
     /// Gets the list of modules that weren't loaded due to conflicts.
@@ -110,7 +95,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     /// <summary>
     /// Gets the logging service.
     /// </summary>
-    protected ILogger Logger { get; }
+    protected ILogger Logger { get; } = logger;
 
     /// <summary>
     /// Gets the list of modules that were scanned.
@@ -123,38 +108,38 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     protected IList<IPlugin> ScannedPlugins { get; } = [];
 
     /// <summary>
-    /// Configures the given DevConfigContainer.
+    /// Configures the given DevConfigStore.
     /// </summary>
     /// <param name="assemblyQualifiedName">The assembly qualified name of the component.</param>
-    /// <param name="devConfigContainer">The developer configuration container.</param>
+    /// <param name="devConfigStore">The developer configuration store.</param>
     /// <param name="componentConfig">The configuration of the component.</param>
     /// <param name="devConfigUpdated">The event triggered when the developer config is updated.</param>
-    /// <returns>Returns if the developer config container was updated.</returns>
-    public static bool ConfigureDevConfig(string assemblyQualifiedName, IConfigContainer devConfigContainer, IComponentConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? devConfigUpdated = null)
+    /// <returns>Returns if the developer config store was updated.</returns>
+    public static bool ConfigureDevConfig(string assemblyQualifiedName, IConfigStore devConfigStore, IComponentConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? devConfigUpdated = null)
     {
-        if (assemblyQualifiedName is null || componentConfig is null || devConfigContainer is null)
+        if (assemblyQualifiedName is null || componentConfig is null || devConfigStore is null)
         {
             return false;
         }
 
         var updated = false;
         var key = char.ToLowerInvariant(assemblyQualifiedName[0]) + assemblyQualifiedName[1..];
-        if (devConfigContainer.List.ContainsKey(key))
+        if (devConfigStore.List.ContainsKey(key))
         {
-            componentConfig.DevConfig = devConfigContainer.List[key];
+            componentConfig.DevConfig = devConfigStore.List[key];
             updated = true;
         }
         else if (componentConfig.DevConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
-            var keysFound = devConfigContainer.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCultureIgnoreCase)).ToList();
-            if (keysFound.Any())
+            var keysFound = devConfigStore.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCultureIgnoreCase)).ToList();
+            if (keysFound.Count > 0)
             {
                 foreach (var k in keysFound)
                 {
-                    devConfigContainer.List[key] = devConfigContainer.List[k];
-                    componentConfig.DevConfig = devConfigContainer.List[k];
-                    devConfigContainer.List.Remove(k);
+                    devConfigStore.List[key] = devConfigStore.List[k];
+                    componentConfig.DevConfig = devConfigStore.List[k];
+                    devConfigStore.List.Remove(k);
                 }
             }
             else
@@ -162,7 +147,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
                 var newAssemblyQualifiedName = componentConfig.DevConfig.GetType().AssemblyQualifiedName;
                 if (!string.IsNullOrEmpty(newAssemblyQualifiedName))
                 {
-                    devConfigContainer.List.Add(newAssemblyQualifiedName, componentConfig.DevConfig);
+                    devConfigStore.List.Add(newAssemblyQualifiedName, componentConfig.DevConfig);
                 }
             }
 
@@ -181,36 +166,36 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     /// Configures the given UserSettingsContainer.
     /// </summary>
     /// <param name="assemblyQualifiedName">The assembly qualified name of the component.</param>
-    /// <param name="userSettingsContainer">The user settings container.</param>
+    /// <param name="userSettingsStore">The user settings container.</param>
     /// <param name="componentConfig">The configuration of the component.</param>
     /// <param name="userSettingsUpdated">The event triggered when the user settings are updated.</param>
     /// <param name="logger">The logging service.</param>
     /// <returns>Returns if the user settings container was updated.</returns>
-    public static bool ConfigureUserSettings(string assemblyQualifiedName, IConfigContainer userSettingsContainer, IComponentConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? userSettingsUpdated = null, ILogger? logger = null)
+    public static bool ConfigureUserSettings(string assemblyQualifiedName, IConfigStore userSettingsStore, IComponentConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? userSettingsUpdated = null, ILogger? logger = null)
     {
-        if (assemblyQualifiedName is null || componentConfig is null || userSettingsContainer is null)
+        if (assemblyQualifiedName is null || componentConfig is null || userSettingsStore is null)
         {
             return false;
         }
 
         var updated = false;
         var key = char.ToLowerInvariant(assemblyQualifiedName[0]) + assemblyQualifiedName[1..];
-        if (userSettingsContainer.List.ContainsKey(key))
+        if (userSettingsStore.List.ContainsKey(key))
         {
-            componentConfig.UserSettings = userSettingsContainer.List[key];
+            componentConfig.UserSettings = userSettingsStore.List[key];
             updated = true;
         }
         else if (!string.IsNullOrEmpty(componentConfig.UserSettings.Schema))
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
-            var keysFound = userSettingsContainer.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
-            if (keysFound.Any())
+            var keysFound = userSettingsStore.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
+            if (keysFound.Count > 0)
             {
                 foreach (var k in keysFound)
                 {
-                    userSettingsContainer.List[key] = userSettingsContainer.List[k];
-                    componentConfig.UserSettings = userSettingsContainer.List[k];
-                    userSettingsContainer.List.Remove(k);
+                    userSettingsStore.List[key] = userSettingsStore.List[k];
+                    componentConfig.UserSettings = userSettingsStore.List[k];
+                    userSettingsStore.List.Remove(k);
                 }
             }
             else
@@ -218,7 +203,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
                 var newAssemblyQualifiedName = componentConfig.UserSettings.GetType().AssemblyQualifiedName;
                 if (!string.IsNullOrEmpty(newAssemblyQualifiedName))
                 {
-                    userSettingsContainer.List.Add(newAssemblyQualifiedName, componentConfig.UserSettings);
+                userSettingsStore.List.Add(newAssemblyQualifiedName, componentConfig.UserSettings);
                 }
             }
 
@@ -250,7 +235,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     {
         var devConfigSchemaList = new Dictionary<string, string>();
 
-        foreach (var item in this.DevConfigContainer?.List ?? ImmutableDictionary<string, IJsonConfig>.Empty)
+        foreach (var item in this.DevConfigStore?.List ?? ImmutableDictionary<string, IJsonConfig>.Empty)
         {
             devConfigSchemaList.Add(item.Key, item.Value.Schema);
         }
@@ -262,7 +247,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     public TConcreteType? GetModule<TConcreteType>()
         where TConcreteType : class, IModule
     {
-        var module = this.Container.GetAllInstances<IModule>().FirstOrDefault(m => typeof(TConcreteType).IsAssignableFrom(m.GetType()));
+        var module = this.ServiceProvider.GetServices<IModule>().FirstOrDefault(m => typeof(TConcreteType).IsAssignableFrom(m.GetType()));
         return module is null ? null : (TConcreteType)module;
     }
 
@@ -270,19 +255,19 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     public TConcreteType? GetPlugin<TConcreteType>()
         where TConcreteType : class, IPlugin
     {
-        var plugin = this.Container.GetAllInstances<IPlugin>().FirstOrDefault(p => typeof(TConcreteType).IsAssignableFrom(p.GetType()));
+        var plugin = this.ServiceProvider.GetServices<IPlugin>().FirstOrDefault(p => typeof(TConcreteType).IsAssignableFrom(p.GetType()));
         return plugin is null ? null : (TConcreteType)plugin;
     }
 
     /// <inheritdoc/>
     public IDictionary<string, string> GetUserSettingsSchemaList()
     {
-        if (this.UserSettingsContainer == null)
+        if (this.UserSettingsStore == null)
         {
             return ImmutableDictionary<string, string>.Empty;
         }
 
-        return this.UserSettingsContainer.List.ToDictionary(item => item.Key, item => item.Value.Schema);
+        return this.UserSettingsStore.List.ToDictionary(item => item.Key, item => item.Value.Schema);
     }
 
     /// <inheritdoc/>
@@ -300,10 +285,10 @@ public abstract class BaseApplication : IApplication, IApplicationContext
         this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
 
         this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
-        ((List<IModule>)this.ScannedModules).AddRange(this.Container.GetAllInstances<IModule>());
+        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
         this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
         this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
-        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.Container.GetAllInstances<IPlugin>());
+        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
         this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
 
         var showHelp = false;
@@ -317,7 +302,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
         if (showHelp)
         {
             helpOption.WriteOptionDescriptions(Console.Out);
-            foreach (var optionSet in this.Container.GetAllInstances<IOptionsContainer>().Select(o => o.OptionSet))
+            foreach (var optionSet in this.ServiceProvider.GetServices<IOptionsProvider>().Select(o => o.OptionSet))
             {
                 optionSet.WriteOptionDescriptions(Console.Out);
             }
@@ -448,18 +433,18 @@ public abstract class BaseApplication : IApplication, IApplicationContext
         if (string.IsNullOrEmpty(devConfigString))
         {
             this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
-            this.DevConfigContainer = new ConfigContainer();
+            this.DevConfigStore = new ConfigStore();
         }
         else
         {
-            this.DevConfigContainer = JsonConvert.DeserializeObject<ConfigContainer>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigContainer();
+            this.DevConfigStore = JsonConvert.DeserializeObject<ConfigStore>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigStore();
         }
 
         // TODO: Handle version changes
         var assemblyQualifiedName = this.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
         {
-            ConfigureDevConfig(assemblyQualifiedName, this.DevConfigContainer, this.ComponentConfig, this.DevConfig_ConfigUpdated);
+            ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, this.ComponentConfig, this.DevConfig_ConfigUpdated);
         }
 
         foreach (var module in this.ScannedModules)
@@ -467,7 +452,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             assemblyQualifiedName = module.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigContainer, module.ComponentConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, module.ComponentConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
@@ -476,11 +461,11 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             assemblyQualifiedName = plugin.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigContainer, plugin.ComponentConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, plugin.ComponentConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
-        this.UpdateConfigFile(configFilePath, this.DevConfigContainer);
+        this.UpdateConfigFile(configFilePath, this.DevConfigStore);
     }
 
     /// <summary>
@@ -510,18 +495,18 @@ public abstract class BaseApplication : IApplication, IApplicationContext
         if (string.IsNullOrEmpty(userSettingsString))
         {
             this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
-            this.UserSettingsContainer = new ConfigContainer();
+            this.UserSettingsStore = new ConfigStore();
         }
         else
         {
-            this.UserSettingsContainer = JsonConvert.DeserializeObject<ConfigContainer>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigContainer();
+            this.UserSettingsStore = JsonConvert.DeserializeObject<ConfigStore>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigStore();
         }
 
         // TODO: Handle version changes
         var assemblyQualifiedName = this.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
         {
-            ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsContainer, this.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
+            ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, this.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
         }
 
         foreach (var module in this.ScannedModules)
@@ -529,7 +514,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             assemblyQualifiedName = module.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsContainer, module.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, module.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
@@ -538,11 +523,11 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             assemblyQualifiedName = plugin.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsContainer, plugin.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, plugin.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
-        this.UpdateConfigFile(configFilePath, this.UserSettingsContainer);
+        this.UpdateConfigFile(configFilePath, this.UserSettingsStore);
     }
 
     /// <summary>
@@ -613,8 +598,8 @@ public abstract class BaseApplication : IApplication, IApplicationContext
     /// Updates the given file with the given Config Container.
     /// </summary>
     /// <param name="fileName">The path to the config file.</param>
-    /// <param name="configContainer">The config container object.</param>
-    protected void UpdateConfigFile(string fileName, IConfigContainer configContainer)
+    /// <param name="configStore">The config store object.</param>
+    protected void UpdateConfigFile(string fileName, IConfigStore configStore)
     {
         try
         {
@@ -623,7 +608,7 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             using var stream = File.OpenWrite(fileName);
             using var writer = new StreamWriter(stream);
             this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
-            writer.WriteLine(JsonConvert.SerializeObject(configContainer, Formatting.Indented, JsonSettings.SerializerSettings));
+            writer.WriteLine(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings));
         }
         catch (UnauthorizedAccessException e)
         {
@@ -653,18 +638,18 @@ public abstract class BaseApplication : IApplication, IApplicationContext
 
     private void DevConfig_ConfigUpdated(object? sender, ConfigUpdatedEventArgs eventArgs)
     {
-        if (this.DevConfigContainer == null)
+        if (this.DevConfigStore == null)
         {
             return;
         }
 
-        foreach (var subscriber in (this.DevConfigContainerUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigContainterUpdatedEventArgs>>())
+        foreach (var subscriber in (this.DevConfigStoreUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigStoreUpdatedEventArgs>>())
         {
             Task.Run(() =>
             {
                 try
                 {
-                    subscriber.Invoke(this, new ConfigContainterUpdatedEventArgs(this.DevConfigContainer));
+                    subscriber.Invoke(this, new ConfigStoreUpdatedEventArgs(this.DevConfigStore));
                 }
                 catch (Exception e)
                 {
@@ -674,23 +659,23 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             });
         }
 
-        this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigContainer);
+        this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
     }
 
     private void UserSettings_ConfigUpdated(object? sender, ConfigUpdatedEventArgs eventArgs)
     {
-        if (this.UserSettingsContainer == null)
+        if (this.UserSettingsStore == null)
         {
             return;
         }
 
-        foreach (var subscriber in (this.UserSettingsContainerUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigContainterUpdatedEventArgs>>())
+        foreach (var subscriber in (this.UserSettingsStoreUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigStoreUpdatedEventArgs>>())
         {
             Task.Run(() =>
             {
                 try
                 {
-                    subscriber.Invoke(this, new ConfigContainterUpdatedEventArgs(this.UserSettingsContainer));
+                    subscriber.Invoke(this, new ConfigStoreUpdatedEventArgs(this.UserSettingsStore));
                 }
                 catch (Exception e)
                 {
@@ -700,6 +685,6 @@ public abstract class BaseApplication : IApplication, IApplicationContext
             });
         }
 
-        this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsContainer);
+        this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
     }
 }

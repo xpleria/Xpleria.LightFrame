@@ -7,12 +7,11 @@
 namespace Xpleria.LightFrame.CommandLine;
 
 using Mono.Options;
-using Xpleria.LightFrame.Config;
 
 /// <summary>
 /// The instance options.
 /// </summary>
-public class BaseApplicationOptions : IOptionsContainer
+public class BaseApplicationOptions : IOptionsProvider
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="BaseApplicationOptions"/> class.

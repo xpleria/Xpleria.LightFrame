@@ -6,7 +6,6 @@
 
 namespace Xpleria.LightFrame.Web;
 
-using Lamar;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Extensions;
@@ -21,10 +20,10 @@ public abstract class WebPlugin : ConsolePlugin, IWebPlugin
     /// Initializes a new instance of the <see cref="WebPlugin"/> class.
     /// </summary>
     /// <param name="pluginName">The name of the plugin.</param>
-    /// <param name="applicationContainer">The IoC container of the application.</param>
+    /// <param name="applicationServiceProvider">The IoC container of the application.</param>
     /// <param name="logger">The logging service.</param>
-    public WebPlugin(string pluginName, IContainer applicationContainer, ILogger<WebPlugin> logger)
-        : base(pluginName, applicationContainer, logger)
+    public WebPlugin(string pluginName, IServiceProvider applicationServiceProvider, ILogger<WebPlugin> logger)
+        : base(pluginName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(pluginName))
         {

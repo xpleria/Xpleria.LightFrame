@@ -6,7 +6,7 @@
 
 namespace Xpleria.LightFrame;
 
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
@@ -19,13 +19,13 @@ using Microsoft.Extensions.Logging;
 /// <param name="moduleName">The name of the module.</param>
 /// <param name="logger">The logging service.</param>
 /// <param name="applicationContainer">The application's IoC Container.</param>
-public abstract class ConsoleModule<TPlugin>(string moduleName, IContainer applicationContainer, ILogger<ConsoleModule<TPlugin>> logger)
+public abstract class ConsoleModule<TPlugin>(string moduleName, IServiceProvider applicationContainer, ILogger<ConsoleModule<TPlugin>> logger)
     : BaseModule<TPlugin>(moduleName, applicationContainer, logger), IModule
     where TPlugin : IPlugin
 {
     /// <summary>
     /// The init method initiates the loading of the plugins and
-    /// calls the <see cref="BaseModule{TPlugin}.ConfigureContainer(ServiceRegistry)"/> of the module
+    /// calls the <see cref="BaseModule{TPlugin}.ConfigureServices(IServiceCollection)"/> of the module
     /// and the loaded plugins. It will be called by the
     /// application at the end of application configuration.
     /// </summary>
@@ -33,11 +33,11 @@ public abstract class ConsoleModule<TPlugin>(string moduleName, IContainer appli
     {
         this.LoadAllPlugins();
 
-        this.Container = new Container(services =>
-        {
-            this.ConfigureBaseServices(services);
-            this.ConfigureContainer(services);
-        });
+        var services = new ServiceCollection();
+
+        this.ConfigureBaseServices(services);
+        this.ConfigureServices(services);
+        this.ServiceProvider = services.BuildServiceProvider();
 
         this.SetPluginContainers();
 

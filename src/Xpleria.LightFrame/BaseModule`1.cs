@@ -10,7 +10,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AutoMapper;
-using Lamar;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
@@ -29,20 +28,18 @@ public abstract class BaseModule<TPlugin> : IModule
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public BaseModule(string moduleName, IContainer applicationContainer, ILogger<BaseModule<TPlugin>> logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public BaseModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<BaseModule<TPlugin>> logger)
     {
         if (string.IsNullOrEmpty(moduleName))
         {
             throw new ArgumentException("Module name cannot be null or empty.", nameof(moduleName));
         }
 
-        ArgumentNullException.ThrowIfNull(applicationContainer);
-
         this.Name = moduleName;
 
         this.Logger = logger;
-        this.ApplicationContext = applicationContainer.GetInstance<IApplicationContext>();
+        this.ApplicationContext = applicationServiceProvider.GetRequiredService<IApplicationContext>();
     }
 
     /// <inheritdoc/>
@@ -74,9 +71,9 @@ public abstract class BaseModule<TPlugin> : IModule
     protected IList<TPlugin> ConflictedPluginsList { get; } = [];
 
     /// <summary>
-    /// Gets or sets the module container.
+    /// Gets or sets the module IServiceProvider.
     /// </summary>
-    protected IContainer? Container { get; set; }
+    protected IServiceProvider? ServiceProvider { get; set; }
 
     /// <summary>
     /// Gets the list of plugins that failed to load.
@@ -166,12 +163,12 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <inheritdoc/>
     public IList<IPlugin> GetLoadedPlugins()
     {
-        return this.LoadedPluginsList.OfType<IPlugin>().ToList(); // Return a copy of the list
+        return [.. this.LoadedPluginsList.OfType<IPlugin>()]; // Return a copy of the list
     }
 
     /// <summary>
     /// The init method initiates the loading of the plugins and
-    /// calls the <see cref="ConfigureContainer"/> of the module
+    /// calls the <see cref="ConfigureServices"/> of the module
     /// and the loaded plugins. It will be called by the
     /// application at the end of application configuration.
     /// </summary>
@@ -181,27 +178,27 @@ public abstract class BaseModule<TPlugin> : IModule
     /// Adds logging dependancy.
     /// </summary>
     /// <param name="services">The service registry of the container.</param>
-    protected virtual void AddLogging(ServiceRegistry services) => DefaultConfiguration.AddLogging(services);
+    protected virtual void AddLogging(IServiceCollection services) => DefaultConfiguration.AddLogging(services);
 
     /// <summary>
-    /// Configures the IoC container of the module. Override this
-    /// method to configure the container.
+    /// Configures services for the module. Override this
+    /// method to add services to the IServiceCollection.
     /// </summary>
-    /// <param name="services">The service registry of the container.</param>
-    protected virtual void ConfigureContainer(ServiceRegistry services)
+    /// <param name="services">The service collection to configure.</param>
+    protected virtual void ConfigureServices(IServiceCollection services)
     {
     }
 
     /// <summary>
-    /// Configures AutoMapper, Lamar, Logging and configure Plugin services using
-    /// <see cref="IPlugin.ConfigureContainer(ServiceRegistry)"/>.
+    /// Configures AutoMapper, Logging and configure Plugin services using
+    /// <see cref="IPlugin.ConfigureServices(IServiceCollection)"/>.
     /// </summary>
-    /// <param name="services">The service registry to configure.</param>
-    protected void ConfigureBaseServices(ServiceRegistry services)
+    /// <param name="services">The service collection to configure.</param>
+    protected void ConfigureBaseServices(IServiceCollection services)
     {
-        this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
+        this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
+        var loggerFactory = this.ApplicationContext.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
-        var loggerFactory = this.ApplicationContext.Container.GetInstance<ILoggerFactory>();
         this.AutoMapperConfiguration = new MapperConfiguration(
             config =>
             {
@@ -223,10 +220,10 @@ public abstract class BaseModule<TPlugin> : IModule
             },
             loggerFactory);
 
-        services.AddSingleton(this.ApplicationContext);
         services.AddSingleton(this.AutoMapperConfiguration.CreateMapper());
 
-        DefaultConfiguration.AddLamar(services);
+        services.AddSingleton(this.ApplicationContext);
+
         this.AddLogging(services);
 
         this.Logger.LogInformation("Loaded plugins count: {count}", this.LoadedPluginsList.Count);
@@ -235,7 +232,7 @@ public abstract class BaseModule<TPlugin> : IModule
             try
             {
                 this.ConfigurePlugin(services, plugin);
-                plugin.ConfigureContainer(services);
+                plugin.ConfigureServices(services);
             }
             catch (Exception e)
             {
@@ -260,7 +257,7 @@ public abstract class BaseModule<TPlugin> : IModule
     /// </summary>
     /// <param name="services">The service registry of the container.</param>
     /// <param name="plugin">A plugin of the module.</param>
-    protected virtual void ConfigurePlugin(ServiceRegistry services, TPlugin plugin)
+    protected virtual void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
     {
     }
 
@@ -281,7 +278,7 @@ public abstract class BaseModule<TPlugin> : IModule
     {
         this.Logger.LogTrace(" ==== Loading Plugins for: {name} ==== ", this.Name);
 
-        ((List<TPlugin>)this.ScannedPluginsList).AddRange(this.ApplicationContext.Container.GetAllInstances<IPlugin>().OfType<TPlugin>());
+        ((List<TPlugin>)this.ScannedPluginsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IPlugin>().OfType<TPlugin>());
         foreach (var plugin in this.ScannedPluginsList)
         {
             this.SetUpPlugin(plugin);
@@ -289,7 +286,7 @@ public abstract class BaseModule<TPlugin> : IModule
     }
 
     /// <summary>
-    /// Calls the <see cref="IPlugin.SetContainer(IContainer)"/> method.
+    /// Calls the <see cref="IPlugin.SetServiceProvider(IServiceProvider)"/> method.
     /// </summary>
     protected virtual void InitPlugins()
     {
@@ -311,11 +308,11 @@ public abstract class BaseModule<TPlugin> : IModule
     }
 
     /// <summary>
-    /// Calls the <see cref="IPlugin.SetContainer(IContainer)"/> method.
+    /// Calls the <see cref="IPlugin.SetServiceProvider(IServiceProvider)"/> method.
     /// </summary>
     protected virtual void SetPluginContainers()
     {
-        if (this.Container is null)
+        if (this.ServiceProvider is null)
         {
             throw new InvalidOperationException("Cannot set container in plugins if container is null.");
         }
@@ -326,7 +323,7 @@ public abstract class BaseModule<TPlugin> : IModule
         {
             try
             {
-                plugin.SetContainer(this.Container);
+                plugin.SetServiceProvider(this.ServiceProvider);
             }
             catch (Exception e)
             {

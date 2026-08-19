@@ -9,10 +9,8 @@ namespace Xpleria.LightFrame.SeflHost;
 using System;
 using System.IO;
 using System.Net;
-using Lamar;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Hosting;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.SeflHost.Config;
@@ -39,21 +37,16 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     /// <param name="app">The application builder object that is used to configure the application's request pipeline.</param>
     protected virtual void Configure(IApplicationBuilder app)
     {
-        if (app is null)
-        {
-            throw new ArgumentNullException(nameof(app));
-        }
-
         var application = app.ApplicationServices.GetService<TApplication>();
         application?.ConfigureApp(app);
         application?.Init();
     }
 
     /// <summary>
-    /// Configures the IoC container of the application.
+    /// Configures services for the application.
     /// </summary>
-    /// <param name="services">The service registry object.</param>
-    protected virtual void ConfigureContainer(ServiceRegistry services)
+    /// <param name="services">The service collection to configure.</param>
+    protected virtual void ConfigureServices(IServiceCollection services)
     {
         DefaultWebConfiguration.ConfigureWebServices(services);
         this.ConfigureBaseServices(services);
@@ -70,7 +63,7 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     }
 
     /// <inheritdoc/>
-    protected override IContainer? InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry>? configureServices = null)
+    protected override IServiceProvider InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
         var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
         try
@@ -105,9 +98,9 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
 
         this.host = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
         this.Application = this.host.Services.GetService<TApplication>();
-        return this.host.Services.GetService<IContainer>() ?? throw new ApplicationException("Could not fetch container.");
+        return this.host.Services.GetService<IServiceProvider>() ?? throw new ApplicationException("Could not fetch container.");
 
-        void ConfigureServices(ServiceRegistry services)
+        void ConfigureServices(IServiceCollection services)
         {
             this.ConfigureBaseServices(services);
             configureServices?.Invoke(services);

@@ -6,8 +6,6 @@
 
 namespace Xpleria.LightFrame.Cloud.Hosting;
 
-using Lamar;
-using Lamar.Microsoft.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,9 +37,8 @@ public static class CloudHost
 
         try
         {
-            var webHostBuilder = new HostBuilder()
-                .UseLamar()
-                .ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(hostingEnvironment))
+            var webHostBuilder = Host.CreateDefaultBuilder()
+                .ConfigureWebHostDefaults(webHost => CreateWebHostConfigurator<TStartup>(hostingEnvironment).Invoke(webHost))
                 .UseEnvironment(hostingEnvironment.ToString());
 
             var host = webHostBuilder.Build();
@@ -63,17 +60,20 @@ public static class CloudHost
     /// <param name="configure">The action that configures the application.</param>
     /// <param name="cancellationToken">The cancellation tokenof the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
+    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
     {
         var logger = NLog.LogManager.GetCurrentClassLogger();
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
         {
-            var webHostBuilder = new HostBuilder()
-                .UseLamar(configureServices)
-                .ConfigureWebHostDefaults(CreateWebHostConfigurator(hostingEnvironment, configure))
-                .UseEnvironment(hostingEnvironment.ToString());
+            var webHostBuilder = Host.CreateDefaultBuilder()
+                .ConfigureWebHostDefaults(webHost =>
+                {
+                    webHost.ConfigureServices(services => configureServices?.Invoke(services));
+                    webHost.Configure(app => configure(app));
+                    webHost.UseEnvironment(hostingEnvironment.ToString());
+                });
 
             var host = webHostBuilder.Build();
             host.RunAsync(cancellationToken);
@@ -93,7 +93,7 @@ public static class CloudHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(IApplicationContext applicationContext, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
+    public static IHost RunAsync(IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure)
     {
         return applicationContext is null ? throw new ArgumentNullException(nameof(applicationContext)) : RunAsync(applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken);
     }
@@ -105,7 +105,7 @@ public static class CloudHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(IApplicationStartupConfig applicationStartupConfig, Action<ServiceRegistry> configureServices, Action<IApplicationBuilder> configure)
+    public static IHost RunAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure)
     {
         return applicationStartupConfig is null ? throw new ArgumentNullException(nameof(applicationStartupConfig)) : RunAsync(applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken);
     }

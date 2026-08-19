@@ -5,12 +5,14 @@
 		<Copyright>Neil Patrao (c) 2024</Copyright>
 		<LangVersion>13.0</LangVersion>
 
+		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
 
 		<!-- TODO: Remove SA1210 when System namespace sorting is fixed in StyleCop -->
 		<NoWarn>SA1210</NoWarn>
 
 		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)'=='Debug'">
@@ -27,39 +29,36 @@
 	</ItemGroup>
 
 	<PropertyGroup Label="Package versions used">
-		<MicrosoftCodeAnalysisNetAnalyzersPkgVer>8.0.0</MicrosoftCodeAnalysisNetAnalyzersPkgVer>
+		<MicrosoftCodeAnalysisNetAnalyzersPkgVer>10.0.400</MicrosoftCodeAnalysisNetAnalyzersPkgVer>
 		<MonoOptionsPkgVer>6.12.0.148</MonoOptionsPkgVer>
 		<NewtonsoftJsonPkgVer>13.0.1</NewtonsoftJsonPkgVer>
+		<NLogPkgVer>6.0.0</NLogPkgVer>
 		<StyleCopAnalyzersPkgVer>1.2.0-beta.556</StyleCopAnalyzersPkgVer>
+		<TopshelfPkgVer>4.3.0</TopshelfPkgVer>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net6.0'">
 		<AutoMapperPkgVer>15.1.3</AutoMapperPkgVer>
-		<LamarPkgVer>13.0.0</LamarPkgVer>
 		<MicrosoftFrameworkPkgVer>6.0.0</MicrosoftFrameworkPkgVer>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net7.0'">
 		<AutoMapperPkgVer>15.1.3</AutoMapperPkgVer>
-		<LamarPkgVer>14.0.0</LamarPkgVer>
 		<MicrosoftFrameworkPkgVer>7.0.0</MicrosoftFrameworkPkgVer>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
 		<AutoMapperPkgVer>16.2.0</AutoMapperPkgVer>
-		<LamarPkgVer>15.0.0</LamarPkgVer>
 		<MicrosoftFrameworkPkgVer>8.0.0</MicrosoftFrameworkPkgVer>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net9.0'">
 		<AutoMapperPkgVer>16.2.0</AutoMapperPkgVer>
-		<LamarPkgVer>15.0.0</LamarPkgVer>
 		<MicrosoftFrameworkPkgVer>8.0.0</MicrosoftFrameworkPkgVer>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
 		<AutoMapperPkgVer>16.2.0</AutoMapperPkgVer>
-		<LamarPkgVer>15.0.0</LamarPkgVer>
 		<MicrosoftFrameworkPkgVer>8.0.0</MicrosoftFrameworkPkgVer>
 	</PropertyGroup>
 

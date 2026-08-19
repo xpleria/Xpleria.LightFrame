@@ -11,19 +11,14 @@ using System;
 /// <summary>
 /// The event args for the ConfigUpdated event.
 /// </summary>
-public class ConfigUpdatedEventArgs : EventArgs
+/// <remarks>
+/// Initializes a new instance of the <see cref="ConfigUpdatedEventArgs"/> class.
+/// </remarks>
+/// <param name="jsonConfig">The updated JSON config.</param>
+public class ConfigUpdatedEventArgs(IJsonConfig jsonConfig) : EventArgs
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConfigUpdatedEventArgs"/> class.
-    /// </summary>
-    /// <param name="jsonConfig">The updated JSON config.</param>
-    public ConfigUpdatedEventArgs(IJsonConfig jsonConfig)
-    {
-        this.JsonConfig = jsonConfig;
-    }
-
     /// <summary>
     /// Gets the updated JSON config.
     /// </summary>
-    public IJsonConfig JsonConfig { get; }
+    public IJsonConfig JsonConfig { get; } = jsonConfig;
 }

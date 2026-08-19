@@ -9,9 +9,9 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using Lamar;
 using Microsoft.Extensions.DependencyInjection;
 using Mono.Options;
+using NLog;
 using Topshelf;
 using Topshelf.Runtime.DotNetCore;
 using Xpleria.LightFrame.CommandLine;
@@ -56,10 +56,10 @@ public static class ServiceFactory
     /// <typeparam name="TService">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TService : class, IService, new()
     {
         // Ensure framework constants are initialized early and deterministically
@@ -69,7 +69,8 @@ public static class ServiceFactory
 
         AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
-        var logger = NLog.LogManager.GetLogger(typeof(ServiceFactory).FullName);
+        var type = typeof(ServiceFactory);
+        var logger = LogManager.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
         if (singleInstanceProcess && Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1)
         {
@@ -93,7 +94,7 @@ public static class ServiceFactory
                 configure.Service<TService>(s =>
                 {
                     s.ConstructUsing(() => new TService());
-                    s.WhenStarted((service) => service.OnStart(serviceInfo, hostingEnvironment, ConfigureServices, onContainerCreate));
+                    s.WhenStarted((service) => service.OnStart(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated));
                     s.WhenStopped((service) => service.OnStop());
                 });
 
@@ -110,9 +111,9 @@ public static class ServiceFactory
             throw;
         }
 
-        void ConfigureServices(ServiceRegistry services)
+        void ConfigureServices(IServiceCollection services)
         {
-            services.AddSingleton<IOptionsContainer, TopshelfOptions>();
+            services.AddSingleton<IOptionsProvider, TopshelfOptions>();
             configureServices?.Invoke(services);
         }
     }
@@ -124,13 +125,13 @@ public static class ServiceFactory
     /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void Run<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TApplication : BaseApplication, new()
     {
-        Run<GenericService<TApplication>>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        Run<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
 
     /// <summary>
@@ -141,7 +142,7 @@ public static class ServiceFactory
     /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
         Run<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }

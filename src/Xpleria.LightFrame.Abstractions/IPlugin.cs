@@ -7,7 +7,8 @@
 namespace Xpleria.LightFrame;
 
 using AutoMapper;
-using Lamar;
+using System;
+using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
 /// The interface for an Application Module.
@@ -24,7 +25,7 @@ public interface IPlugin : IComponent
     /// by injecting dependencies implemented by the plugin.
     /// </summary>
     /// <param name="services">The service registry of the container.</param>
-    void ConfigureContainer(ServiceRegistry services);
+    void ConfigureServices(IServiceCollection services);
 
     /// <summary>
     /// Configures the AutoMapper instance.
@@ -47,6 +48,6 @@ public interface IPlugin : IComponent
     /// <summary>
     /// Initializes the Component.
     /// </summary>
-    /// <param name="moduleContainer">The IoC container of the module to which the plugin belongs.</param>
-    void SetContainer(IContainer moduleContainer);
+    /// <param name="serviceProvider">The service provider of the module to which the plugin belongs.</param>
+    void SetServiceProvider(IServiceProvider serviceProvider);
 }

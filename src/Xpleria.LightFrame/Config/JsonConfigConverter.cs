@@ -12,24 +12,19 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 /// <summary>
-/// The JSON converter for ConfigContainer.
+/// The JSON converter for ConfigStore.
 /// </summary>
 public class JsonConfigConverter : JsonConverter
 {
     /// <inheritdoc/>
     public override bool CanConvert(Type objectType)
     {
-        return typeof(IConfigContainer).GetTypeInfo().IsAssignableFrom(objectType.GetTypeInfo());
+        return typeof(IConfigStore).GetTypeInfo().IsAssignableFrom(objectType.GetTypeInfo());
     }
 
     /// <inheritdoc/>
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
-        if (reader is null)
-        {
-            throw new ArgumentNullException(nameof(reader));
-        }
-
         if (reader.TokenType != JsonToken.StartObject)
         {
             return null;
@@ -68,13 +63,5 @@ public class JsonConfigConverter : JsonConverter
     }
 
     /// <inheritdoc/>
-    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
-    {
-        if (serializer is null)
-        {
-            throw new ArgumentNullException(nameof(serializer));
-        }
-
-        serializer.Serialize(writer, value);
-    }
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer) => serializer.Serialize(writer, value);
 }

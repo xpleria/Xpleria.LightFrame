@@ -7,7 +7,7 @@
 namespace Xpleria.LightFrame;
 
 using AutoMapper;
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Config;
 
@@ -24,15 +24,15 @@ public abstract class ConsolePlugin : IPlugin
     /// <param name="pluginName">The name of the plugin.</param>
     /// <param name="applicationContainer">The IoC container of the application.</param>
     /// <param name="logger">The logging service.</param>
-    public ConsolePlugin(string pluginName, IContainer applicationContainer, ILogger<ConsolePlugin> logger)
+    public ConsolePlugin(string pluginName, IServiceProvider applicationContainer, ILogger<ConsolePlugin> logger)
     {
         if (string.IsNullOrEmpty(pluginName))
         {
-            throw new System.ArgumentException("Plugin name cannot be null or empty.", nameof(pluginName));
+            throw new ArgumentException("Plugin name cannot be null or empty.", nameof(pluginName));
         }
 
         this.Name = pluginName;
-        this.ApplicationContext = applicationContainer.GetInstance<IApplicationContext>();
+        this.ApplicationContext = applicationContainer.GetRequiredService<IApplicationContext>();
         this.Logger = logger;
     }
 
@@ -64,10 +64,10 @@ public abstract class ConsolePlugin : IPlugin
     /// <summary>
     /// Gets the IoC container of the module.
     /// </summary>
-    protected IContainer? Container { get; private set; }
+    protected IServiceProvider? Container { get; private set; }
 
     /// <inheritdoc/>
-    public virtual void ConfigureContainer(ServiceRegistry services)
+    public virtual void ConfigureServices(IServiceCollection services)
     {
     }
 
@@ -124,7 +124,7 @@ public abstract class ConsolePlugin : IPlugin
     }
 
     /// <inheritdoc/>
-    public void SetContainer(IContainer moduleContainer)
+    public void SetServiceProvider(IServiceProvider moduleContainer)
     {
         if (this.Container is not null)
         {

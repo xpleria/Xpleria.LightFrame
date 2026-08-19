@@ -1,5 +1,5 @@
 // -------------------------------------------------------------------------------
-// <copyright file="IOptionsContainer.cs" company="Xpleria.com">
+// <copyright file="IOptionsProvider.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -11,7 +11,7 @@ using Mono.Options;
 /// <summary>
 /// An interface for options container. <seealso cref="Mono.Options.OptionSet"/>
 /// </summary>
-public interface IOptionsContainer
+public interface IOptionsProvider
 {
     /// <summary>
     /// Gets the option set.

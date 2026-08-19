@@ -12,33 +12,26 @@ using Xpleria.LightFrame.Enums;
 /// <summary>
 /// An interface for the startup configuration of the application.
 /// </summary>
-public class ApplicationStartupConfig : IApplicationStartupConfig
+/// <remarks>
+/// Initializes a new instance of the <see cref="ApplicationStartupConfig"/> class.
+/// </remarks>
+/// <param name="hostingEnvironment">The hosting environment type.</param>
+/// <param name="serviceInfo">The service information.</param>
+/// <param name="cancellationToken">The cancellation token of the application.</param>
+public class ApplicationStartupConfig(HostingEnvironmentType hostingEnvironment, IServiceInfo serviceInfo, CancellationToken cancellationToken) : IApplicationStartupConfig
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ApplicationStartupConfig"/> class.
-    /// </summary>
-    /// <param name="hostingEnvironment">The hosting environment type.</param>
-    /// <param name="serviceInfo">The service information.</param>
-    /// <param name="cancellationToken">The cancellation token of the application.</param>
-    public ApplicationStartupConfig(HostingEnvironmentType hostingEnvironment, IServiceInfo serviceInfo, CancellationToken cancellationToken)
-    {
-        this.CancellationToken = cancellationToken;
-        this.HostingEnvironment = hostingEnvironment;
-        this.ServiceInfo = serviceInfo;
-    }
-
     /// <summary>
     /// Gets the cancellation token of the application.
     /// </summary>
-    public CancellationToken CancellationToken { get; }
+    public CancellationToken CancellationToken { get; } = cancellationToken;
 
     /// <summary>
     /// Gets the type of the hosting environment.
     /// </summary>
-    public HostingEnvironmentType HostingEnvironment { get; }
+    public HostingEnvironmentType HostingEnvironment { get; } = hostingEnvironment;
 
     /// <summary>
     /// Gets or sets the service information.
     /// </summary>
-    public IServiceInfo ServiceInfo { get; set; }
+    public IServiceInfo ServiceInfo { get; set; } = serviceInfo;
 }

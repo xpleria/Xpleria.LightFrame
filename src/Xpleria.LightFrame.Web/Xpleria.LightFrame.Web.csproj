@@ -7,7 +7,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" Version="$(MicrosoftFrameworkPkgVer)" />
-		<PackageReference Include="NLog.Web.AspNetCore" Version="4.13.0" />
+		<PackageReference Include="NLog.Web.AspNetCore" Version="$(NLogPkgVer)" />
 	</ItemGroup>
 
 	<ItemGroup>

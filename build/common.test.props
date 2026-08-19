@@ -2,7 +2,7 @@
     <Import Project=".\common.props"/>
 
     <PropertyGroup>
-		<TargetFrameworks>net8.0</TargetFrameworks>
+		<TargetFrameworks>net10.0</TargetFrameworks>
         <OutputType>Library</OutputType>
 		<IsPackable>false</IsPackable>
     </PropertyGroup>
@@ -12,12 +12,12 @@
     </PropertyGroup>
 
     <PropertyGroup Label="Package versions used">
-        <coverletPkgVer>[3.1.0]</coverletPkgVer>
-        <MicrosoftNETTestSdkPkgVer>[16.11.0]</MicrosoftNETTestSdkPkgVer>
-        <NSubstitutePkgVer>[4.2.2]</NSubstitutePkgVer>
-        <NUnitPkgVer>[3.13.2]</NUnitPkgVer>
-        <NUnit3TestAdapterPkgVer>[4.0.0]</NUnit3TestAdapterPkgVer>
-        <ReportGeneratorPkgVer>[4.8.13]</ReportGeneratorPkgVer>
+        <coverletPkgVer>6.0.4</coverletPkgVer>
+        <MicrosoftNETTestSdkPkgVer>17.14.1</MicrosoftNETTestSdkPkgVer>
+		<ReportGeneratorPkgVer>4.8.13</ReportGeneratorPkgVer>
+		<ReportGeneratorPkgVer>4.8.13</ReportGeneratorPkgVer>
+		<xunitPkgVer>2.9.3</xunitPkgVer>
+		<xunitRunnerPkgVer>3.1.4</xunitRunnerPkgVer>
     </PropertyGroup>
 
     <ItemGroup>
@@ -33,15 +33,16 @@
 
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="$(MicrosoftNETTestSdkPkgVer)" />
 
-        <PackageReference Include="nunit" Version="$(NUnitPkgVer)" />
-        <PackageReference Include="NUnit3TestAdapter" Version="$(NUnit3TestAdapterPkgVer)">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-
         <PackageReference Include="ReportGenerator" Version="$(ReportGeneratorPkgVer)">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-    </ItemGroup>
+
+		<PackageReference Include="xunit" Version="$(xunitPkgVer)" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="$(xunitRunnerPkgVer)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="Xunit" />
+	</ItemGroup>
 </Project>

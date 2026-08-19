@@ -21,5 +21,9 @@ public static class LogFactory
     /// </summary>
     /// <typeparam name="TClass">The class for which the logger is required.</typeparam>
     /// <returns>The default logger.</returns>
-    public static NLog.Logger GetLogger<TClass>() => NLog.LogManager.GetLogger(typeof(TClass).FullName);
+    public static NLog.Logger GetLogger<TClass>()
+    {
+        var type = typeof(TClass);
+        return NLog.LogManager.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
+    }
 }

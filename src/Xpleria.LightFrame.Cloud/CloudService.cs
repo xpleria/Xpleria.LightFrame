@@ -8,7 +8,7 @@ namespace Xpleria.LightFrame.Cloud;
 
 using System;
 using System.Diagnostics;
-using Lamar;
+using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
@@ -27,10 +27,10 @@ public static class CloudService
     /// <typeparam name="TCloudApplication">The type of the cloud application.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TService, TCloudApplication>(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void Run<TService, TCloudApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TService : class, IService<TCloudApplication>, new()
         where TCloudApplication : ICloudApplication
     {
@@ -51,7 +51,7 @@ public static class CloudService
 
         serviceInfo ??= ServiceInfo.Default();
 
-        service.OnStart(serviceInfo, hostingEnvironment, configureServices, onContainerCreate);
+        service.OnStart(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
 
         service.WaitForInitialization();
 
@@ -66,7 +66,7 @@ public static class CloudService
     /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run(IServiceInfo? serviceInfo = null, Action<ServiceRegistry>? configureServices = null, Action<IContainer>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void Run(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
         Run<GenericService<CloudApplication>, CloudApplication>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
