@@ -27,7 +27,7 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     where TPlugin : IPlugin
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="WebModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="WebModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
@@ -44,7 +44,7 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="WebModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="WebModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>

@@ -26,6 +26,9 @@
   <Folder Name="/examples/Web/">
     <Project Path="examples/Web/Xpleria.Example.Web/Xpleria.Example.Web.csproj" />
   </Folder>
+  <Folder Name="/prompts/">
+    <File Path="prompts/docscan.md" />
+  </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />

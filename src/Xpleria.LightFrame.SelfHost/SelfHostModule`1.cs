@@ -29,7 +29,7 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
     where TPlugin : IPlugin
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="SelfHostModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="SelfHostModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
@@ -40,7 +40,7 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SelfHostModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="SelfHostModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>

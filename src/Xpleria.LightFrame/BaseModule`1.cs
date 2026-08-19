@@ -23,7 +23,7 @@ public abstract class BaseModule<TPlugin> : IModule
     where TPlugin : IPlugin
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BaseModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="BaseModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
@@ -107,7 +107,7 @@ public abstract class BaseModule<TPlugin> : IModule
         {
             try
             {
-                if (plugin.Disable())
+                if (!plugin.Disable())
                 {
                     this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
                 }
@@ -169,7 +169,7 @@ public abstract class BaseModule<TPlugin> : IModule
     public abstract void Init();
 
     /// <summary>
-    /// Adds logging dependancy.
+    /// Adds logging dependency.
     /// </summary>
     /// <param name="services">The service registry of the container.</param>
     protected virtual void AddLogging(IServiceCollection services) => DefaultConfiguration.AddLogging(services);
@@ -191,7 +191,6 @@ public abstract class BaseModule<TPlugin> : IModule
     protected void ConfigureBaseServices(IServiceCollection services)
     {
         this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
-        var loggerFactory = this.ApplicationContext.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
         services.AddSingleton(this.ApplicationContext);
 
@@ -317,7 +316,7 @@ public abstract class BaseModule<TPlugin> : IModule
 
     /// <summary>
     /// This method is called when the module is being initialized and after the
-    /// internal intialization (WebHost/Container) has been completed.
+    /// internal initialization (WebHost/Container) has been completed.
     /// </summary>
     protected virtual void OnInit()
     {

@@ -27,7 +27,7 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     /// </summary>
     /// <param name="serviceProvider">The application-wide IoC container.</param>
     /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
-    /// <param name="logger">The loggin service.</param>
+    /// <param name="logger">The logging service.</param>
     public SelfHostApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
         : base(serviceProvider, applicationStartupConfig, logger)
     {
@@ -102,10 +102,10 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     }
 
     /// <summary>
-    /// Override this method to configure the ASP .Net Core settings of the module.
+    /// Override this method to configure the self-host settings of the module.
     /// </summary>
-    /// <param name="selfHostpNetCoreSettings">The ASP .Net Core settings of a self-host component.</param>
-    protected virtual void ConfigureSettings(ISelfHostSettings selfHostpNetCoreSettings)
+    /// <param name="selfHostSettings">The settings of a self-host component.</param>
+    protected virtual void ConfigureSettings(ISelfHostSettings selfHostSettings)
     {
     }
 }

@@ -31,7 +31,7 @@ public static class AssemblyResolver
         }
 
         // TODO: Recursive scan in all sub folders
-        // TODO: Make platform independant
+        // TODO: Make platform independent
         var packageName = args.Name.Split(',')[0];
         var fileName = packageName + ".dll";
         if (packageName.StartsWith("NLog"))

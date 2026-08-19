@@ -24,7 +24,7 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
     private readonly ManualResetEvent webHostStartedEvent = new(false);
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CloudModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="CloudModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
@@ -35,7 +35,7 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CloudModule{TPluginType}"/> class.
+    /// Initializes a new instance of the <see cref="CloudModule{TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
