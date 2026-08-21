@@ -41,7 +41,7 @@ Notifications, logs, and settings updates are pushed through SignalR hubs, provi
 ## Issues and Pain Points
 
 ### Heavy dependency footprint
-The framework currently pulls in a fairly large set of dependencies: Newtonsoft.Json, NLog, SignalR, Mono.Options, and Topshelf.
+The framework currently pulls in a fairly large set of dependencies: Newtonsoft.Json, SignalR and Mono.Options.
 
 ### Topshelf maintenance status
 Topshelf is effectively unmaintained. `Microsoft.Extensions.Hosting.WindowsServices` would remove an external dependency and align with modern .NET hosting.
@@ -97,8 +97,6 @@ This will make onboarding significantly easier.
 
 ## Open Questions
 
-- Should AutoMapper be optional rather than part of the core plugin contract?
-- Should Topshelf be removed in favor of built-in Windows service hosting?
 - How should config versioning and migration be implemented?
 - Should global static state be eliminated entirely?
 - What is the long-term plan for plugin compatibility and versioning?
@@ -108,7 +106,6 @@ This will make onboarding significantly easier.
 ## Next Steps
 
 - Add async lifecycle hooks.
-- Replace Topshelf with built-in Windows service hosting.
 - Fix initialization and namespace bugs.
 - Introduce a config versioning strategy.
 - Draft the architecture overview document.

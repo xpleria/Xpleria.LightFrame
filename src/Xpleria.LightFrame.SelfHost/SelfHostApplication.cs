@@ -9,7 +9,6 @@ namespace Xpleria.LightFrame.SelfHost;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
-using Xpleria.LightFrame.SelfHost.Extensions;
 using Xpleria.LightFrame.SelfHost.Settings;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Web.Extensions;

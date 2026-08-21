@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame;
+namespace Xpleria.LightFrame.Enums;
 
 /// <summary>
 /// The enum that defines the types of components.

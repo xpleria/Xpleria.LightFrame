@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame;
+namespace Xpleria.LightFrame.Web;
 
 using Xpleria.LightFrame.Web.Settings;
 

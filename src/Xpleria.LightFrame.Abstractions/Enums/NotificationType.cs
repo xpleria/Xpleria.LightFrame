@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame;
+namespace Xpleria.LightFrame.Enums;
 
 /// <summary>
 /// An enum that defines notification types.

@@ -11,6 +11,7 @@ using System.Linq.Expressions;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Service;
+using Xpleria.LightFrame.Enums;
 
 /// <summary>
 /// The base class for a web application.

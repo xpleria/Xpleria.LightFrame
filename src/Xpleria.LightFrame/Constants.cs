@@ -28,7 +28,6 @@ public static class Constants
     private static readonly object SyncLock = new();
 #endif
 
-    private static ConstantsConfig current = new();
     private static bool isInitialized = false;
 
     /// <summary>
@@ -51,16 +50,7 @@ public static class Constants
     /// <summary>
     /// Gets the POCO currently in use. This will be the defaults until Initialize is called.
     /// </summary>
-    public static ConstantsConfig Current
-    {
-        get
-        {
-            lock (SyncLock)
-            {
-                return current;
-            }
-        }
-    }
+    public static ConstantsConfig Current { get; private set; } = new();
 
     /// <summary>
     /// Gets the name of the config file for developer overrides.
@@ -128,7 +118,7 @@ public static class Constants
                 return;
             }
 
-            current = config;
+            Current = config;
             isInitialized = true;
         }
     }
@@ -141,7 +131,7 @@ public static class Constants
         lock (SyncLock)
         {
             isInitialized = false;
-            current = new ConstantsConfig();
+            Current = new ConstantsConfig();
         }
     }
 

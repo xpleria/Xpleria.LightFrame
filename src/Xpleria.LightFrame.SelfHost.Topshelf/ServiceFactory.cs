@@ -4,7 +4,7 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-namespace Xpleria.LightFrame.Web;
+namespace Xpleria.LightFrame.SelfHost.Topshelf;
 
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.Config;
@@ -30,6 +30,6 @@ public static class ServiceFactory
         // Ensure framework constants are initialized before starting the host
         Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
 
-        Topshelf.ServiceFactory.Run<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        LightFrame.Topshelf.ServiceFactory.Run<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 }

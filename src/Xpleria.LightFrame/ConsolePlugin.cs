@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.Enums;
 
 /// <summary>
 /// The abstract class for a plugin.

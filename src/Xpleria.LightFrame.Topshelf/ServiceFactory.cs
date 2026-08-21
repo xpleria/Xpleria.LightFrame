@@ -20,6 +20,7 @@ using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 using Microsoft.Extensions.Logging;
+using Xpleria.LightFrame.Topshelf.CommandLine;
 
 /// <summary>
 /// A static class used to run an application as a Service using Topshelf.

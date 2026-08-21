@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Mono.Options;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.DependencyInjection;
+using Xpleria.LightFrame.Enums;
 
 /// <summary>
 /// The abstract class for an application module.

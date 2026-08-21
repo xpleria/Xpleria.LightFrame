@@ -3,7 +3,7 @@
 		<Authors>Neil Patrao</Authors>
 		<Company>Xpleria.com</Company>
 		<Copyright>Neil Patrao (c) 2024</Copyright>
-		<LangVersion>13.0</LangVersion>
+		<LangVersion>14.0</LangVersion>
 
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>

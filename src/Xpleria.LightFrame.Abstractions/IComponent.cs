@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame;
 
 using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.Enums;
 
 /// <summary>
 /// An interface that defines structure of a components info.

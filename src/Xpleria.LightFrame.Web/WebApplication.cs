@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame;
+using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.Web.SignalR.Hubs;
 
