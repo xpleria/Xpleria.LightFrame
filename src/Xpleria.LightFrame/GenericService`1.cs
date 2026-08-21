@@ -46,6 +46,9 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <inheritdoc/>
     public TApplication? Application { get; set; }
 
+    /// <inheritdoc/>
+    public IServiceInfo? ServiceInfo { get; protected set; }
+
     /// <summary>
     /// Gets the logging service.
     /// </summary>
@@ -61,6 +64,8 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <inheritdoc/>
     public bool OnStart(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
     {
+        this.ServiceInfo = serviceInfo;
+
         Task.Run(() => this.InitMethod(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated));
 
         foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())

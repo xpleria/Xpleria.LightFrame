@@ -26,6 +26,11 @@ public interface IService
     public event EventHandler<EventArgs> Stopped;
 
     /// <summary>
+    /// Gets the service information.
+    /// </summary>
+    IServiceInfo? ServiceInfo { get; }
+
+    /// <summary>
     /// A callback method that is called when the service is being started.
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
