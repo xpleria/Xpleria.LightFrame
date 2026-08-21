@@ -74,8 +74,8 @@ public static class DefaultConfiguration
     public static void AddModulesAndPlugins(IServiceCollection services)
     {
         // 1. Base directory
-        ScanRegistrations<IModule>(services, Constants.BaseDirectory);
-        ScanRegistrations<IPlugin>(services, Constants.BaseDirectory);
+        ScanRegistrations<IModule>(services, AppContext.BaseDirectory);
+        ScanRegistrations<IPlugin>(services, AppContext.BaseDirectory);
 
         // 2. Modules & Modules/Plugins
         if (!Directory.Exists(Constants.ModulesFolderPath))

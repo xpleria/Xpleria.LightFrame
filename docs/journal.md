@@ -43,13 +43,6 @@ Notifications, logs, and settings updates are pushed through SignalR hubs, provi
 ### Heavy dependency footprint
 The framework currently pulls in a fairly large set of dependencies: Newtonsoft.Json, SignalR and Mono.Options.
 
-### Topshelf maintenance status
-Topshelf is effectively unmaintained. `Microsoft.Extensions.Hosting.WindowsServices` would remove an external dependency and align with modern .NET hosting.
-
-### Global static state
-`Constants.Instance`, `Constants.BaseDirectory`, and `Constants.ConfigFolderPath` introduce global state that conflicts with the otherwise DI-first design.  
-This makes testing and multi-instance hosting harder.
-
 ### Fragile config identity
 Config keys derived from `AssemblyQualifiedName` are vulnerable to type renames or assembly version changes.  
 This needs a real migration/versioning strategy.
@@ -98,7 +91,6 @@ This will make onboarding significantly easier.
 ## Open Questions
 
 - How should config versioning and migration be implemented?
-- Should global static state be eliminated entirely?
 - What is the long-term plan for plugin compatibility and versioning?
 
 ---
@@ -109,3 +101,12 @@ This will make onboarding significantly easier.
 - Fix initialization and namespace bugs.
 - Introduce a config versioning strategy.
 - Draft the architecture overview document.
+
+---
+
+## Completed Tasks
+
+- [x] Eliminated Topshelf dependency for Windows service hosting by introducing a custom Windows service implementation.
+- [x] Moved NLog dependencies to optional NuGet packages, allowing users to choose their preferred logging framework.
+- [x] Removed AutoMapper dependency.
+- [x] Refactor `Constants` to eliminate global static state and improve testability.

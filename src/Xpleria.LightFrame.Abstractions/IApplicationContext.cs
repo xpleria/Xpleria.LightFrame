@@ -29,14 +29,14 @@ public interface IApplicationContext
     event EventHandler<ConfigStoreUpdatedEventArgs> UserSettingsStoreUpdated;
 
     /// <summary>
-    /// Gets the application's IServiceProvider.
-    /// </summary>
-    IServiceProvider ServiceProvider { get; }
-
-    /// <summary>
     /// Gets the cancellation token of the application.
     /// </summary>
     CancellationToken CancellationToken { get; }
+
+    /// <summary>
+    /// Gets the config folder path (base + folder + instance).
+    /// </summary>
+    string ConfigFolderPath { get; }
 
     /// <summary>
     /// Gets the dev config store.
@@ -52,6 +52,16 @@ public interface IApplicationContext
     /// Gets the application instance.
     /// </summary>
     string Instance { get; }
+
+    /// <summary>
+    /// Gets the name of the instance folder.
+    /// </summary>
+    string InstanceFolderName { get; }
+
+    /// <summary>
+    /// Gets the application's IServiceProvider.
+    /// </summary>
+    IServiceProvider ServiceProvider { get; }
 
     /// <summary>
     /// Gets the user config store.

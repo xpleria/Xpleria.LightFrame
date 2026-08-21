@@ -23,6 +23,6 @@ public static class LightFrameLoggingBuilderExtensions
     /// <returns>The logging builder object.</returns>
     public static ILoggingBuilder AddLightFrameNLog(this ILoggingBuilder builder, bool debug = false)
     {
-        return builder.AddNLog(Path.Combine(Constants.BaseDirectory, debug ? LoggingConstants.NLogDebugConfigFile : LoggingConstants.NLogConfigFile));
+        return builder.AddNLog(Path.Combine(AppContext.BaseDirectory, debug ? LoggingConstants.NLogDebugConfigFile : LoggingConstants.NLogConfigFile));
     }
 }

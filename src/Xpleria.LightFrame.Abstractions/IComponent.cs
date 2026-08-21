@@ -25,7 +25,7 @@ public interface IComponent
     ComponentType ComponentType { get; }
 
     /// <summary>
-    /// Gets the Font Awesome icon class for the component.
+    /// Gets the icon identifier for the component.
     /// </summary>
     string Icon { get; }
 

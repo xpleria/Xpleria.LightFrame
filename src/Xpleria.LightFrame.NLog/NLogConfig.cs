@@ -21,7 +21,7 @@ public static class NLogConfig
     /// <returns>The log factory.</returns>
     public static LogFactory CreateDefault(bool debug = false)
     {
-        var nlogFilePath = Path.Combine(Constants.BaseDirectory, LoggingConstants.NLogConfigFile);
+        var nlogFilePath = Path.Combine(AppContext.BaseDirectory, LoggingConstants.NLogConfigFile);
         if (!File.Exists(nlogFilePath))
         {
             var fileName = typeof(NLogConfig).Namespace + "." + (debug ? LoggingConstants.NLogDebugConfigFile : LoggingConstants.NLogConfigFile);

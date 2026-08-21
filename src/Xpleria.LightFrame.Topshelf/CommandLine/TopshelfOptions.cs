@@ -4,11 +4,10 @@
 // </copyright>
 // -------------------------------------------------------------------------------
 
-using Xpleria.LightFrame.CommandLine;
-
 namespace Xpleria.LightFrame.Topshelf.CommandLine;
 
 using Mono.Options;
+using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Topshelf;
 
 /// <summary>

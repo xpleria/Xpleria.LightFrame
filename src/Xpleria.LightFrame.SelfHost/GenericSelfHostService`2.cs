@@ -66,7 +66,8 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     /// <inheritdoc/>
     protected override IServiceProvider InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
-        var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
+        var configFolderPath = Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, Constants.GetInstanceFolder(Environment.GetCommandLineArgs()));
+        var configFilePath = Path.Combine(configFolderPath, Constants.ApplicationDevConfigFileName);
         try
         {
             this.devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath);

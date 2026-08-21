@@ -6,9 +6,10 @@
 
 namespace Xpleria.LightFrame;
 
+using Mono.Options;
+using Newtonsoft.Json;
 using System;
 using System.IO;
-using Mono.Options;
 using Xpleria.LightFrame.Config;
 
 /// <summary>
@@ -63,29 +64,19 @@ public static class Constants
     public static string ApplicationUserSettingsFileName => Current.ApplicationUserSettingsFileName;
 
     /// <summary>
-    /// Gets the base directory of the application.
+    /// Gets the name of the config folder.
     /// </summary>
-    public static string BaseDirectory => FixedConstants.BaseDirectory;
+    public static string ConfigFolderName => Current.ConfigFolderName;
 
     /// <summary>
-    /// Gets the config folder path (base + folder + instance).
+    /// Gets the base path of the config folder.
     /// </summary>
-    public static string ConfigFolderPath => Path.Combine(Current.ConfigFolderBasePath, Current.ConfigFolderName, InstanceFolderName);
+    public static string ConfigFolderBasePath => Current.ConfigFolderBasePath;
 
     /// <summary>
     /// Gets the dependencies folder name.
     /// </summary>
     public static string DependenciesFolderName => Current.DependenciesFolderName;
-
-    /// <summary>
-    /// Gets or sets the application instance.
-    /// </summary>
-    public static string Instance { get; set; } = GetInstance(Environment.GetCommandLineArgs());
-
-    /// <summary>
-    /// Gets the name of the instance folder.
-    /// </summary>
-    public static string InstanceFolderName => GetInstanceFolder(Environment.GetCommandLineArgs());
 
     /// <summary>
     /// Gets the modules folder path.
@@ -140,7 +131,7 @@ public static class Constants
     /// </summary>
     /// <param name="args">The command line arguments passed when starting the application. <see cref="Environment.GetCommandLineArgs"/>.</param>
     /// <returns>The application instance.</returns>
-    private static string GetInstance(string[] args)
+    public static string GetInstance(string[] args)
     {
         var instance = "default";
         new OptionSet()
@@ -156,7 +147,7 @@ public static class Constants
     /// </summary>
     /// <param name="args">The command line arguments passed when starting the application. <see cref="Environment.GetCommandLineArgs"/>.</param>
     /// <returns>The application instance.</returns>
-    private static string GetInstanceFolder(string[] args)
+    public static string GetInstanceFolder(string[] args)
     {
         var instanceFolder = string.Empty;
         new OptionSet()

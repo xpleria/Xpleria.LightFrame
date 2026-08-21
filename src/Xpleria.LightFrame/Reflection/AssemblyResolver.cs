@@ -39,7 +39,7 @@ public static class AssemblyResolver
         var type = typeof(AssemblyResolver);
         var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
-        foreach (var file in GetFiles(Constants.BaseDirectory))
+        foreach (var file in GetFiles(AppContext.BaseDirectory))
         {
             if (file.EndsWith($"{Path.DirectorySeparatorChar}{fileName}"))
             {
@@ -47,9 +47,9 @@ public static class AssemblyResolver
             }
         }
 
-        if (File.Exists(Path.Combine(Constants.BaseDirectory, fileName)))
+        if (File.Exists(Path.Combine(AppContext.BaseDirectory, fileName)))
         {
-            return Assembly.LoadFile(Path.Combine(Constants.BaseDirectory, fileName));
+            return Assembly.LoadFile(Path.Combine(AppContext.BaseDirectory, fileName));
         }
         else if (File.Exists(Path.Combine(Constants.ModulesFolderPath, fileName)))
         {

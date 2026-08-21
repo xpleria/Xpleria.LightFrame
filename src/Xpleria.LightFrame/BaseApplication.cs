@@ -43,9 +43,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public event EventHandler<ConfigStoreUpdatedEventArgs>? UserSettingsStoreUpdated;
 
     /// <inheritdoc/>
-    public IServiceProvider ServiceProvider { get; } = serviceProvider;
-
-    /// <inheritdoc/>
     public CancellationToken CancellationToken { get; } = applicationStartupConfig.CancellationToken;
 
     /// <inheritdoc/>
@@ -53,6 +50,9 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
     /// <inheritdoc/>
     public ComponentType ComponentType => ComponentType.Application;
+
+    /// <inheritdoc/>
+    public string ConfigFolderPath => Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, this.InstanceFolderName);
 
     /// <inheritdoc/>
     public IConfigStore? DevConfigStore { get; private set; }
@@ -67,7 +67,13 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public string Instance { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
+    public string InstanceFolderName => Constants.GetInstanceFolder(Environment.GetCommandLineArgs());
+
+    /// <inheritdoc/>
     public virtual string Name { get; protected set; } = applicationStartupConfig.ServiceInfo.Name;
+
+    /// <inheritdoc/>
+    public IServiceProvider ServiceProvider { get; } = serviceProvider;
 
     /// <inheritdoc/>
     public IConfigStore? UserSettingsStore { get; private set; }
@@ -273,13 +279,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <inheritdoc/>
     public void Init()
     {
-        if (ShouldShowHelp())
-        {
-            this.PrintHelp();
-            this.initializationEvent.Set();
-            return;
-        }
-
         if (this.IsInitialized)
         {
             return;
@@ -288,7 +287,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         this.IsInitialized = true;
         this.Logger.LogTrace(" ==== Initialising Application ==== ");
 
-        this.Instance = Constants.Instance;
         this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
 
         this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
@@ -297,6 +295,13 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
         ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
         this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
+
+        if (ShouldShowHelp())
+        {
+            this.PrintHelp();
+            this.initializationEvent.Set();
+            return;
+        }
 
         Task.Run(() =>
         {
@@ -396,9 +401,9 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     {
         this.Logger.LogTrace(" -- Initialising Dev Config");
 
-        Directory.CreateDirectory(Constants.ConfigFolderPath);
+        Directory.CreateDirectory(this.ConfigFolderPath);
 
-        var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
+        var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
         if (!File.Exists(configFilePath))
         {
             this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
@@ -457,9 +462,9 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     {
         this.Logger.LogTrace(" -- Initialising User Settings");
 
-        Directory.CreateDirectory(Constants.ConfigFolderPath);
+        Directory.CreateDirectory(this.ConfigFolderPath);
 
-        var configFilePath = Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationUserSettingsFileName);
+        var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName);
         if (!File.Exists(configFilePath))
         {
             this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
@@ -652,7 +657,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             });
         }
 
-        this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
+        this.UpdateConfigFile(Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
     }
 
     private void PrintHelp()
@@ -699,6 +704,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             });
         }
 
-        this.UpdateConfigFile(Path.Combine(Constants.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
+        this.UpdateConfigFile(Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
     }
 }
