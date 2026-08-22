@@ -42,7 +42,7 @@ internal sealed class ServiceLifecycleRunner
     public bool StartService(IService service, IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices, Action<IServiceProvider>? onServiceProviderCreated)
     {
         this.logger.LogTrace("Starting service {serviceName} in {hostingEnvironment} environment...", serviceInfo.Name, hostingEnvironment);
-        return service.OnStart(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
+        return service.Start(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
     }
 
     /// <summary>

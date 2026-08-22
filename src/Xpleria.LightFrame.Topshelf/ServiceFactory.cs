@@ -93,8 +93,8 @@ public static class ServiceFactory
                 configure.Service<TService>(s =>
                 {
                     s.ConstructUsing(() => new TService());
-                    s.WhenStarted((service) => service.OnStart(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated));
-                    s.WhenStopped((service) => service.OnStop());
+                    s.WhenStarted((service) => service.Start(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated));
+                    s.WhenStopped((service) => service.Stop());
                 });
 
                 configure.SetDescription(serviceInfo.Description);

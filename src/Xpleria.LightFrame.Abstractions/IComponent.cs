@@ -6,6 +6,8 @@
 
 namespace Xpleria.LightFrame;
 
+using System.Threading;
+using System.Threading.Tasks;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 
@@ -38,4 +40,20 @@ public interface IComponent
     /// Initializes the Component.
     /// </summary>
     void Init();
+
+    /// <summary>
+    /// Asynchronously initializes the Component.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the wait for initialization. It does not necessarily cancel work that has already started.</param>
+    /// <returns>A task that completes once initialization has finished.</returns>
+    /// <remarks>
+    /// The default implementation simply invokes <see cref="Init"/> on a background thread so that
+    /// existing implementations keep working unmodified. Components that perform genuinely
+    /// asynchronous work during initialization (for example, starting a web host) should override
+    /// this member directly instead of relying on the default.
+    /// </remarks>
+    Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.Run(this.Init, cancellationToken);
+    }
 }

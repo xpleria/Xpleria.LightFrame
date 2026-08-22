@@ -6,6 +6,9 @@
         "copyrightText": "  Copyright (c) 2024 Neil Patrao. All rights reserved.",
         "headerDecoration": "-------------------------------------------------------------------------------",
         "fileNamingConvention": "metadata"
+      },
+      "layoutRules": {
+        "newlineAtEndOfFile": "allow"
       }
     }
 }

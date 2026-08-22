@@ -36,6 +36,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 {
     private readonly ManualResetEvent initializationEvent = new(false);
 
+    // Backs WaitForInitializationAsync with a genuine awaitable, instead of forcing a thread-pool
+    // thread to sit blocked on initializationEvent.WaitOne() the way the IApplication/IComponent
+    // default interface implementations would.
+    private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <inheritdoc/>
     public event EventHandler<ConfigStoreUpdatedEventArgs>? DevConfigStoreUpdated;
 
@@ -279,49 +284,38 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <inheritdoc/>
     public void Init()
     {
-        if (this.IsInitialized)
+        if (!this.TryBeginInit())
         {
             return;
         }
 
-        this.IsInitialized = true;
-        this.Logger.LogTrace(" ==== Initialising Application ==== ");
-
-        this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
-
-        this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
-        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
-        this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
-        this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
-        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
-        this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
-
-        if (ShouldShowHelp())
+        if (this.TryHandleHelpRequest())
         {
-            this.PrintHelp();
-            this.initializationEvent.Set();
             return;
         }
 
-        Task.Run(() =>
+        // Preserves the original fire-and-forget behaviour: Init() kicks the pipeline off and
+        // returns immediately. Callers that need to know when it's done use WaitForInitialization()
+        // or, on the async path, InitAsync()/WaitForInitializationAsync().
+        Task.Run(() => this.RunInitPipelineAsync(CancellationToken.None));
+    }
+
+    /// <inheritdoc/>
+    public async Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        if (!this.TryBeginInit())
         {
-            try
-            {
-                this.InitCommandLineOptions();
-                this.InitConfig();
-                this.InitModules();
-                this.OnInit();
-            }
-            catch (Exception e)
-            {
-                this.Logger.LogError(e, "An exception occurred during the initialization of the application: {message}", e.Message);
-                throw;
-            }
-            finally
-            {
-                this.initializationEvent.Set();
-            }
-        });
+            // Already initialized (or initialization already in flight) - just await completion.
+            await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (this.TryHandleHelpRequest())
+        {
+            return;
+        }
+
+        await this.RunInitPipelineAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -354,6 +348,14 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public void WaitForInitialization()
     {
         this.initializationEvent.WaitOne();
+    }
+
+    /// <inheritdoc/>
+    public Task WaitForInitializationAsync(CancellationToken cancellationToken = default)
+    {
+        return cancellationToken.CanBeCanceled
+            ? this.initializationTcs.Task.WaitAsync(cancellationToken)
+            : this.initializationTcs.Task;
     }
 
     /// <summary>
@@ -527,10 +529,39 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
+    /// Asynchronously initializes the given module.
+    /// </summary>
+    /// <param name="module">The module to be initialized.</param>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>A task that completes once the module has been initialized and enabled.</returns>
+    /// <remarks>
+    /// The default implementation delegates to the synchronous <see cref="InitModule"/> so that any
+    /// existing override of it keeps being honoured. Override this member directly (instead of
+    /// <see cref="InitModule"/>) for a genuinely asynchronous, non-blocking module start-up sequence,
+    /// e.g. calling <c>module.InitAsync(cancellationToken)</c> / <c>module.EnableAsync(cancellationToken)</c>.
+    /// </remarks>
+    protected virtual Task InitModuleAsync(IModule module, CancellationToken cancellationToken = default)
+    {
+        this.InitModule(module);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Checks for conflicts and lists all non-conflicting modules in
     /// <see cref="LoadedModules"/>.
     /// </summary>
     protected void InitModules()
+    {
+        this.InitModulesAsync(CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Asynchronously checks for conflicts and lists all non-conflicting modules in
+    /// <see cref="LoadedModules"/>.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation between modules.</param>
+    /// <returns>A task that completes once every scanned module has been processed.</returns>
+    protected async Task InitModulesAsync(CancellationToken cancellationToken = default)
     {
         this.Logger.LogTrace(" ==== Initializing Modules ==== ");
         if (!this.ScannedModules.Any())
@@ -541,13 +572,15 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         foreach (var module in this.ScannedModules)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (!this.CheckModuleForConflicts(module))
             {
                 try
                 {
                     this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
 
-                    this.InitModule(module);
+                    await this.InitModuleAsync(module, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception e)
                 {
@@ -679,6 +712,78 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
 
         Console.WriteLine("Press Ctrl + C to exit...");
+    }
+
+    /// <summary>
+    /// Runs the scan-for-modules / show-help guard shared by <see cref="Init"/> and <see cref="InitAsync"/>.
+    /// </summary>
+    /// <returns><see langword="true"/> if this call should proceed to run the init pipeline; <see langword="false"/> if the application was already initialized.</returns>
+    private bool TryBeginInit()
+    {
+        if (this.IsInitialized)
+        {
+            return false;
+        }
+
+        this.IsInitialized = true;
+        this.Logger.LogTrace(" ==== Initialising Application ==== ");
+
+        this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
+
+        this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
+        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
+        this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
+        this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
+        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
+        this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Prints command line help and signals completion if help was requested.
+    /// </summary>
+    /// <returns><see langword="true"/> if help was shown and the caller should stop; otherwise <see langword="false"/>.</returns>
+    private bool TryHandleHelpRequest()
+    {
+        if (!ShouldShowHelp())
+        {
+            return false;
+        }
+
+        this.PrintHelp();
+        this.initializationEvent.Set();
+        this.initializationTcs.TrySetResult();
+        return true;
+    }
+
+    /// <summary>
+    /// Runs command line options, config and module initialization, and finally <see cref="OnInit"/>,
+    /// signalling both the legacy <see cref="ManualResetEvent"/> and the async
+    /// <see cref="TaskCompletionSource"/> when done (or on failure).
+    /// </summary>
+    private async Task RunInitPipelineAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            this.InitCommandLineOptions();
+            this.InitConfig();
+            await this.InitModulesAsync(cancellationToken).ConfigureAwait(false);
+            this.OnInit();
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogError(e, "An exception occurred during the initialization of the application: {message}", e.Message);
+            this.initializationTcs.TrySetException(e);
+            throw;
+        }
+        finally
+        {
+            this.initializationEvent.Set();
+
+            // If an exception already completed the task above, this is a no-op.
+            this.initializationTcs.TrySetResult();
+        }
     }
 
     private void UserSettings_ConfigUpdated(object? sender, ConfigUpdatedEventArgs eventArgs)

@@ -6,6 +6,8 @@
 
 namespace Xpleria.LightFrame;
 
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -44,5 +46,29 @@ public abstract class ConsoleModule<TPlugin>(string moduleName, IServiceProvider
         this.OnInit();
 
         this.InitPlugins();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Unlike the web/cloud/self-host modules, a console module has no host start-up to wait on, so
+    /// this genuinely runs the same pipeline as <see cref="Init"/> without ever blocking a thread -
+    /// only <see cref="BaseModule{TPlugin}.InitPluginsAsync"/> gets a real chance to overlap plugin
+    /// initialization work.
+    /// </remarks>
+    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        this.LoadAllPlugins();
+
+        var services = new ServiceCollection();
+
+        this.ConfigureBaseServices(services);
+        this.ConfigureServices(services);
+        this.ServiceProvider = services.BuildServiceProvider();
+
+        this.SetPluginContainers();
+
+        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
+
+        await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
     }
 }

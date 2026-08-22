@@ -46,7 +46,7 @@ internal sealed class ServiceSignalRegistrar
             try
             {
                 e.Cancel = true;
-                service.OnStop();
+                service.Stop();
             }
             catch (Exception ex)
             {
@@ -58,7 +58,7 @@ internal sealed class ServiceSignalRegistrar
         {
             try
             {
-                service.OnStop();
+                service.Stop();
             }
             catch (Exception ex)
             {
@@ -70,7 +70,7 @@ internal sealed class ServiceSignalRegistrar
         {
             try
             {
-                service.OnStop();
+                service.Stop();
             }
             catch (Exception ex)
             {

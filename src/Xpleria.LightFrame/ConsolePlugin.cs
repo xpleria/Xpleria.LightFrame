@@ -6,6 +6,8 @@
 
 namespace Xpleria.LightFrame;
 
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Config;
@@ -86,11 +88,39 @@ public abstract class ConsolePlugin : IPlugin
     }
 
     /// <inheritdoc/>
+    public async Task<bool> DisableAsync(CancellationToken cancellationToken = default)
+    {
+        this.IsEnabled = false;
+
+        if (!await this.OnDisableAsync(cancellationToken).ConfigureAwait(false))
+        {
+            this.Logger.LogError("Plugin {plugin} could not be disabled successfully.", this.Name);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
     public bool Enable()
     {
         this.IsEnabled = true;
 
         if (!this.OnEnable())
+        {
+            this.Logger.LogError("Plugin {plugin} could not be enabled successfully.", this.Name);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> EnableAsync(CancellationToken cancellationToken = default)
+    {
+        this.IsEnabled = true;
+
+        if (!await this.OnEnableAsync(cancellationToken).ConfigureAwait(false))
         {
             this.Logger.LogError("Plugin {plugin} could not be enabled successfully.", this.Name);
             return false;
@@ -119,6 +149,25 @@ public abstract class ConsolePlugin : IPlugin
     }
 
     /// <inheritdoc/>
+    public async Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        if (this.isInitialized)
+        {
+            this.Logger.LogError("Plugin has already been initialized: {name}", this.Name);
+            return;
+        }
+
+        if (this.Container is null)
+        {
+            throw new InvalidOperationException("Cannot init plugin before setting container. Container is null.");
+        }
+
+        this.Logger.LogTrace("Initialising Plugin: {name}", this.Name);
+        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
+        this.isInitialized = true;
+    }
+
+    /// <inheritdoc/>
     public void SetServiceProvider(IServiceProvider moduleContainer)
     {
         if (this.Container is not null)
@@ -139,6 +188,18 @@ public abstract class ConsolePlugin : IPlugin
     }
 
     /// <summary>
+    /// Asynchronous counterpart of <see cref="OnDisable"/>. The default implementation calls
+    /// <see cref="OnDisable"/>; override this instead for real asynchronous teardown (closing
+    /// connections, stopping background workers, and so on).
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>Returns when the disabling the plugin was successful.</returns>
+    protected virtual Task<bool> OnDisableAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(this.OnDisable());
+    }
+
+    /// <summary>
     /// This method is called when the plugin is enabled.
     /// </summary>
     /// <returns>Returns when the enabling the plugin was successful.</returns>
@@ -148,9 +209,32 @@ public abstract class ConsolePlugin : IPlugin
     }
 
     /// <summary>
+    /// Asynchronous counterpart of <see cref="OnEnable"/>. The default implementation calls
+    /// <see cref="OnEnable"/>; override this instead for real asynchronous set-up.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>Returns when the enabling the plugin was successful.</returns>
+    protected virtual Task<bool> OnEnableAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(this.OnEnable());
+    }
+
+    /// <summary>
     /// This method is called when the plugin is being initialized.
     /// </summary>
     protected virtual void OnInit()
     {
+    }
+
+    /// <summary>
+    /// Asynchronous counterpart of <see cref="OnInit"/>. The default implementation calls
+    /// <see cref="OnInit"/>; override this instead for real asynchronous initialization.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>A task that completes once initialization has finished.</returns>
+    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default)
+    {
+        this.OnInit();
+        return Task.CompletedTask;
     }
 }

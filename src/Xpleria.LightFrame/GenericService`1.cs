@@ -62,7 +62,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <inheritdoc/>
-    public bool OnStart(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
+    public bool Start(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
     {
         this.ServiceInfo = serviceInfo;
 
@@ -88,10 +88,30 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <summary>
+    /// Asynchronously starts the service and awaits until the application inside it has finished
+    /// initializing, giving callers a single "fully started" await instead of having to separately
+    /// call <see cref="Start"/> then <see cref="WaitForInitialization"/>.
+    /// </summary>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="hostingEnvironment">The hosting environment.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application container is created.</param>
+    /// <param name="cancellationToken">A token used to cancel waiting for start-up.</param>
+    /// <returns>If the service started successfully.</returns>
+    public virtual async Task<bool> StartAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, CancellationToken cancellationToken = default)
+    {
+        var started = this.Start(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
+
+        await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
+
+        return started;
+    }
+
+    /// <summary>
     /// The stop method of the service.
     /// </summary>
     /// <returns>If service stopped normally.</returns>
-    public bool OnStop()
+    public bool Stop()
     {
         try
         {
@@ -121,11 +141,36 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Asynchronously stops the service.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>If service stopped normally.</returns>
+    public virtual Task<bool> StopAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.Run(this.Stop, cancellationToken);
+    }
+
     /// <inheritdoc/>
     public void WaitForInitialization()
     {
         this.initializationEvent.WaitOne();
         this.Application?.WaitForInitialization();
+    }
+
+    /// <summary>
+    /// Asynchronously waits until the service - and the application running inside it - have finished initializing.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel waiting. It does not cancel initialization itself.</param>
+    /// <returns>A task that completes once initialization has finished.</returns>
+    public async Task WaitForInitializationAsync(CancellationToken cancellationToken = default)
+    {
+        await Task.Run(() => this.initializationEvent.WaitOne(), cancellationToken).ConfigureAwait(false);
+
+        if (this.Application is not null)
+        {
+            await this.Application.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
