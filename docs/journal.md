@@ -106,7 +106,7 @@ This will make onboarding significantly easier.
 
 ## Completed Tasks
 
-- [x] Eliminated Topshelf dependency for Windows service hosting by introducing a custom Windows service implementation.
+- [x] Eliminated the necessity for Topshelf dependency for console & self-host applications.
 - [x] Moved NLog dependencies to optional NuGet packages, allowing users to choose their preferred logging framework.
 - [x] Removed AutoMapper dependency.
 - [x] Refactor `Constants` to eliminate global static state and improve testability.

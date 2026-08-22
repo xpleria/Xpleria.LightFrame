@@ -185,7 +185,7 @@ public abstract class BaseModule<TPlugin> : IModule
     }
 
     /// <summary>
-    /// Configures AutoMapper, Logging and configure Plugin services using
+    /// Configures Logging and Plugin services using
     /// <see cref="IPlugin.ConfigureServices(IServiceCollection)"/>.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>

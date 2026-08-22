@@ -109,12 +109,12 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
             }
         }
 
-        var webRootRirectory = Path.Combine(AppContext.BaseDirectory, "WebRoot");
-        if (Directory.Exists(webRootRirectory))
+        var webRootDirectory = Path.Combine(AppContext.BaseDirectory, "WebRoot");
+        if (Directory.Exists(webRootDirectory))
         {
             app.UseStaticFiles(new StaticFileOptions
             {
-                FileProvider = new PhysicalFileProvider(webRootRirectory),
+                FileProvider = new PhysicalFileProvider(webRootDirectory),
                 RequestPath = string.Empty,
             });
         }
