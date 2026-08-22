@@ -41,7 +41,11 @@ internal sealed class ServiceLifecycleRunner
     /// <returns>A boolean indicating whether the service started successfully.</returns>
     public bool StartService(IService service, IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices, Action<IServiceProvider>? onServiceProviderCreated)
     {
-        this.logger.LogTrace("Starting service {serviceName} in {hostingEnvironment} environment...", serviceInfo.Name, hostingEnvironment);
+        if (this.logger.IsEnabled(LogLevel.Trace))
+        {
+            this.logger.LogTrace("Starting service {serviceName} in {hostingEnvironment} environment...", serviceInfo.Name, hostingEnvironment);
+        }
+
         return service.Start(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
     }
 
@@ -57,7 +61,10 @@ internal sealed class ServiceLifecycleRunner
         }
         catch (Exception ex)
         {
-            this.logger.LogError(ex, "{message}", ex.Message);
+            if (this.logger.IsEnabled(LogLevel.Error))
+            {
+                this.logger.LogError(ex, "{message}", ex.Message);
+            }
         }
     }
 
@@ -67,7 +74,11 @@ internal sealed class ServiceLifecycleRunner
     /// <param name="service">The service instance to wait for.</param>
     public void WaitForStop(IService service)
     {
-        this.logger.LogTrace("Waiting for service {serviceName} to stop...", service.ServiceInfo?.Name);
+        if (this.logger.IsEnabled(LogLevel.Trace))
+        {
+            this.logger.LogTrace("Waiting for service {serviceName} to stop...", service.ServiceInfo?.Name);
+        }
+
         using var stoppedEvent = new ManualResetEvent(false);
 
         service.Stopped += (s, e) => stoppedEvent.Set();

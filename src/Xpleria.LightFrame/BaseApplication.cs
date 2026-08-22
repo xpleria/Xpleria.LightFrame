@@ -135,9 +135,9 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         var updated = false;
         var key = char.ToLowerInvariant(assemblyQualifiedName[0]) + assemblyQualifiedName[1..];
-        if (devConfigStore.List.ContainsKey(key))
+        if (devConfigStore.List.TryGetValue(key, out var devConfig))
         {
-            componentConfig.DevConfig = devConfigStore.List[key];
+            componentConfig.DevConfig = devConfig;
             updated = true;
         }
         else if (componentConfig.DevConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
@@ -191,9 +191,9 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         var updated = false;
         var key = char.ToLowerInvariant(assemblyQualifiedName[0]) + assemblyQualifiedName[1..];
-        if (userSettingsStore.List.ContainsKey(key))
+        if (userSettingsStore.List.TryGetValue(key, out var userSettings))
         {
-            componentConfig.UserSettings = userSettingsStore.List[key];
+            componentConfig.UserSettings = userSettings;
             updated = true;
         }
         else if (!string.IsNullOrEmpty(componentConfig.UserSettings.Schema))
@@ -225,7 +225,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             var errorMessage = $"Cannot load user settings without a schema. Type: {componentConfig.UserSettings.GetType().FullName}";
             if (logger != null)
             {
-                logger.LogError("{message}", errorMessage);
+                if (logger.IsEnabled(LogLevel.Error))
+                {
+                    logger.LogError("{message}", errorMessage);
+                }
             }
             else
             {
@@ -333,13 +336,25 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 this.Logger.LogError("{message}", message);
                 break;
             case NotificationType.Info:
-                this.Logger.LogInformation("{message}", message);
+                if (this.Logger.IsEnabled(LogLevel.Information))
+                {
+                    this.Logger.LogInformation("{message}", message);
+                }
+
                 break;
             case NotificationType.Success:
-                this.Logger.LogInformation("{message}", message);
+                if (this.Logger.IsEnabled(LogLevel.Information))
+                {
+                    this.Logger.LogInformation("{message}", message);
+                }
+
                 break;
             case NotificationType.Warning:
-                this.Logger.LogWarning("{message}", message);
+                if (this.Logger.IsEnabled(LogLevel.Warning))
+                {
+                    this.Logger.LogWarning("{message}", message);
+                }
+
                 break;
         }
     }
@@ -408,7 +423,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
         if (!File.Exists(configFilePath))
         {
-            this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
+            }
+
             using var stream = File.Create(configFilePath);
         }
 
@@ -421,7 +440,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         if (string.IsNullOrEmpty(devConfigString))
         {
-            this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
+            }
+
             this.DevConfigStore = new ConfigStore();
         }
         else
@@ -469,7 +492,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName);
         if (!File.Exists(configFilePath))
         {
-            this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
+            }
+
             using var stream = File.Create(configFilePath);
         }
 
@@ -482,7 +509,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         if (string.IsNullOrEmpty(userSettingsString))
         {
-            this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
+            }
+
             this.UserSettingsStore = new ConfigStore();
         }
         else
@@ -578,20 +609,29 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             {
                 try
                 {
-                    this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
+                    if (this.Logger.IsEnabled(LogLevel.Trace))
+                    {
+                        this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
+                    }
 
                     await this.InitModuleAsync(module, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception e)
                 {
                     this.FailedModules.Add(module);
-                    this.Logger.LogError(e, "{message}", e.Message);
+                    if (this.Logger.IsEnabled(LogLevel.Error))
+                    {
+                        this.Logger.LogError(e, "{message}", e.Message);
+                    }
                 }
             }
             else
             {
                 this.ConflictedModules.Add(module);
-                this.Logger.LogError(" xx Cannot load '{module}' due to conflicts", module.Name);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(" xx Cannot load '{module}' due to conflicts", module.Name);
+                }
             }
         }
     }
@@ -625,28 +665,47 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
             using var stream = File.OpenWrite(fileName);
             using var writer = new StreamWriter(stream);
-            this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
+            }
+
             writer.WriteLine(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings));
         }
         catch (UnauthorizedAccessException e)
         {
-            this.Logger.LogError(e, "Unable to access file: {fileName}", fileName);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "Unable to access file: {fileName}", fileName);
+            }
         }
         catch (ArgumentException e)
         {
-            this.Logger.LogError(e, "Argument exception for file path: {fileName}", fileName);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "Argument exception for file path: {fileName}", fileName);
+            }
         }
         catch (PathTooLongException e)
         {
-            this.Logger.LogError(e, "Unable to access config file: {fileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "Unable to access config file: {fileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
+            }
         }
         catch (DirectoryNotFoundException e)
         {
-            this.Logger.LogError(e, "Directory not found for the file path: {fileName}. Please check if all folders in the path exist.", fileName);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "Directory not found for the file path: {fileName}. Please check if all folders in the path exist.", fileName);
+            }
         }
         catch (NotSupportedException e)
         {
-            this.Logger.LogError(e, "Cannot access config file: {fileName}. NotSupportedException.", fileName);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "Cannot access config file: {fileName}. NotSupportedException.", fileName);
+            }
         }
         catch (JsonSerializationException e)
         {
@@ -684,7 +743,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 }
                 catch (Exception e)
                 {
-                    this.Logger.LogError(e, "{message}", e.Message);
+                    if (this.Logger.IsEnabled(LogLevel.Error))
+                    {
+                        this.Logger.LogError(e, "{message}", e.Message);
+                    }
+
                     throw;
                 }
             });
@@ -728,14 +791,24 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         this.IsInitialized = true;
         this.Logger.LogTrace(" ==== Initialising Application ==== ");
 
-        this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
+        if (this.Logger.IsEnabled(LogLevel.Information))
+        {
+            this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
+        }
 
         this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
         ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
-        this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
+        if (this.Logger.IsEnabled(LogLevel.Debug))
+        {
+            this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
+        }
+
         this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
         ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
-        this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
+        if (this.Logger.IsEnabled(LogLevel.Debug))
+        {
+            this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
+        }
 
         return true;
     }
@@ -773,7 +846,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
         catch (Exception e)
         {
-            this.Logger.LogError(e, "An exception occurred during the initialization of the application: {message}", e.Message);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "An exception occurred during the initialization of the application: {message}", e.Message);
+            }
+
             this.initializationTcs.TrySetException(e);
             throw;
         }
@@ -803,7 +880,11 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 }
                 catch (Exception e)
                 {
-                    this.Logger.LogError(e, "{message}", e.Message);
+                    if (this.Logger.IsEnabled(LogLevel.Error))
+                    {
+                        this.Logger.LogError(e, "{message}", e.Message);
+                    }
+
                     throw;
                 }
             });

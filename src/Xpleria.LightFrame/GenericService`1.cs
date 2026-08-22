@@ -78,7 +78,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 }
                 catch (Exception e)
                 {
-                    this.Logger.LogError(e, "{message}", e.Message);
+                    if (this.Logger.IsEnabled(LogLevel.Error))
+                    {
+                        this.Logger.LogError(e, "{message}", e.Message);
+                    }
+
                     throw;
                 }
             });
@@ -126,7 +130,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                     }
                     catch (Exception e)
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        if (this.Logger.IsEnabled(LogLevel.Error))
+                        {
+                            this.Logger.LogError(e, "{message}", e.Message);
+                        }
+
                         throw;
                     }
                 });
@@ -241,13 +249,19 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         catch (Exception e)
         {
             this.Logger.LogError("Startup failed due to an exception.");
-            this.Logger.LogError(e, "{message}", e.Message);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "{message}", e.Message);
+            }
 
             if (e is ReflectionTypeLoadException loadExcption)
             {
                 foreach (var loaderException in loadExcption.LoaderExceptions ?? [])
                 {
-                    this.Logger.LogError(loaderException, "{message}", loaderException?.Message ?? "Unknown loader exception.");
+                    if (this.Logger.IsEnabled(LogLevel.Error))
+                    {
+                        this.Logger.LogError(loaderException, "{message}", loaderException?.Message ?? "Unknown loader exception.");
+                    }
                 }
             }
 
@@ -263,7 +277,10 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         if (ThreadPool.SetMinThreads(25, minIOC))
         {
-            this.Logger.LogTrace("\n\nChanged minimum worker threads from {minWorker} to 25\n", minWorker);
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("\n\nChanged minimum worker threads from {minWorker} to 25\n", minWorker);
+            }
         }
 
         this.cancellationTokenSource = new CancellationTokenSource();
@@ -277,7 +294,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         }
         catch (Exception e)
         {
-            this.Logger.LogError(e, "{message}", e.Message);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "{message}", e.Message);
+            }
+
             throw;
         }
         finally

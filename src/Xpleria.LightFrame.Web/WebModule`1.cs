@@ -183,7 +183,10 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     /// <param name="services">The service registry of the container.</param>
     protected void ConfigureServicesInternal(IServiceCollection services)
     {
-        this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
+        }
 
         var mvcBuilder = services.AddControllersWithViews();
         mvcBuilder.AddApplicationPart(this.WebSettings.WebRootAssembly);
@@ -239,7 +242,10 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
             var conflicted = p.WebSettings.WebPath.Equals(webPlugin.WebSettings.WebPath, StringComparison.InvariantCulture);
             if (conflicted)
             {
-                this.Logger.LogError("Could load '{pluginFullName}'. The Web Path for the plugin is conflicting with '{conflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError("Could load '{pluginFullName}'. The Web Path for the plugin is conflicting with '{conflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
+                }
             }
 
             return conflicted;

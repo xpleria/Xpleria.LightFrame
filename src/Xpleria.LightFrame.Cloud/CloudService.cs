@@ -51,7 +51,7 @@ public static class CloudService
 
         serviceInfo ??= ServiceInfo.Default();
 
-        service.OnStart(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
+        service.Start(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
 
         service.WaitForInitialization();
 

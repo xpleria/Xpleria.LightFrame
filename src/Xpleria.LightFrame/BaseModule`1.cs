@@ -102,7 +102,11 @@ public abstract class BaseModule<TPlugin> : IModule
     {
         if (!this.OnDisable())
         {
-            this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
+            }
+
             return false;
         }
 
@@ -112,12 +116,19 @@ public abstract class BaseModule<TPlugin> : IModule
             {
                 if (!plugin.Disable())
                 {
-                    this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
+                    if (this.Logger.IsEnabled(LogLevel.Warning))
+                    {
+                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
+                    }
                 }
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 throw;
             }
         }
@@ -132,7 +143,11 @@ public abstract class BaseModule<TPlugin> : IModule
     {
         if (!await this.OnDisableAsync(cancellationToken).ConfigureAwait(false))
         {
-            this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
+            }
+
             return false;
         }
 
@@ -144,12 +159,19 @@ public abstract class BaseModule<TPlugin> : IModule
             {
                 if (!await plugin.DisableAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
+                    if (this.Logger.IsEnabled(LogLevel.Warning))
+                    {
+                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
+                    }
                 }
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 throw;
             }
         }
@@ -164,7 +186,11 @@ public abstract class BaseModule<TPlugin> : IModule
     {
         if (!this.OnEnable())
         {
-            this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
+            }
+
             return false;
         }
 
@@ -174,12 +200,19 @@ public abstract class BaseModule<TPlugin> : IModule
             {
                 if (!plugin.Enable())
                 {
-                    this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
+                    if (this.Logger.IsEnabled(LogLevel.Warning))
+                    {
+                        this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
+                    }
                 }
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when enabling plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when enabling plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 throw;
             }
         }
@@ -194,7 +227,11 @@ public abstract class BaseModule<TPlugin> : IModule
     {
         if (!await this.OnEnableAsync(cancellationToken).ConfigureAwait(false))
         {
-            this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
+            }
+
             return false;
         }
 
@@ -206,12 +243,19 @@ public abstract class BaseModule<TPlugin> : IModule
             {
                 if (!await plugin.EnableAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
+                    if (this.Logger.IsEnabled(LogLevel.Warning))
+                    {
+                        this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
+                    }
                 }
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when enabling plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when enabling plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 throw;
             }
         }
@@ -275,13 +319,20 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <param name="services">The service collection to configure.</param>
     protected void ConfigureBaseServices(IServiceCollection services)
     {
-        this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
+        }
 
         services.AddSingleton(this.ApplicationContext);
 
         this.AddLogging(services);
 
-        this.Logger.LogInformation("Loaded plugins count: {count}", this.LoadedPluginsList.Count);
+        if (this.Logger.IsEnabled(LogLevel.Information))
+        {
+            this.Logger.LogInformation("Loaded plugins count: {count}", this.LoadedPluginsList.Count);
+        }
+
         foreach (var plugin in this.LoadedPluginsList.ToList())
         {
             try
@@ -291,7 +342,11 @@ public abstract class BaseModule<TPlugin> : IModule
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when configuring container in plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when configuring container in plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 this.LoadedPluginsList.Remove(plugin);
                 this.FailedPluginsList.Add(plugin);
                 throw;
@@ -323,7 +378,10 @@ public abstract class BaseModule<TPlugin> : IModule
     /// </summary>
     protected void LoadAllPlugins()
     {
-        this.Logger.LogTrace(" ==== Loading Plugins for: {name} ==== ", this.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" ==== Loading Plugins for: {name} ==== ", this.Name);
+        }
 
         ((List<TPlugin>)this.ScannedPluginsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IPlugin>().OfType<TPlugin>());
         foreach (var plugin in this.ScannedPluginsList)
@@ -337,7 +395,10 @@ public abstract class BaseModule<TPlugin> : IModule
     /// </summary>
     protected virtual void InitPlugins()
     {
-        this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+        }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
         {
@@ -347,7 +408,11 @@ public abstract class BaseModule<TPlugin> : IModule
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 this.LoadedPluginsList.Remove(plugin);
                 this.FailedPluginsList.Add(plugin);
             }
@@ -361,7 +426,10 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <returns>A task that completes once every loaded plugin has been initialized.</returns>
     protected virtual async Task InitPluginsAsync(CancellationToken cancellationToken = default)
     {
-        this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+        }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
         {
@@ -373,7 +441,11 @@ public abstract class BaseModule<TPlugin> : IModule
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 this.LoadedPluginsList.Remove(plugin);
                 this.FailedPluginsList.Add(plugin);
             }
@@ -390,7 +462,10 @@ public abstract class BaseModule<TPlugin> : IModule
             throw new InvalidOperationException("Cannot set container in plugins if container is null.");
         }
 
-        this.Logger.LogTrace(" -- Setting container Plugins of Module: {name}", this.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Setting container Plugins of Module: {name}", this.Name);
+        }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
         {
@@ -400,7 +475,11 @@ public abstract class BaseModule<TPlugin> : IModule
             }
             catch (Exception e)
             {
-                this.Logger.LogError(e, "An exception occurred when setting the container of plugin '{name}': {message}", plugin.Name, e.Message);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when setting the container of plugin '{name}': {message}", plugin.Name, e.Message);
+                }
+
                 this.LoadedPluginsList.Remove(plugin);
                 this.FailedPluginsList.Add(plugin);
             }
@@ -480,7 +559,10 @@ public abstract class BaseModule<TPlugin> : IModule
             throw new ArgumentNullException(nameof(plugin));
         }
 
-        this.Logger.LogTrace(" -- Setting up plugin: {name}", plugin.Name);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Setting up plugin: {name}", plugin.Name);
+        }
 
         try
         {
@@ -495,7 +577,11 @@ public abstract class BaseModule<TPlugin> : IModule
         catch (Exception e)
         {
             this.FailedPluginsList.Add(plugin);
-            this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", plugin.Name, e.Message);
+            if (this.Logger.IsEnabled(LogLevel.Error))
+            {
+                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", plugin.Name, e.Message);
+            }
+
             throw;
         }
     }
