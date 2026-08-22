@@ -131,7 +131,6 @@ public static class Browser
             {
                 browserInstance.Dispose();
             }
-
         }
 
         return false;

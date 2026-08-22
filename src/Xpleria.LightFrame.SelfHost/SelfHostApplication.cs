@@ -55,7 +55,10 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 
         this.Logger.LogTrace(" ==== Configuring Web Host ==== ");
 
-        this.Logger.LogTrace(" -- Adding application web files.\n{assembly}\n{webRootNamespace}", this.GetType().Assembly.FullName, this.WebSettings.WebRootNamespace);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Adding application web files.\n{assembly}\n{webRootNamespace}", this.GetType().Assembly.FullName, this.WebSettings.WebRootNamespace);
+        }
 
         app.UseStaticFiles(new StaticFileOptions()
         {

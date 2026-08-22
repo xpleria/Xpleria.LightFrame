@@ -76,7 +76,10 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
             return;
         }
 
-        this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
+        }
 
         this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
         if (this.SelfHostSettings.LaunchBrowser)
@@ -118,7 +121,10 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
             return;
         }
 
-        this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
+        }
 
         // Fire-and-forget host startup (same behavior as synchronous Init)
         this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
