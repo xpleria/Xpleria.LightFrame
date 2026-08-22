@@ -6,6 +6,8 @@
 
 namespace Xpleria.LightFrame.SelfHost;
 
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -93,6 +95,48 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
         this.OnInit();
 
         this.InitPlugins();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Unlike CloudModule, this module has never
+    /// blocked waiting for the host to actually start (<see cref="Init"/> returns as soon as
+    /// <c>SelfHost.RunAsync</c> has been kicked off). That behaviour is preserved here for
+    /// consistency with the synchronous method - this override exists so callers get a real
+    /// <see cref="Task"/> to await/compose with, not because there is a blocking wait to relieve.
+    /// </remarks>
+    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        await base.InitAsync(cancellationToken).ConfigureAwait(false);
+
+        this.ConfigureSelfHostSettings(this.SelfHostSettings);
+        this.LoadAllPlugins();
+
+        if (this.SelfHostSettings.Url == null)
+        {
+            this.Logger.LogError("URL is null in SelfHostSettings for {module}.", this.Name);
+            return;
+        }
+
+        this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
+
+        // Fire-and-forget host startup (same behavior as synchronous Init)
+        this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
+        if (this.SelfHostSettings.LaunchBrowser)
+        {
+            var uriBuilder = new UriBuilder(this.SelfHostSettings.Url);
+            if (this.SelfHostSettings.Url.Host == "any")
+            {
+                uriBuilder.Host = "localhost";
+            }
+
+            Browser.Launch(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
+        }
+
+        this.SetPluginContainers();
+
+        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
+        await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -10,6 +10,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -72,6 +74,19 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     public override void Init()
     {
         this.ConfigureSettings(this.WebSettings);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <see cref="ConfigureSettings"/> is plain in-memory configuration (no I/O), so this simply
+    /// mirrors <see cref="Init"/> without a thread-pool hop. This also means CloudModule
+    /// and SelfHostModule get a cheap, non-blocking base step when they
+    /// <c>await base.InitAsync(...)</c> before doing their own (real) asynchronous host start-up.
+    /// </remarks>
+    public override Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        this.ConfigureSettings(this.WebSettings);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
