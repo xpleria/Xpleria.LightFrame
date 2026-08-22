@@ -83,21 +83,22 @@ public class WebApplication(IServiceProvider container, IApplicationStartupConfi
         return conflictedModules.Any() || base.CheckModuleForConflicts(module);
     }
 
-    private Task SendNotificationAsync(string message, NotificationType type, int? duration = null)
+    private async Task SendNotificationAsync(string message, NotificationType type, int? duration = null)
     {
         try
         {
             if (duration.HasValue)
             {
-                return this.NotificationHubContext.Clients.All.SendAsync("Notify", message, type.ToString(), duration.Value);
+                await this.NotificationHubContext.Clients.All.SendAsync("Notify", message, type.ToString(), duration.Value).ConfigureAwait(false);
             }
-
-            return this.NotificationHubContext.Clients.All.SendAsync("Notify", message, type.ToString());
+            else
+            {
+                await this.NotificationHubContext.Clients.All.SendAsync("Notify", message, type.ToString()).ConfigureAwait(false);
+            }
         }
         catch (Exception e)
         {
             this.Logger.LogError(e, "Please check if framework hubs were added to the IoC container: {message}", e.Message);
-            return Task.CompletedTask;
         }
     }
 }

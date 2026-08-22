@@ -24,7 +24,7 @@ using Xpleria.LightFrame.Service;
 public class GenericService<TApplication> : IService<TApplication>, IDisposable
     where TApplication : class, IApplication, IApplicationContext
 {
-    private readonly ManualResetEvent initializationEvent = new(false);
+    private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IServiceProvider? serviceProvider;
     private IApplicationStartupConfig? applicationStartupConfig;
     private CancellationTokenSource? cancellationTokenSource;
@@ -162,7 +162,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <inheritdoc/>
     public void WaitForInitialization()
     {
-        this.initializationEvent.WaitOne();
+        this.initializationTcs.Task.GetAwaiter().GetResult();
         this.Application?.WaitForInitialization();
     }
 
@@ -173,7 +173,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <returns>A task that completes once initialization has finished.</returns>
     public async Task WaitForInitializationAsync(CancellationToken cancellationToken = default)
     {
-        await Task.Run(() => this.initializationEvent.WaitOne(), cancellationToken).ConfigureAwait(false);
+        await this.initializationTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         if (this.Application is not null)
         {
@@ -299,11 +299,12 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 this.Logger.LogError(e, "{message}", e.Message);
             }
 
+            this.initializationTcs.TrySetException(e);
             throw;
         }
         finally
         {
-            this.initializationEvent.Set();
+            this.initializationTcs.TrySetResult();
         }
     }
 }

@@ -9,9 +9,7 @@ namespace Xpleria.LightFrame.ServiceHosting;
 using System;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
-using Xpleria.LightFrame.Service;
 
 /// <summary>
 /// A class that coordinates the startup of a service, ensuring single instance execution and service creation.

@@ -18,37 +18,43 @@ using System.Threading.Tasks;
 /// </summary>
 public static class Browser
 {
+    private static readonly HttpClient HttpClient = new();
+
     /// <summary>
-    /// Launches the page corresponding to the specified URL.
+    /// Begins waiting for the specified URL to become available and launches it in a browser
+    /// without waiting for the operation to complete.
     /// </summary>
     /// <param name="url">The URL of the page to be launched.</param>
-    /// <param name="cancellationToken">The cancellation token of the application that signals when closing.</param>
-    /// <param name="pageTitle">The title of the page to check if it's already open (optional).</param>
+    /// <param name="cancellationToken">The token used to cancel the background wait before launching.</param>
+    /// <param name="pageTitle">An optional title used to avoid launching a browser when a matching browser window is already open.</param>
+    /// <remarks>
+    /// This method returns immediately. Use <see cref="LaunchAsync(Uri, CancellationToken, string)"/>
+    /// when the caller needs to await completion or observe cancellation and launch failures.
+    /// </remarks>
     public static void Launch(Uri url, CancellationToken cancellationToken, string pageTitle = "")
+    {
+        _ = LaunchAsync(url, cancellationToken, pageTitle);
+    }
+
+    /// <summary>
+    /// Waits asynchronously for the specified URL to become available and launches it in a browser.
+    /// </summary>
+    /// <param name="url">The URL of the page to be launched.</param>
+    /// <param name="cancellationToken">The token used to cancel waiting before launching. It does not cancel a browser process after it has started.</param>
+    /// <param name="pageTitle">An optional title used to avoid launching a browser when a matching browser window is already open.</param>
+    /// <returns>A task that completes after the URL is available and browser startup has been requested, or immediately when a matching browser window already exists.</returns>
+    /// <remarks>
+    /// If <paramref name="url"/> is <see langword="null"/>, no operation is performed. If the operation is canceled,
+    /// the returned task is canceled. Browser startup failures are reported by the returned task.
+    /// </remarks>
+    public static Task LaunchAsync(Uri url, CancellationToken cancellationToken, string pageTitle = "")
     {
         if (url is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        Task.Run(async () =>
-        {
-            using var manualResetEvent = new ManualResetEvent(false);
-            cancellationToken.Register(() =>
-            {
-                if (!manualResetEvent.SafeWaitHandle.IsClosed && !manualResetEvent.SafeWaitHandle.IsInvalid)
-                {
-                    manualResetEvent.Set();
-                }
-            });
-
-            while (!await ServerIsRunning(url.ToString()))
-            {
-                manualResetEvent.WaitOne(500);
-            }
-
-            Launch(url, pageTitle);
-        });
+        return LaunchAsyncCore(url, pageTitle, cancellationToken);
     }
 
     /// <summary>
@@ -56,37 +62,43 @@ public static class Browser
     /// </summary>
     /// <param name="url">The URL of the page to be launched.</param>
     /// <param name="pageTitle">The title of the page to check if it's already open (optional).</param>
-    private static void Launch(Uri url, string pageTitle = "")
+    /// <param name="cancellationToken">The token used to cancel waiting or launching.</param>
+    private static async Task LaunchAsyncCore(Uri url, string pageTitle, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         if (!string.IsNullOrEmpty(pageTitle))
         {
-            if (CheckBrowserInstances(Process.GetProcessesByName("chrome"), pageTitle) || CheckBrowserInstances(Process.GetProcessesByName("firefox"), pageTitle) ||
-                CheckBrowserInstances(Process.GetProcessesByName("opera"), pageTitle) || CheckBrowserInstances(Process.GetProcessesByName("edge"), pageTitle) ||
-                CheckBrowserInstances(Process.GetProcessesByName("safari"), pageTitle))
+            var processes = Process.GetProcesses();
+
+            if (CheckBrowserInstances(processes, "chrome", pageTitle) ||
+                CheckBrowserInstances(processes, "firefox", pageTitle) ||
+                CheckBrowserInstances(processes, "opera", pageTitle) ||
+                CheckBrowserInstances(processes, "edge", pageTitle) ||
+                CheckBrowserInstances(processes, "safari", pageTitle))
             {
                 return;
             }
         }
 
-        if (url is null)
+        while (!await ServerIsRunning(url.ToString(), cancellationToken).ConfigureAwait(false))
         {
-            throw new ArgumentNullException(nameof(url));
+            await Task.Delay(500, cancellationToken).ConfigureAwait(false);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
-            Task.Run(() =>
+            try
             {
-                try
-                {
-                    LaunchBrowserOnWindows(url);
-                }
-                catch (Exception)
-                {
-                    Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
-                    throw;
-                }
-            });
+                LaunchBrowserOnWindows(url);
+            }
+            catch
+            {
+                Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+                throw;
+            }
         }
         else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
         {
@@ -98,14 +110,28 @@ public static class Browser
         }
     }
 
-    private static bool CheckBrowserInstances(Process[] browserInstances, string pageTitle)
+    private static bool CheckBrowserInstances(Process[] processes, string browserName, string pageTitle)
     {
-        foreach (var browserInstance in browserInstances)
+        foreach (var browserInstance in processes)
         {
-            if (browserInstance.MainWindowTitle[..Math.Min(22, browserInstance.MainWindowTitle.Length)].StartsWith(pageTitle, StringComparison.InvariantCulture))
+            try
             {
-                return true;
+                if (!browserInstance.ProcessName.Equals(browserName, StringComparison.InvariantCultureIgnoreCase))
+                {
+                    continue;
+                }
+
+                var title = browserInstance.MainWindowTitle;
+                if (!string.IsNullOrEmpty(title) && title.StartsWith(pageTitle, StringComparison.InvariantCulture))
+                {
+                    return true;
+                }
             }
+            finally
+            {
+                browserInstance.Dispose();
+            }
+
         }
 
         return false;
@@ -115,50 +141,52 @@ public static class Browser
     {
 #if _WINDOWS
         const string userChoice = @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\http\UserChoice";
-        string progId;
 
-        using (RegistryKey userChoiceKey = Registry.CurrentUser.OpenSubKey(userChoice))
+        using RegistryKey userChoiceKey = Registry.CurrentUser.OpenSubKey(userChoice);
+        if (userChoiceKey == null)
         {
-            if (userChoiceKey == null)
-            {
-                return string.Empty;
-            }
-
-            object progIdValue = userChoiceKey.GetValue("Progid");
-            if (progIdValue == null)
-            {
-                return string.Empty;
-            }
-
-            progId = progIdValue.ToString();
-
-            const string exeSuffix = ".exe";
-            string path = progId + @"\shell\open\command";
-            using RegistryKey pathKey = Registry.ClassesRoot.OpenSubKey(path);
-            if (pathKey == null)
-            {
-                return string.Empty;
-            }
-
-            // Trim parameters.
-            try
-            {
-                path = pathKey.GetValue(null).ToString().ToUpperInvariant().Replace("\"", string.Empty, StringComparison.InvariantCulture);
-
-                if (!path.EndsWith(exeSuffix, StringComparison.InvariantCultureIgnoreCase))
-                {
-                    return path.Substring(0, path.LastIndexOf(exeSuffix, StringComparison.Ordinal) + exeSuffix.Length);
-                }
-            }
-            catch
-            {
-                // Assume the registry value is set incorrectly, or some funky browser is used which currently is unknown.
-                throw;
-            }
+            return string.Empty;
         }
 
-#endif
+        object progIdValue = userChoiceKey.GetValue("Progid");
+        if (progIdValue == null)
+        {
+            return string.Empty;
+        }
+
+        var progId = progIdValue.ToString();
+        const string exeSuffix = ".exe";
+        string path = progId + @"\shell\open\command";
+
+        using RegistryKey pathKey = Registry.ClassesRoot.OpenSubKey(path);
+        if (pathKey == null)
+        {
+            return string.Empty;
+        }
+
+        string raw = pathKey.GetValue(null)?.ToString();
+        if (string.IsNullOrEmpty(raw))
+        {
+            return string.Empty;
+        }
+
+        raw = raw.ToUpperInvariant().Replace("\"", string.Empty, StringComparison.InvariantCulture);
+
+        if (!raw.EndsWith(exeSuffix, StringComparison.InvariantCultureIgnoreCase))
+        {
+            int index = raw.LastIndexOf(exeSuffix, StringComparison.Ordinal);
+            if (index > 0)
+            {
+                return raw.Substring(0, index + exeSuffix.Length);
+            }
+
+            return string.Empty;
+        }
+
+        return raw;
+#else
         return string.Empty;
+#endif
     }
 
     private static ProcessStartInfo GetBrowserProcessStartInfo(string fileName, string arguments)
@@ -184,54 +212,53 @@ public static class Browser
             return;
         }
 
-        var defaultBrower = GetDefaultBrowser();
+        var defaultBrowser = GetDefaultBrowser();
 
-        if (!string.IsNullOrEmpty(defaultBrower))
+        if (!string.IsNullOrEmpty(defaultBrowser))
         {
-            if (defaultBrower.EndsWith("chrome.exe", StringComparison.InvariantCultureIgnoreCase))
+            if (defaultBrowser.EndsWith("chrome.exe", StringComparison.InvariantCultureIgnoreCase))
             {
-                StartWebApp(url.ToString(), GetBrowserProcessStartInfo(defaultBrower, "--app=" + url.ToString()));
+                StartWebApp(url.ToString(), GetBrowserProcessStartInfo(defaultBrowser, "--app=" + url.ToString()));
                 return;
             }
-            else if (defaultBrower.EndsWith("firefox.exe", StringComparison.InvariantCultureIgnoreCase))
+            else if (defaultBrowser.EndsWith("firefox.exe", StringComparison.InvariantCultureIgnoreCase))
             {
-                StartWebApp(url.ToString(), GetBrowserProcessStartInfo(defaultBrower, "-new-window " + url.ToString()));
+                StartWebApp(url.ToString(), GetBrowserProcessStartInfo(defaultBrowser, "-new-window " + url.ToString()));
                 return;
             }
             else
             {
                 Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
+                return;
             }
         }
-        else
-        {
-            Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
-        }
+
+        Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true });
     }
 
     private static void StartWebApp(string url, ProcessStartInfo startInfo)
     {
-        Task.Run(() =>
+        try
         {
-            try
-            {
-                using var process = Process.Start(startInfo);
-            }
-            catch (Exception)
-            {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-                throw;
-            }
-        });
+            using var process = Process.Start(startInfo);
+        }
+        catch
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            throw;
+        }
     }
 
-    private static async Task<bool> ServerIsRunning(string url)
+    private static async Task<bool> ServerIsRunning(string url, CancellationToken cancellationToken)
     {
         try
         {
-            using var httpClient = new HttpClient();
-            var response = await httpClient.GetAsync(url);
+            using var response = await HttpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
             return response.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {

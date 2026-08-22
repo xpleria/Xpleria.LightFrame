@@ -7,9 +7,7 @@
 namespace Xpleria.LightFrame;
 
 using Mono.Options;
-using Newtonsoft.Json;
 using System;
-using System.IO;
 using Xpleria.LightFrame.Config;
 
 /// <summary>

@@ -34,11 +34,9 @@ using Xpleria.LightFrame.Service;
 /// <param name="logger">The logging service.</param>
 public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : IApplication, IApplicationContext
 {
-    private readonly ManualResetEvent initializationEvent = new(false);
-
-    // Backs WaitForInitializationAsync with a genuine awaitable, instead of forcing a thread-pool
-    // thread to sit blocked on initializationEvent.WaitOne() the way the IApplication/IComponent
-    // default interface implementations would.
+    // Backs initialization waits with a genuine awaitable, instead of forcing a thread-pool
+    // thread to sit blocked on a ManualResetEvent the way the IApplication/IComponent default
+    // interface implementations would.
     private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <inheritdoc/>
@@ -375,7 +373,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <inheritdoc/>
     public void WaitForInitialization()
     {
-        this.initializationEvent.WaitOne();
+        this.initializationTcs.Task.GetAwaiter().GetResult();
     }
 
     /// <inheritdoc/>
@@ -838,15 +836,13 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
 
         this.PrintHelp();
-        this.initializationEvent.Set();
         this.initializationTcs.TrySetResult();
         return true;
     }
 
     /// <summary>
     /// Runs command line options, config and module initialization, and finally <see cref="OnInit"/>,
-    /// signalling both the legacy <see cref="ManualResetEvent"/> and the async
-    /// <see cref="TaskCompletionSource"/> when done (or on failure).
+    /// signalling the <see cref="TaskCompletionSource"/> when done (or on failure).
     /// </summary>
     private async Task RunInitPipelineAsync(CancellationToken cancellationToken)
     {
@@ -869,8 +865,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
         finally
         {
-            this.initializationEvent.Set();
-
             // If an exception already completed the task above, this is a no-op.
             this.initializationTcs.TrySetResult();
         }

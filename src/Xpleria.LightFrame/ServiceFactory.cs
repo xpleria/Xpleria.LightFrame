@@ -7,15 +7,10 @@
 namespace Xpleria.LightFrame;
 
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using System;
-using System.Diagnostics;
-using System.Runtime.Loader;
-using System.Threading;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.ServiceHosting;
