@@ -27,10 +27,10 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
     private readonly ILogger logger = logger;
 
     /// <inheritdoc/>
-    public override Task OnConnectedAsync()
+    public async override Task OnConnectedAsync()
     {
-        this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsStore);
-        return base.OnConnectedAsync();
+        await this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsStore);
+        await base.OnConnectedAsync();
     }
 
     /// <summary>

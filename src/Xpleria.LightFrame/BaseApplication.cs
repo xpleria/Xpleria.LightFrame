@@ -360,6 +360,19 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <inheritdoc/>
+    public virtual Task NotifyAsync(string message, NotificationType notificationType)
+    {
+        return this.NotifyAsync(message, notificationType, 0);
+    }
+
+    /// <inheritdoc/>
+    public virtual Task NotifyAsync(string message, NotificationType notificationType, int duration)
+    {
+        this.Notify(message, notificationType, duration);
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
     public void WaitForInitialization()
     {
         this.initializationEvent.WaitOne();

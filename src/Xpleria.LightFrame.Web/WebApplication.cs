@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.Web;
 
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -34,14 +35,25 @@ public class WebApplication(IServiceProvider container, IApplicationStartupConfi
     /// <inheritdoc/>
     public override void Notify(string message, NotificationType notificationType)
     {
-        try
-        {
-            this.NotificationHubContext.Clients.All.SendAsync("Notify", message, notificationType.ToString());
-        }
-        catch (Exception e)
-        {
-            this.Logger.LogError(e, "Please check if framework hubs were added to the IoC container: {message}", e.Message);
-        }
+        _ = this.SendNotificationAsync(message, notificationType);
+    }
+
+    /// <inheritdoc/>
+    public override void Notify(string message, NotificationType notificationType, int duration)
+    {
+        _ = this.SendNotificationAsync(message, notificationType, duration);
+    }
+
+    /// <inheritdoc/>
+    public override async Task NotifyAsync(string message, NotificationType notificationType)
+    {
+        await this.SendNotificationAsync(message, notificationType);
+    }
+
+    /// <inheritdoc/>
+    public override async Task NotifyAsync(string message, NotificationType notificationType, int duration)
+    {
+        await this.SendNotificationAsync(message, notificationType, duration);
     }
 
     /// <inheritdoc/>
@@ -69,5 +81,23 @@ public class WebApplication(IServiceProvider container, IApplicationStartupConfi
         }
 
         return conflictedModules.Any() || base.CheckModuleForConflicts(module);
+    }
+
+    private Task SendNotificationAsync(string message, NotificationType type, int? duration = null)
+    {
+        try
+        {
+            if (duration.HasValue)
+            {
+                return this.NotificationHubContext.Clients.All.SendAsync("Notify", message, type.ToString(), duration.Value);
+            }
+
+            return this.NotificationHubContext.Clients.All.SendAsync("Notify", message, type.ToString());
+        }
+        catch (Exception e)
+        {
+            this.Logger.LogError(e, "Please check if framework hubs were added to the IoC container: {message}", e.Message);
+            return Task.CompletedTask;
+        }
     }
 }

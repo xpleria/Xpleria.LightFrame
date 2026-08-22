@@ -6,12 +6,13 @@
 
 namespace Xpleria.LightFrame.Cloud;
 
+using Microsoft.Extensions.Logging;
 using System.Linq;
 using System.Linq.Expressions;
-using Microsoft.Extensions.Logging;
-using Xpleria.LightFrame.Web;
-using Xpleria.LightFrame.Service;
+using System.Threading.Tasks;
 using Xpleria.LightFrame.Enums;
+using Xpleria.LightFrame.Service;
+using Xpleria.LightFrame.Web;
 
 /// <summary>
 /// The base class for a web application.
@@ -27,6 +28,15 @@ public class CloudApplication(IServiceProvider container, IApplicationStartupCon
 {
     /// <inheritdoc/>
     public override void Notify(string message, NotificationType notificationType) => Expression.Empty();
+
+    /// <inheritdoc/>
+    public override void Notify(string message, NotificationType notificationType, int duration) => Expression.Empty();
+
+    /// <inheritdoc/>
+    public override Task NotifyAsync(string message, NotificationType notificationType) => Task.CompletedTask;
+
+    /// <inheritdoc/>
+    public override Task NotifyAsync(string message, NotificationType notificationType, int duration) => Task.CompletedTask;
 
     /// <inheritdoc/>
     public void WaitForShutdown()

@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 
@@ -112,4 +113,21 @@ public interface IApplicationContext
     /// <param name="notificationType">The notification type.</param>
     /// <param name="duration">Duration of the notification in milliseconds.</param>
     void Notify(string message, NotificationType notificationType, int duration);
+
+    /// <summary>
+    /// Sends a notification asynchronously to be displayed on the UI.
+    /// </summary>
+    /// <param name="message">The notification message.</param>
+    /// <param name="notificationType">The notification type.</param>
+    /// <returns>A task that represents the asynchronous notification operation.</returns>
+    Task NotifyAsync(string message, NotificationType notificationType);
+
+    /// <summary>
+    /// Sends a notification asynchronously to be displayed on the UI.
+    /// </summary>
+    /// <param name="message">The notification message.</param>
+    /// <param name="notificationType">The notification type.</param>
+    /// <param name="duration">Duration of the notification in milliseconds.</param>
+    /// <returns>A task that represents the asynchronous notification operation.</returns>
+    Task NotifyAsync(string message, NotificationType notificationType, int duration);
 }
