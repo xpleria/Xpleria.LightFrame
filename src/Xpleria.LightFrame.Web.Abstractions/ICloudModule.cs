@@ -15,21 +15,18 @@ using System.Threading.Tasks;
 public interface ICloudModule : IWebModule
 {
     /// <summary>
-    /// Block the calling thread until shutdown is triggered via Ctrl+C or SIGTERM.
+    /// Blocks the calling thread until the host begins shutting down.
     /// </summary>
     void WaitForShutdown();
 
     /// <summary>
-    /// Asynchronously waits until shutdown is triggered via Ctrl+C or SIGTERM.
+    /// Asynchronously waits until the host begins shutting down.
     /// </summary>
-    /// <param name="cancellationToken">A token used to cancel waiting; it does not itself trigger shutdown.</param>
-    /// <returns>A task that completes once the host has shut down.</returns>
+    /// <param name="cancellationToken">A token used to cancel the wait; cancellation does not itself trigger host shutdown.</param>
+    /// <returns>A task that completes when the host begins shutting down.</returns>
     /// <remarks>
-    /// The default implementation wraps <see cref="WaitForShutdown"/> on a background thread.
-    /// CloudModule overrides this with a genuinely awaitable wait.
+    /// Implementations may provide a genuinely awaitable wait or adapt the synchronous
+    /// <see cref="WaitForShutdown"/> implementation.
     /// </remarks>
-    Task WaitForShutdownAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.Run(this.WaitForShutdown, cancellationToken);
-    }
+    Task WaitForShutdownAsync(CancellationToken cancellationToken = default);
 }

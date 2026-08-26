@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.SelfHost;
 
 using System;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
@@ -32,5 +33,21 @@ public static class ServiceFactory
 
         // Use the framework-level ServiceFactory (non-Topshelf) to run the SelfHost service
         LightFrame.ServiceFactory.Run<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+    }
+
+    /// <summary>
+    /// Starts the Self-Host application asynchronously and waits until it stops.
+    /// </summary>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    /// <returns>A task that completes when the application stops.</returns>
+    public static Task RunSelfHostApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    {
+        Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
+
+        return LightFrame.ServiceFactory.RunAsync<SelfHostService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 }

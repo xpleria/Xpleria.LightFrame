@@ -8,6 +8,7 @@ namespace Xpleria.LightFrame.ServiceHosting;
 
 using System;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Enums;
@@ -72,17 +73,33 @@ internal sealed class ServiceLifecycleRunner
     /// Waits for the specified service to stop. It subscribes to the service's Stopped event and blocks until the event is triggered. If an exception occurs during the stop process, it logs the error message.
     /// </summary>
     /// <param name="service">The service instance to wait for.</param>
-    public void WaitForStop(IService service)
+    public void WaitForStop(IService service) => this.WaitForStopTask(service).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Asynchronously waits for the specified service to stop.
+    /// </summary>
+    /// <param name="service">The service instance to wait for.</param>
+    /// <returns>A task that completes when the service has stopped.</returns>
+    public Task WaitForStopAsync(IService service) => this.WaitForStopTask(service);
+
+    private Task WaitForStopTask(IService service)
     {
         if (this.logger.IsEnabled(LogLevel.Trace))
         {
             this.logger.LogTrace("Waiting for service {serviceName} to stop...", service.ServiceInfo?.Name);
         }
 
-        using var stoppedEvent = new ManualResetEvent(false);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        service.Stopped += (s, e) => stoppedEvent.Set();
+        EventHandler<EventArgs>? handler = null;
+        handler = (s, e) =>
+        {
+            service.Stopped -= handler;
+            stopped.TrySetResult();
+        };
 
-        stoppedEvent.WaitOne();
+        service.Stopped += handler;
+
+        return stopped.Task;
     }
 }

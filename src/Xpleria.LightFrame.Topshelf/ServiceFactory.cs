@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame.Topshelf;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Mono.Options;
 using global::Topshelf;
@@ -118,6 +119,22 @@ public static class ServiceFactory
     }
 
     /// <summary>
+    /// Starts the service asynchronously and waits until Topshelf stops.
+    /// </summary>
+    /// <typeparam name="TService">The type of the service.</typeparam>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    /// <returns>A task that completes when Topshelf stops.</returns>
+    public static Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+        where TService : class, IService, new()
+    {
+        return Task.Run(() => Run<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess));
+    }
+
+    /// <summary>
     /// Starts the service. This call is blocking.
     /// </summary>
     /// <typeparam name="TApplication">The type of application.</typeparam>
@@ -134,6 +151,23 @@ public static class ServiceFactory
     }
 
     /// <summary>
+    /// Starts the service asynchronously and waits until Topshelf stops.
+    /// </summary>
+    /// <typeparam name="TApplication">The type of application.</typeparam>
+    /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    /// <returns>A task that completes when Topshelf stops.</returns>
+    public static Task RunAsync<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+        where TApplication : BaseApplication, new()
+    {
+        return RunAsync<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
+    }
+
+    /// <summary>
     /// Starts the service.
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
@@ -144,5 +178,19 @@ public static class ServiceFactory
     public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
         Run<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+    }
+
+    /// <summary>
+    /// Starts the console application asynchronously and waits until Topshelf stops.
+    /// </summary>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    /// <returns>A task that completes when Topshelf stops.</returns>
+    public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    {
+        return RunAsync<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
     }
 }

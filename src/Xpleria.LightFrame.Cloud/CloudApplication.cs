@@ -51,6 +51,22 @@ public class CloudApplication(IServiceProvider container, IApplicationStartupCon
     }
 
     /// <inheritdoc/>
+    public async Task WaitForShutdownAsync(CancellationToken cancellationToken = default)
+    {
+        if (!this.IsInitialized)
+        {
+            this.Logger.LogError("Cannot wait for shutdown before initialization. Initialize application first.");
+            return;
+        }
+
+        var cloudModule = this.LoadedModules.OfType<ICloudModule>().FirstOrDefault(m => m is not null);
+        if (cloudModule != null)
+        {
+            await cloudModule.WaitForShutdownAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc/>
     protected override void OnInit()
     {
         base.OnInit();
