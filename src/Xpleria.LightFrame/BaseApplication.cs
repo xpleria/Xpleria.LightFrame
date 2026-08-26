@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -462,7 +463,15 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
         else
         {
-            this.DevConfigStore = JsonConvert.DeserializeObject<ConfigStore>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigStore();
+            try
+            {
+                this.DevConfigStore = JsonConvert.DeserializeObject<ConfigStore>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigStore();
+            }
+            catch (JsonException)
+            {
+                BackupInvalidConfigFile(configFilePath);
+                this.DevConfigStore = new ConfigStore();
+            }
         }
 
         var assemblyQualifiedName = this.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
@@ -532,7 +541,15 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
         else
         {
-            this.UserSettingsStore = JsonConvert.DeserializeObject<ConfigStore>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigStore();
+            try
+            {
+                this.UserSettingsStore = JsonConvert.DeserializeObject<ConfigStore>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigStore();
+            }
+            catch (JsonException)
+            {
+                BackupInvalidConfigFile(configFilePath);
+                this.UserSettingsStore = new ConfigStore();
+            }
         }
 
         var assemblyQualifiedName = this.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
@@ -723,6 +740,27 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         catch (JsonSerializationException e)
         {
             this.Logger.LogError(e, "Unable to serialize configuration. Possible module/plugin version mismatch.");
+        }
+    }
+
+    private static void BackupInvalidConfigFile(string configFilePath)
+    {
+        var directory = Path.GetDirectoryName(configFilePath) ?? string.Empty;
+        var fileName = Path.GetFileNameWithoutExtension(configFilePath);
+        var extension = Path.GetExtension(configFilePath);
+        var date = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+
+        for (var iteration = 1; ; iteration++)
+        {
+            var backupFilePath = Path.Combine(directory, $"{fileName}.{date}.{iteration}{extension}");
+            try
+            {
+                File.Move(configFilePath, backupFilePath);
+                return;
+            }
+            catch (IOException) when (File.Exists(backupFilePath))
+            {
+            }
         }
     }
 
