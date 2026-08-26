@@ -27,11 +27,6 @@ public static class HttpContextExtensions
     /// <exception cref="FileNotFoundException">The index.html file is not found in the given assembly and namespace.</exception>
     public static async Task ReturnIndexFile(this HttpContext context, Assembly assembly, string webRootNamespace)
     {
-        if (context is null)
-        {
-            throw new ArgumentNullException(nameof(context));
-        }
-
         var fileProvider = new EmbeddedFileProvider(assembly, webRootNamespace);
         var fileInfo = fileProvider.GetFileInfo("index.html");
         if (fileInfo is NotFoundFileInfo)
@@ -41,7 +36,7 @@ public static class HttpContextExtensions
         else
         {
             using var reader = new StreamReader(fileInfo.CreateReadStream());
-            var text = reader.ReadToEnd();
+            var text = await reader.ReadToEndAsync().ConfigureAwait(false);
             await context.Response.WriteAsync(text).ConfigureAwait(false);
         }
     }

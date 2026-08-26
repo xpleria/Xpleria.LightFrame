@@ -398,15 +398,16 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// Initializes the config file and list for application,
     /// modules and plugins.
     /// </summary>
-    protected void InitConfig()
+    /// <returns>A task that completes once the configuration has been initialized.</returns>
+    protected async Task InitConfigAsync()
     {
         if (Constants.ApplicationDevConfigFileName == Constants.ApplicationUserSettingsFileName)
         {
             throw new ApplicationException($"Dev Config and User Settings file have the same names: {Constants.ApplicationDevConfigFileName}");
         }
 
-        this.InitDevConfig();
-        this.InitUserSettings();
+        await this.InitDevConfigAsync().ConfigureAwait(false);
+        await this.InitUserSettingsAsync().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -425,7 +426,8 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// Initializes the dev config file and list for application,
     /// modules and plugins.
     /// </summary>
-    protected void InitDevConfig()
+    /// <returns>A task that completes once the dev config has been initialized.</returns>
+    protected async Task InitDevConfigAsync()
     {
         this.Logger.LogTrace(" -- Initialising Dev Config");
 
@@ -439,14 +441,14 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
             }
 
-            using var stream = File.Create(configFilePath);
+            await using var stream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
         }
 
         var devConfigString = string.Empty;
-        using (var stream = File.OpenRead(configFilePath))
+        await using (var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
         using (var reader = new StreamReader(stream))
         {
-            devConfigString = reader.ReadToEnd();
+            devConfigString = await reader.ReadToEndAsync().ConfigureAwait(false);
         }
 
         if (string.IsNullOrEmpty(devConfigString))
@@ -487,14 +489,15 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             }
         }
 
-        this.UpdateConfigFile(configFilePath, this.DevConfigStore);
+        await this.UpdateConfigFileAsync(configFilePath, this.DevConfigStore).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Initializes the user config file and list for application,
     /// modules and plugins.
     /// </summary>
-    protected void InitUserSettings()
+    /// <returns>A task that completes once the user settings have been initialized.</returns>
+    protected async Task InitUserSettingsAsync()
     {
         this.Logger.LogTrace(" -- Initialising User Settings");
 
@@ -508,14 +511,14 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
             }
 
-            using var stream = File.Create(configFilePath);
+            await using var stream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
         }
 
         var userSettingsString = string.Empty;
-        using (var stream = File.OpenRead(configFilePath))
+        await using (var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
         using (var reader = new StreamReader(stream))
         {
-            userSettingsString = reader.ReadToEnd();
+            userSettingsString = await reader.ReadToEndAsync().ConfigureAwait(false);
         }
 
         if (string.IsNullOrEmpty(userSettingsString))
@@ -556,7 +559,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             }
         }
 
-        this.UpdateConfigFile(configFilePath, this.UserSettingsStore);
+        await this.UpdateConfigFileAsync(configFilePath, this.UserSettingsStore).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -668,20 +671,19 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// </summary>
     /// <param name="fileName">The path to the config file.</param>
     /// <param name="configStore">The config store object.</param>
-    protected void UpdateConfigFile(string fileName, IConfigStore configStore)
+    /// <returns>A task that completes once the config file has been updated.</returns>
+    protected async Task UpdateConfigFileAsync(string fileName, IConfigStore configStore)
     {
         try
         {
-            File.WriteAllText(fileName, string.Empty);
-
-            using var stream = File.OpenWrite(fileName);
+            await using var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
             using var writer = new StreamWriter(stream);
             if (this.Logger.IsEnabled(LogLevel.Trace))
             {
                 this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
             }
 
-            writer.WriteLine(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings));
+            await writer.WriteLineAsync(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings)).ConfigureAwait(false);
         }
         catch (UnauthorizedAccessException e)
         {
@@ -764,7 +766,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             });
         }
 
-        this.UpdateConfigFile(Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
+        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
     }
 
     private void PrintHelp()
@@ -849,7 +851,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         try
         {
             this.InitCommandLineOptions();
-            this.InitConfig();
+            await this.InitConfigAsync().ConfigureAwait(false);
             await this.InitModulesAsync(cancellationToken).ConfigureAwait(false);
             this.OnInit();
         }
@@ -897,6 +899,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             });
         }
 
-        this.UpdateConfigFile(Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
+        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
     }
 }
