@@ -49,9 +49,9 @@ public class CloudApplication(IServiceProvider serviceProvider, IApplicationStar
     }
 
     /// <inheritdoc/>
-    protected override void OnInit()
+    protected override async Task OnInitAsync(CancellationToken cancellationToken = default)
     {
-        base.OnInit();
+        await base.OnInitAsync(cancellationToken).ConfigureAwait(false);
 
         if (!this.LoadedModules.OfType<ICloudModule>().Any())
         {

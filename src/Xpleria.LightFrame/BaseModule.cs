@@ -47,7 +47,7 @@ public abstract class BaseModule : IModule
     public ComponentType ComponentType => ComponentType.Module;
 
     /// <inheritdoc/>
-    public string Icon => string.Empty;
+    public virtual string Icon { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
     public virtual OptionSet CommandLineOptions { get; protected set; } = [];
@@ -66,6 +66,11 @@ public abstract class BaseModule : IModule
     /// Gets the logging service.
     /// </summary>
     protected ILogger Logger { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the module has been initialized.
+    /// </summary>
+    protected bool IsInitialized { get; private set; }
 
     /// <summary>
     /// Asynchronously initializes the module.
@@ -113,6 +118,11 @@ public abstract class BaseModule : IModule
     protected virtual void ConfigureServices(IServiceCollection services)
     {
     }
+
+    /// <summary>
+    /// Marks the module as initialized after the init pipeline succeeds.
+    /// </summary>
+    protected void CompleteInitialization() => this.IsInitialized = true;
 
     /// <summary>
     /// Override this method for post-initialization work.

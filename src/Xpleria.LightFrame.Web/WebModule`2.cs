@@ -10,8 +10,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -71,13 +69,6 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
 
     /// <inheritdoc/>
     public IWebSettings WebSettings { get; set; }
-
-    /// <inheritdoc/>
-    public override Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        this.ConfigureSettings(this.WebSettings);
-        return Task.CompletedTask;
-    }
 
     /// <inheritdoc/>
     protected override void AddLogging(IServiceCollection services) => DefaultWebConfiguration.AddLogging(services);
@@ -214,6 +205,12 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
                 services.AddControllersWithViews().AddApplicationPart(webPlugin.WebSettings.WebRootAssembly);
             }
         }
+    }
+
+    /// <inheritdoc/>
+    protected override void ConfigureModule()
+    {
+        this.ConfigureSettings(this.WebSettings);
     }
 
     /// <summary>

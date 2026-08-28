@@ -40,6 +40,8 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     // interface implementations would.
     private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private bool initializationStarted;
+
     /// <inheritdoc/>
     public event EventHandler<ConfigStoreUpdatedEventArgs>? DevConfigStoreUpdated;
 
@@ -342,7 +344,28 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <inheritdoc/>
-    public virtual Task ShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public virtual async Task ShutdownAsync(CancellationToken cancellationToken = default)
+    {
+        foreach (var module in this.LoadedModules.ToList())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                await module.ShutdownAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                this.FailedModules.Add(module);
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when shutting down module '{name}': {message}", module.Name, e.Message);
+                }
+            }
+        }
+
+        await this.OnShutdownAsync(cancellationToken).ConfigureAwait(false);
+    }
 
     /// <inheritdoc/>
     public Task WaitForInitializationAsync(CancellationToken cancellationToken = default)
@@ -616,20 +639,18 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// This method is called when the application is closing
-    /// and the cancellation token flag is set.
+    /// This method is called after application initialization succeeds.
     /// </summary>
-    protected virtual void OnExit()
-    {
-    }
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>A task that completes once application-specific initialization has finished.</returns>
+    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <summary>
-    /// This method is called when the application is closing
-    /// and the cancellation token flag is set.
+    /// This method is called after loaded modules have been shut down.
     /// </summary>
-    protected virtual void OnInit()
-    {
-    }
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>A task that completes once application-specific shutdown has finished.</returns>
+    protected virtual Task OnShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <summary>
     /// Updates the given file with the given Config Store.
@@ -782,12 +803,12 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <returns><see langword="true"/> if this call should proceed to run the init pipeline; <see langword="false"/> if the application was already initialized.</returns>
     private bool TryBeginInit()
     {
-        if (this.IsInitialized)
+        if (this.IsInitialized || this.initializationStarted)
         {
             return false;
         }
 
-        this.IsInitialized = true;
+        this.initializationStarted = true;
         this.Logger.LogTrace(" ==== Initialising Application ==== ");
 
         if (this.Logger.IsEnabled(LogLevel.Information))
@@ -829,7 +850,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Runs command line options, config and module initialization, and finally <see cref="OnInit"/>,
+    /// Runs command line options, config and module initialization, and finally <see cref="OnInitAsync(CancellationToken)"/>,
     /// signalling the <see cref="TaskCompletionSource"/> when done (or on failure).
     /// </summary>
     private async Task RunInitPipelineAsync(CancellationToken cancellationToken)
@@ -839,7 +860,8 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             this.InitCommandLineOptions();
             await this.InitConfigAsync().ConfigureAwait(false);
             await this.InitModulesAsync(cancellationToken).ConfigureAwait(false);
-            this.OnInit();
+            await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
+            this.IsInitialized = true;
         }
         catch (Exception e)
         {

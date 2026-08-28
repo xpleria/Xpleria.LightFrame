@@ -81,6 +81,38 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     public IList<TPlugin> GetLoadedPlugins() => [.. this.LoadedPluginsList.OfType<TPlugin>()];
 
     /// <inheritdoc/>
+    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        if (this.IsInitialized)
+        {
+            this.Logger.LogError("Module has already been initialized: {name}", this.Name);
+            return;
+        }
+
+        this.ConfigureModule();
+
+        this.LoadAllPlugins();
+        this.LoadAllComponents();
+
+        await this.OnStartHostAsync(cancellationToken).ConfigureAwait(false);
+
+        if (this.ServiceProvider is null)
+        {
+            throw new InvalidOperationException("Cannot init module before setting service provider. Service provider is null.");
+        }
+
+        this.SetPluginServiceProviders();
+        this.SetComponentServiceProviders();
+
+        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
+
+        await this.InitComponentsAsync(cancellationToken).ConfigureAwait(false);
+        await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
+
+        this.CompleteInitialization();
+    }
+
+    /// <inheritdoc/>
     public override async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         await base.ShutdownAsync(cancellationToken).ConfigureAwait(false);
@@ -111,6 +143,13 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     /// <param name="services">The service collection to configure.</param>
     /// <param name="plugin">A plugin of the module.</param>
     protected virtual void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
+    {
+    }
+
+    /// <summary>
+    /// Configures module-specific settings before components and plugins are loaded.
+    /// </summary>
+    protected virtual void ConfigureModule()
     {
     }
 
@@ -183,6 +222,22 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     /// <param name="plugin">The plugin to be checked.</param>
     /// <returns>The list of conflicting plugins.</returns>
     protected virtual IEnumerable<TPlugin> IsPluginConflicted(TPlugin plugin) => [];
+
+    /// <summary>
+    /// Starts or creates the host backing this module.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel host start-up.</param>
+    /// <returns>A task that completes once the module has a service provider.</returns>
+    protected virtual Task OnStartHostAsync(CancellationToken cancellationToken = default)
+    {
+        var services = new ServiceCollection();
+
+        this.ConfigureBaseServices(services);
+        this.ConfigureServices(services);
+        this.ServiceProvider = services.BuildServiceProvider();
+
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// Loads all the plugins associated with the module.

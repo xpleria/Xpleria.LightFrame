@@ -36,6 +36,7 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
     public CloudModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
+        this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
     }
 
     /// <summary>
@@ -67,35 +68,6 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// <see cref="CloudHost.RunAsync(IApplicationContext, System.Action{Microsoft.Extensions.DependencyInjection.IServiceCollection}, System.Action{IApplicationBuilder})"/>
-    /// itself is fire-and-forget (it calls <c>host.RunAsync()</c> without awaiting it), so the genuine
-    /// asynchronous improvement here is moving the wait for <see cref="ConfigureApp"/> to fire off the
-    /// calling thread instead of blocking it. A fully awaited host start-up (awaiting
-    /// <c>IHost.StartAsync</c> directly instead of polling a ManualResetEvent) would
-    /// require changing <see cref="CloudHost"/> itself, which is out of scope here.
-    /// </remarks>
-    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        await base.InitAsync(cancellationToken).ConfigureAwait(false);
-
-        this.LoadAllPlugins();
-        this.LoadAllComponents();
-
-        this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp);
-
-        await this.webHostStartedTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-
-        this.SetPluginServiceProviders();
-        this.SetComponentServiceProviders();
-
-        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-
-        await this.InitComponentsAsync(cancellationToken).ConfigureAwait(false);
-        await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc/>
     public void WaitForShutdown()
     {
         if (this.Host is null)
@@ -123,5 +95,13 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
 
         await this.webHostStartedTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         await this.Host.WaitForShutdownAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc/>
+    protected override async Task OnStartHostAsync(CancellationToken cancellationToken = default)
+    {
+        this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp);
+
+        await this.webHostStartedTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 }

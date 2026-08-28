@@ -32,6 +32,9 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     where TComponent : class, IComponent
     where TPlugin : IPlugin
 {
+    private readonly TaskCompletionSource webHostStartedTcs =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SelfHostModule{TComponent, TPlugin}"/> class.
     /// </summary>
@@ -41,6 +44,7 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     public SelfHostModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
+        this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
     }
 
     /// <summary>
@@ -53,6 +57,7 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     public SelfHostModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
         : base(moduleName, moduleWebPath, applicationServiceProvider, logger)
     {
+        this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
     }
 
     /// <inheritdoc/>
@@ -64,15 +69,15 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     protected IHost? Host { get; private set; }
 
     /// <inheritdoc/>
-    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
+    protected override void ConfigureModule()
     {
-        await base.InitAsync(cancellationToken).ConfigureAwait(false);
-
+        base.ConfigureModule();
         this.ConfigureSelfHostSettings(this.SelfHostSettings);
+    }
 
-        this.LoadAllPlugins();
-        this.LoadAllComponents();
-
+    /// <inheritdoc/>
+    protected override async Task OnStartHostAsync(CancellationToken cancellationToken = default)
+    {
         if (this.SelfHostSettings.Url == null)
         {
             this.Logger.LogError("URL is null in SelfHostSettings for {module}.", this.Name);
@@ -84,8 +89,9 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
             this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
         }
 
-        // Fire-and-forget host startup (same behavior as synchronous Init)
         this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
+        await this.webHostStartedTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+
         if (this.SelfHostSettings.LaunchBrowser)
         {
             var uriBuilder = new UriBuilder(this.SelfHostSettings.Url);
@@ -96,13 +102,6 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
 
             Browser.Launch(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
         }
-
-        this.SetPluginServiceProviders();
-        this.SetComponentServiceProviders();
-
-        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-        await this.InitComponentsAsync(cancellationToken).ConfigureAwait(false);
-        await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -137,6 +136,8 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     private void ConfigureApp(IApplicationBuilder app)
     {
         this.ConfigureAppInternal(app);
+        this.webHostStartedTcs.TrySetResult();
+
         app.UseEndpoints(endpoints =>
         {
                 if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)

@@ -18,8 +18,6 @@ using Xpleria.LightFrame.Enums;
 /// </summary>
 public abstract class ConsolePlugin : IPlugin
 {
-    private bool isInitialized;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="ConsolePlugin"/> class.
     /// </summary>
@@ -59,6 +57,11 @@ public abstract class ConsolePlugin : IPlugin
     protected IApplicationContext ApplicationContext { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the plugin has been initialized.
+    /// </summary>
+    protected bool IsInitialized { get; private set; }
+
+    /// <summary>
     /// Gets the logging service.
     /// </summary>
     protected ILogger Logger { get; }
@@ -69,10 +72,10 @@ public abstract class ConsolePlugin : IPlugin
     protected IServiceProvider? ServiceProvider { get; private set; }
 
     /// <inheritdoc/>
-    public bool CanDisable() => true;
+    public virtual bool CanDisable() => true;
 
     /// <inheritdoc/>
-    public bool CanEnable() => true;
+    public virtual bool CanEnable() => true;
 
     /// <inheritdoc/>
     public virtual void ConfigureServices(IServiceCollection services)
@@ -82,35 +85,33 @@ public abstract class ConsolePlugin : IPlugin
     /// <inheritdoc/>
     public async Task<bool> DisableAsync(CancellationToken cancellationToken = default)
     {
-        this.IsEnabled = false;
-
         if (!await this.OnDisableAsync(cancellationToken).ConfigureAwait(false))
         {
             this.Logger.LogError("Plugin {plugin} could not be disabled successfully.", this.Name);
             return false;
         }
 
+        this.IsEnabled = false;
         return true;
     }
 
     /// <inheritdoc/>
     public async Task<bool> EnableAsync(CancellationToken cancellationToken = default)
     {
-        this.IsEnabled = true;
-
         if (!await this.OnEnableAsync(cancellationToken).ConfigureAwait(false))
         {
             this.Logger.LogError("Plugin {plugin} could not be enabled successfully.", this.Name);
             return false;
         }
 
+        this.IsEnabled = true;
         return true;
     }
 
     /// <inheritdoc/>
     public async Task InitAsync(CancellationToken cancellationToken = default)
     {
-        if (this.isInitialized)
+        if (this.IsInitialized)
         {
             this.Logger.LogError("Plugin has already been initialized: {name}", this.Name);
             return;
@@ -127,7 +128,7 @@ public abstract class ConsolePlugin : IPlugin
         }
 
         await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-        this.isInitialized = true;
+        this.IsInitialized = true;
     }
 
     /// <inheritdoc/>

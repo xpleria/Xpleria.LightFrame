@@ -6,9 +6,6 @@
 
 namespace Xpleria.LightFrame;
 
-using System.Threading;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
@@ -27,24 +24,4 @@ public abstract class ConsoleModule<TComponent, TPlugin>(string moduleName, ISer
     where TComponent : class, IComponent
     where TPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        this.LoadAllPlugins();
-        this.LoadAllComponents();
-
-        var services = new ServiceCollection();
-
-        this.ConfigureBaseServices(services);
-        this.ConfigureServices(services);
-        this.ServiceProvider = services.BuildServiceProvider();
-
-        this.SetPluginServiceProviders();
-        this.SetComponentServiceProviders();
-
-        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-
-        await this.InitComponentsAsync(cancellationToken).ConfigureAwait(false);
-        await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
-    }
 }
