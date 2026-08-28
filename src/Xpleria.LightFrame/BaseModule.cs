@@ -113,4 +113,11 @@ public abstract class BaseModule : IModule
     protected virtual void ConfigureServices(IServiceCollection services)
     {
     }
+
+    /// <summary>
+    /// Override this method for post-initialization work.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>A task that completes once post-initialization work has finished.</returns>
+    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

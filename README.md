@@ -1,0 +1,73 @@
+# Light Frame
+
+Light Frame is a lightweight, async-first host–module–component architecture for .NET. It gives applications a shared structural model built around applications, modules, and components while leaving the actual design choices to the developer.
+
+## Overview
+
+Light Frame does not impose a single application structure. Instead, each team decides how the architecture should be organized:
+
+- whether the application contains one module or many
+- which components belong to each module
+- which features are required and which are optional
+- where extension points should exist
+
+For very small applications, it is still perfectly valid to use just an application, or an application with a single module and no components at all. The framework is intentionally flexible, and the minimum requirement remains one application.
+
+If a module defines a component as required, that component becomes part of the module's essential functionality and the system cannot operate without it.
+
+## Plugins and extensibility
+
+Plugins are optional extensions, not a fundamental architectural layer. A module may expose plugin infrastructure when needed, allowing teams or third parties to extend functionality without forcing every application or module to adopt a plugin-based design.
+
+## Async-first design
+
+Light Frame is designed around asynchronous lifecycle and extension hooks. This makes it a natural fit for modern .NET applications that need to handle:
+
+- initialization
+- shutdown
+- I/O operations
+- communication
+- other asynchronous work without forcing synchronous abstractions
+
+## Dependency scopes and configuration
+
+The framework includes isolated dependency scopes so modules and components can maintain controlled boundaries. It also provides a dual JSON-backed configuration system with hot reload support for scenarios where configuration changes need to be detected and applied while the application is running.
+
+## Real-time communication
+
+For applications that require live monitoring or interaction, Light Frame offers optional SignalR integration. This allows running systems to expose:
+
+- real-time logs
+- notifications
+- settings
+- status information
+- other application-specific data
+
+Combined with the matching TypeScript client package, this can support dashboards, monitoring interfaces, remote control panels, and other browser-based tools.
+
+## Hosting environments
+
+Light Frame is designed to work across different hosting models, including:
+
+- console applications
+- Windows services
+- ASP.NET Core applications
+- cloud-hosted runtimes
+
+The goal is not to make hosting models identical, but to provide a common structural vocabulary and set of capabilities that can be used consistently across them.
+
+## Design philosophy
+
+In short, Light Frame provides the building blocks rather than the architecture. It offers a coherent model for organizing:
+
+- applications
+- modules
+- components
+- required functionality
+- optional extensions
+
+This allows each project to decide how those pieces should be composed, from a very small app built with only an application, or an application plus a single module, to a larger modular system with multiple independently organized modules and optional third-party extensions.
+
+## Status
+
+Light Frame is currently a work in progress, and its APIs and capabilities continue to evolve.

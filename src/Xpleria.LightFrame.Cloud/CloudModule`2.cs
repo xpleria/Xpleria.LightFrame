@@ -82,7 +82,6 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
         this.LoadAllPlugins();
         this.LoadAllComponents();
 
-        // TODO: Verify if you still need a public ConfigureServices method.
         this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp);
 
         await this.webHostStartedTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);

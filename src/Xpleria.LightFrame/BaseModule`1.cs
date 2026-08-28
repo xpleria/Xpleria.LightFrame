@@ -167,13 +167,6 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
     }
 
     /// <summary>
-    /// Override this method for post-initialization work.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>A task that completes once post-initialization work has finished.</returns>
-    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    /// <summary>
     /// Enables the component and adds it to the list of loaded components.
     /// </summary>
     /// <param name="component">The component to be set up.</param>
@@ -186,6 +179,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
 
         try
         {
+            // TODO: Introduce alias in IFirstClassElement and check for conflicting aliases
             this.LoadedComponentsList.Add(component);
         }
         catch (Exception e)

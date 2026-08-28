@@ -69,6 +69,7 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
         await base.InitAsync(cancellationToken).ConfigureAwait(false);
 
         this.ConfigureSelfHostSettings(this.SelfHostSettings);
+
         this.LoadAllPlugins();
         this.LoadAllComponents();
 
