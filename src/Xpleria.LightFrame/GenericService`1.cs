@@ -61,68 +61,27 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <inheritdoc/>
-    public bool Start(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
-    {
-        this.ServiceInfo = serviceInfo;
-
-        Task.Run(() => this.InitMethod(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated));
-
-        foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
-        {
-            Task.Run(() =>
-            {
-                try
-                {
-                    subscriber.Invoke(this, EventArgs.Empty);
-                }
-                catch (Exception e)
-                {
-                    if (this.Logger.IsEnabled(LogLevel.Error))
-                    {
-                        this.Logger.LogError(e, "{message}", e.Message);
-                    }
-
-                    throw;
-                }
-            });
-        }
-
-        return true;
-    }
-
     /// <summary>
     /// Asynchronously starts the service and awaits until the application inside it has finished
     /// initializing, giving callers a single "fully started" await instead of having to separately
-    /// call <see cref="Start"/> then <see cref="WaitForInitialization"/>.
+    /// call <see cref="StartAsync"/> then <see cref="WaitForInitializationAsync"/>.
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="hostingEnvironment">The hosting environment.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onServiceProviderCreated">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
     /// <param name="cancellationToken">A token used to cancel waiting for start-up.</param>
     /// <returns>If the service started successfully.</returns>
     public virtual async Task<bool> StartAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, CancellationToken cancellationToken = default)
     {
-        var started = this.Start(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated);
+        this.ServiceInfo = serviceInfo;
 
-        await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
+        await this.InitMethodAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
 
-        return started;
-    }
-
-    /// <summary>
-    /// The stop method of the service.
-    /// </summary>
-    /// <returns>If service stopped normally.</returns>
-    public bool Stop()
-    {
-        try
+        foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
         {
-            this.cancellationTokenSource?.Cancel();
-            foreach (var subscriber in (this.Stopped?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
-            {
-                Task.Run(() =>
+            _ = Task.Run(
+                () =>
                 {
                     try
                     {
@@ -137,14 +96,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
                         throw;
                     }
-                });
-            }
+                },
+                cancellationToken);
         }
-        catch (Exception e)
-        {
-            Console.WriteLine(e.Message);
-            throw;
-        }
+
+        await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
 
         return true;
     }
@@ -154,16 +110,50 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>If service stopped normally.</returns>
-    public virtual Task<bool> StopAsync(CancellationToken cancellationToken = default)
+    public virtual async Task<bool> StopAsync(CancellationToken cancellationToken = default)
     {
-        return Task.Run(this.Stop, cancellationToken);
-    }
+        if (this.cancellationTokenSource?.IsCancellationRequested == true)
+        {
+            return true;
+        }
 
-    /// <inheritdoc/>
-    public void WaitForInitialization()
-    {
-        this.initializationTcs.Task.GetAwaiter().GetResult();
-        this.Application?.WaitForInitialization();
+        try
+        {
+            this.cancellationTokenSource?.Cancel();
+            foreach (var subscriber in (this.Stopped?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
+            {
+                _ = Task.Run(
+                    () =>
+                    {
+                        try
+                        {
+                            subscriber.Invoke(this, EventArgs.Empty);
+                        }
+                        catch (Exception e)
+                        {
+                            if (this.Logger.IsEnabled(LogLevel.Error))
+                            {
+                                this.Logger.LogError(e, "{message}", e.Message);
+                            }
+
+                            throw;
+                        }
+                    },
+                    cancellationToken);
+            }
+
+            if (this.Application is not null)
+            {
+                await this.Application.ShutdownAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e.Message);
+            throw;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -210,7 +200,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <param name="applicationStartupConfig">The startup config of the application.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <returns>Returns the IServiceProvider for the application.</returns>
-    protected virtual IServiceProvider InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
+    protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
         var services = new ServiceCollection();
 
@@ -218,7 +208,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         var provider = services.BuildServiceProvider();
         this.Application = provider.GetRequiredService<TApplication>();
-        this.Application.Init();
+        await this.Application.InitAsync().ConfigureAwait(false);
         return provider;
 
         void ConfigureServices(IServiceCollection services)
@@ -271,7 +261,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         }
     }
 
-    private void InitMethod(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
+    private async Task InitMethodAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null)
     {
         ThreadPool.GetMinThreads(out var minWorker, out var minIOC);
 
@@ -288,7 +278,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         try
         {
-            this.serviceProvider = this.InitApplication(this.applicationStartupConfig, configureServices);
+            this.serviceProvider = await this.InitApplicationAsync(this.applicationStartupConfig, configureServices).ConfigureAwait(false);
 
             onServiceProviderCreated?.Invoke(this.serviceProvider);
         }

@@ -20,7 +20,7 @@ public abstract class WebPlugin : ConsolePlugin, IWebPlugin
     /// Initializes a new instance of the <see cref="WebPlugin"/> class.
     /// </summary>
     /// <param name="pluginName">The name of the plugin.</param>
-    /// <param name="applicationServiceProvider">The IoC container of the application.</param>
+    /// <param name="applicationServiceProvider">The service provider of the application.</param>
     /// <param name="logger">The logging service.</param>
     public WebPlugin(string pluginName, IServiceProvider applicationServiceProvider, ILogger<WebPlugin> logger)
         : base(pluginName, applicationServiceProvider, logger)

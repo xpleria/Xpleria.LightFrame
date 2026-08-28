@@ -11,7 +11,7 @@ namespace Xpleria.LightFrame.Config;
 /// </summary>
 /// <typeparam name="TDevConfig">The type of the dev config object.</typeparam>
 /// <typeparam name="TUserSettings">The type of the user settings object.</typeparam>
-public class ComponentConfig<TDevConfig, TUserSettings> : IComponentConfig
+public class ComponentConfig<TDevConfig, TUserSettings> : IElementConfig
     where TDevConfig : IJsonConfig, new()
     where TUserSettings : IJsonConfig, new()
 {

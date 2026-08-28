@@ -21,34 +21,16 @@ using Xpleria.LightFrame.Web;
 /// Initializes a new instance of the <see cref="CloudApplication"/> class
 /// and loads all the modules.
 /// </remarks>
-/// <param name="container">The application-wide IoC container.</param>
+/// <param name="serviceProvider">The application-wide service provider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
-/// <param name="logger">The loggin service.</param>
-public class CloudApplication(IServiceProvider container, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(container, applicationStartupConfig, logger), ICloudApplication
+/// <param name="logger">The logging service.</param>
+public class CloudApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(serviceProvider, applicationStartupConfig, logger), ICloudApplication
 {
-    /// <inheritdoc/>
-    public override void Notify(string message, NotificationType notificationType) => Expression.Empty();
-
-    /// <inheritdoc/>
-    public override void Notify(string message, NotificationType notificationType, int duration) => Expression.Empty();
-
     /// <inheritdoc/>
     public override Task NotifyAsync(string message, NotificationType notificationType) => Task.CompletedTask;
 
     /// <inheritdoc/>
     public override Task NotifyAsync(string message, NotificationType notificationType, int duration) => Task.CompletedTask;
-
-    /// <inheritdoc/>
-    public void WaitForShutdown()
-    {
-        if (!this.IsInitialized)
-        {
-            this.Logger.LogError("Cannot wait for shutdown before initialization. Initialize application first.");
-            return;
-        }
-
-        this.LoadedModules.OfType<ICloudModule>().FirstOrDefault(m => m is not null)?.WaitForShutdown();
-    }
 
     /// <inheritdoc/>
     public async Task WaitForShutdownAsync(CancellationToken cancellationToken = default)

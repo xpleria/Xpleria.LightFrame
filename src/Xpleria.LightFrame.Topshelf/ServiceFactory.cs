@@ -94,8 +94,8 @@ public static class ServiceFactory
                 configure.Service<TService>(s =>
                 {
                     s.ConstructUsing(() => new TService());
-                    s.WhenStarted((service) => service.Start(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated));
-                    s.WhenStopped((service) => service.Stop());
+                    s.WhenStarted((service) => service.StartAsync(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated).GetAwaiter().GetResult());
+                    s.WhenStopped((service) => service.StopAsync().GetAwaiter().GetResult());
                 });
 
                 configure.SetDescription(serviceInfo.Description);
@@ -172,12 +172,12 @@ public static class ServiceFactory
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
-        Run<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        Run<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
 
     /// <summary>
@@ -185,12 +185,12 @@ public static class ServiceFactory
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     /// <returns>A task that completes when Topshelf stops.</returns>
-    public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
-        return RunAsync<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        return RunAsync<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
 }

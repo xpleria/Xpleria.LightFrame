@@ -31,45 +31,7 @@ public static class ServiceFactory
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-        where TService : class, IService, new()
-    {
-        // Ensure framework constants are initialized early and deterministically
-        Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
-        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
-
-        var startup = new ServiceStartupCoordinator();
-        if (!startup.EnsureSingleInstance(singleInstanceProcess))
-        {
-            return;
-        }
-
-        serviceInfo ??= ServiceInfo.Default();
-
-        var service = new TService();
-        var signals = new ServiceSignalRegistrar();
-        var lifecycle = new ServiceLifecycleRunner();
-
-        signals.Register(service);
-
-        void ConfigureServices(IServiceCollection services)
-        {
-            services.AddSingleton<IOptionsProvider, BaseApplicationOptions>();
-            configureServices?.Invoke(services);
-        }
-
-        var started = lifecycle.StartService(service, serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated);
-
-        if (!started)
-        {
-            signals.Unregister();
-            return;
-        }
-
-        lifecycle.WaitForInitialization(service);
-        lifecycle.WaitForStop(service);
-
-        signals.Unregister();
-    }
+        where TService : class, IService, new() => RunAsync<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess).GetAwaiter().GetResult();
 
     /// <summary>
     /// Starts the service asynchronously and waits until it stops.
@@ -162,12 +124,12 @@ public static class ServiceFactory
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunConsoleApplication(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
-        Run<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        Run<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
 
     /// <summary>
@@ -175,12 +137,12 @@ public static class ServiceFactory
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onContainerCreate">The delegate to be called when the application container is created.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     /// <returns>A task that completes when the service stops.</returns>
-    public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onContainerCreate = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
-        return RunAsync<ApplicationService>(serviceInfo, configureServices, onContainerCreate, hostingEnvironment, singleInstanceProcess);
+        return RunAsync<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
 }

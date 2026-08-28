@@ -9,7 +9,7 @@ namespace Xpleria.LightFrame.CommandLine;
 using Mono.Options;
 
 /// <summary>
-/// An interface for options container. <seealso cref="Mono.Options.OptionSet"/>
+/// An interface for options provider. <seealso cref="Mono.Options.OptionSet"/>
 /// </summary>
 public interface IOptionsProvider
 {

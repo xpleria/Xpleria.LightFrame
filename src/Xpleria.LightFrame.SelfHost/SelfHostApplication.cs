@@ -24,7 +24,7 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     /// Initializes a new instance of the <see cref="SelfHostApplication"/> class
     /// and loads all the modules.
     /// </summary>
-    /// <param name="serviceProvider">The application-wide IoC container.</param>
+    /// <param name="serviceProvider">The application-wide service provider.</param>
     /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
     /// <param name="logger">The logging service.</param>
     public SelfHostApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)

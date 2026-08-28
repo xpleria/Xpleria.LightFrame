@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="CloudModule`1.cs" company="Xpleria.com">
+// <copyright file="CloudModule`2.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -18,33 +18,35 @@ using Xpleria.LightFrame.Cloud.Hosting;
 /// <summary>
 /// The abstract class for an application module.
 /// </summary>
+/// <typeparam name="TComponent">The interface to be implemented by the module's components.</typeparam>
 /// <typeparam name="TPlugin">The interface to be implemented by the module's plugins.</typeparam>
-public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
+public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, TPlugin>, ICloudModule
+    where TComponent : class, IComponent
     where TPlugin : IPlugin
 {
     private readonly TaskCompletionSource webHostStartedTcs =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CloudModule{TPlugin}"/> class.
+    /// Initializes a new instance of the <see cref="CloudModule{TComponent, TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public CloudModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TPlugin>> logger)
+    public CloudModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CloudModule{TPlugin}"/> class.
+    /// Initializes a new instance of the <see cref="CloudModule{TComponent, TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
-    /// <param name="applicationContainer">The application's IoC Container.</param>
-    public CloudModule(string moduleName, string moduleWebPath, IServiceProvider applicationContainer, ILogger<CloudModule<TPlugin>> logger)
-        : base(moduleName, moduleWebPath, applicationContainer, logger)
+    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
+    public CloudModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
+        : base(moduleName, moduleWebPath, applicationServiceProvider, logger)
     {
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
     }
@@ -65,26 +67,6 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
     }
 
     /// <inheritdoc/>
-    public sealed override void Init()
-    {
-        base.Init();
-
-        this.LoadAllPlugins();
-
-        // TODO: Verify if you still need a public ConfigureServices method.
-        this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp);
-
-        // Synchronous wait for async signal
-        this.webHostStartedTcs.Task.GetAwaiter().GetResult();
-
-        this.SetPluginContainers();
-
-        this.OnInit();
-
-        this.InitPlugins();
-    }
-
-    /// <inheritdoc/>
     /// <remarks>
     /// <see cref="CloudHost.RunAsync(IApplicationContext, System.Action{Microsoft.Extensions.DependencyInjection.IServiceCollection}, System.Action{IApplicationBuilder})"/>
     /// itself is fire-and-forget (it calls <c>host.RunAsync()</c> without awaiting it), so the genuine
@@ -98,16 +80,19 @@ public abstract class CloudModule<TPlugin> : WebModule<TPlugin>, ICloudModule
         await base.InitAsync(cancellationToken).ConfigureAwait(false);
 
         this.LoadAllPlugins();
+        this.LoadAllComponents();
 
         // TODO: Verify if you still need a public ConfigureServices method.
         this.Host = CloudHost.RunAsync(this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp);
 
         await this.webHostStartedTcs.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        this.SetPluginContainers();
+        this.SetPluginServiceProviders();
+        this.SetComponentServiceProviders();
 
         await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
 
+        await this.InitComponentsAsync(cancellationToken).ConfigureAwait(false);
         await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
     }
 

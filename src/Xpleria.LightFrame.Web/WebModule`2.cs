@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="WebModule`1.cs" company="Xpleria.com">
+// <copyright file="WebModule`2.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -24,17 +24,19 @@ using Xpleria.LightFrame.Web.Extensions;
 /// <summary>
 /// The abstract class for an application module.
 /// </summary>
+/// <typeparam name="TComponent">The interface to be implemented by the module's components.</typeparam>
 /// <typeparam name="TPlugin">The interface to be implemented by the module's plugins.</typeparam>
-public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
+public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TPlugin>, IWebModule
+    where TComponent : class, IComponent
     where TPlugin : IPlugin
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="WebModule{TPlugin}"/> class.
+    /// Initializes a new instance of the <see cref="WebModule{TComponent, TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public WebModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<WebModule<TPlugin>> logger)
+    public WebModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<WebModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(moduleName))
@@ -46,13 +48,13 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="WebModule{TPlugin}"/> class.
+    /// Initializes a new instance of the <see cref="WebModule{TComponent, TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public WebModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<WebModule<TPlugin>> logger)
+    public WebModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<WebModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(moduleName))
@@ -71,18 +73,6 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     public IWebSettings WebSettings { get; set; }
 
     /// <inheritdoc/>
-    public override void Init()
-    {
-        this.ConfigureSettings(this.WebSettings);
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// <see cref="ConfigureSettings"/> is plain in-memory configuration (no I/O), so this simply
-    /// mirrors <see cref="Init"/> without a thread-pool hop. This also means CloudModule
-    /// and SelfHostModule get a cheap, non-blocking base step when they
-    /// <c>await base.InitAsync(...)</c> before doing their own (real) asynchronous host start-up.
-    /// </remarks>
     public override Task InitAsync(CancellationToken cancellationToken = default)
     {
         this.ConfigureSettings(this.WebSettings);
@@ -178,14 +168,14 @@ public abstract class WebModule<TPlugin> : BaseModule<TPlugin>, IWebModule
     }
 
     /// <summary>
-    /// Configures the IoC Container.
+    /// Configures the service collection.
     /// </summary>
-    /// <param name="services">The service registry of the container.</param>
+    /// <param name="services">The service collection to configure.</param>
     protected void ConfigureServicesInternal(IServiceCollection services)
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Configuring container for Module: {module}", this.Name);
+            this.Logger.LogTrace(" -- Configuring service collection for Module: {module}", this.Name);
         }
 
         var mvcBuilder = services.AddControllersWithViews();

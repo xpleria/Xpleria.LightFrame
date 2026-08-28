@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="SelfHostModule`1.cs" company="Xpleria.com">
+// <copyright file="SelfHostModule`2.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -26,29 +26,31 @@ using Xpleria.LightFrame.Web.SignalR.Hubs;
 /// <summary>
 /// The abstract class for an application module.
 /// </summary>
+/// <typeparam name="TComponent">The interface to be implemented by the module's components.</typeparam>
 /// <typeparam name="TPlugin">The interface to be implemented by the module's plugins.</typeparam>
-public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostModule
+public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent, TPlugin>, ISelfHostModule
+    where TComponent : class, IComponent
     where TPlugin : IPlugin
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="SelfHostModule{TPlugin}"/> class.
+    /// Initializes a new instance of the <see cref="SelfHostModule{TComponent, TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public SelfHostModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TPlugin>> logger)
+    public SelfHostModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SelfHostModule{TPlugin}"/> class.
+    /// Initializes a new instance of the <see cref="SelfHostModule{TComponent, TPlugin}"/> class.
     /// </summary>
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public SelfHostModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TPlugin>> logger)
+    public SelfHostModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
         : base(moduleName, moduleWebPath, applicationServiceProvider, logger)
     {
     }
@@ -62,58 +64,13 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
     protected IHost? Host { get; private set; }
 
     /// <inheritdoc/>
-    public sealed override void Init()
-    {
-        base.Init();
-
-        this.ConfigureSelfHostSettings(this.SelfHostSettings);
-
-        this.LoadAllPlugins();
-
-        if (this.SelfHostSettings.Url == null)
-        {
-            this.Logger.LogError("URL is null in SelfHostSettings for {module}.", this.Name);
-            return;
-        }
-
-        if (this.Logger.IsEnabled(LogLevel.Trace))
-        {
-            this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
-        }
-
-        this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);
-        if (this.SelfHostSettings.LaunchBrowser)
-        {
-            var uriBuilder = new UriBuilder(this.SelfHostSettings.Url);
-            if (this.SelfHostSettings.Url.Host == "any")
-            {
-                uriBuilder.Host = "localhost";
-            }
-
-            Browser.Launch(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
-        }
-
-        this.SetPluginContainers();
-
-        this.OnInit();
-
-        this.InitPlugins();
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// Unlike CloudModule, this module has never
-    /// blocked waiting for the host to actually start (<see cref="Init"/> returns as soon as
-    /// <c>SelfHost.RunAsync</c> has been kicked off). That behaviour is preserved here for
-    /// consistency with the synchronous method - this override exists so callers get a real
-    /// <see cref="Task"/> to await/compose with, not because there is a blocking wait to relieve.
-    /// </remarks>
     public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
     {
         await base.InitAsync(cancellationToken).ConfigureAwait(false);
 
         this.ConfigureSelfHostSettings(this.SelfHostSettings);
         this.LoadAllPlugins();
+        this.LoadAllComponents();
 
         if (this.SelfHostSettings.Url == null)
         {
@@ -139,9 +96,11 @@ public abstract class SelfHostModule<TPlugin> : WebModule<TPlugin>, ISelfHostMod
             Browser.Launch(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
         }
 
-        this.SetPluginContainers();
+        this.SetPluginServiceProviders();
+        this.SetComponentServiceProviders();
 
         await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
+        await this.InitComponentsAsync(cancellationToken).ConfigureAwait(false);
         await this.InitPluginsAsync(cancellationToken).ConfigureAwait(false);
     }
 

@@ -14,8 +14,7 @@ using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 
 /// <summary>
-/// The interface for getting DI instances from the IoC
-/// container of the application.
+/// The interface for getting DI instances from the application's service provider.
 /// </summary>
 public interface IApplicationContext
 {
@@ -98,21 +97,6 @@ public interface IApplicationContext
     /// </summary>
     /// <returns>Returns the list of user config schemas.</returns>
     IDictionary<string, string> GetUserSettingsSchemaList();
-
-    /// <summary>
-    /// Sends a notification to be displayed on the UI.
-    /// </summary>
-    /// <param name="message">The notificaion message.</param>
-    /// <param name="notificationType">The notification type.</param>
-    void Notify(string message, NotificationType notificationType);
-
-    /// <summary>
-    /// Sends a notification to be displayed on the UI.
-    /// </summary>
-    /// <param name="message">The notificaion message.</param>
-    /// <param name="notificationType">The notification type.</param>
-    /// <param name="duration">Duration of the notification in milliseconds.</param>
-    void Notify(string message, NotificationType notificationType, int duration);
 
     /// <summary>
     /// Sends a notification asynchronously to be displayed on the UI.

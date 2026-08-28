@@ -5,8 +5,9 @@
     <File Path="build/common.test.props" />
     <File Path="build/stylecop.json" />
   </Folder>
-  <Folder Name="/docs/">
-    <File Path="docs/journal.md" />
+  <Folder Name="/docs/" />
+  <Folder Name="/docs/internal/">
+    <File Path="docs/internal/journal.md" />
   </Folder>
   <Folder Name="/examples/" />
   <Folder Name="/examples/App/">

@@ -18,7 +18,7 @@ public static class LightFrameLogging
 {
     /// <summary>
     /// Gets or sets the delegate used to configure both the bootstrap logger
-    /// (used before the DI container exists) and the application's DI-registered
+    /// (used before the DI service provider exists) and the application's DI-registered
     /// <see cref="ILoggerFactory"/>. Called with <see cref="LogLevel.Trace"/> as the
     /// default minimum level already set — add/replace providers as needed.
     /// </summary>

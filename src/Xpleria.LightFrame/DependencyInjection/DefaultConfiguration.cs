@@ -76,6 +76,7 @@ public static class DefaultConfiguration
         // 1. Base directory
         ScanRegistrations<IModule>(services, AppContext.BaseDirectory);
         ScanRegistrations<IPlugin>(services, AppContext.BaseDirectory);
+        ScanRegistrations<IComponent>(services, AppContext.BaseDirectory);
 
         // 2. Modules & Modules/Plugins
         if (!Directory.Exists(Constants.ModulesFolderPath))
@@ -84,6 +85,7 @@ public static class DefaultConfiguration
         }
 
         ScanRegistrations<IModule>(services, Constants.ModulesFolderPath);
+        ScanRegistrations<IComponent>(services, Constants.ModulesFolderPath);
 
         if (!Directory.Exists(Constants.PluginsFolderPath))
         {
@@ -98,6 +100,7 @@ public static class DefaultConfiguration
         foreach (var moduleFolder in moduleFolders)
         {
             ScanRegistrations<IModule>(services, moduleFolder);
+            ScanRegistrations<IComponent>(services, moduleFolder);
             var pluginFolders = Directory.GetDirectories(moduleFolder).Where(f => f != Constants.DependenciesFolderName); // Modules/{module_name}/{plugin_name}
             foreach (var pluginFolder in pluginFolders)
             {

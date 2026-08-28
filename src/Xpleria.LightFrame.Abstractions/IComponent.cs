@@ -6,54 +6,29 @@
 
 namespace Xpleria.LightFrame;
 
-using System.Threading;
-using System.Threading.Tasks;
-using Xpleria.LightFrame.Config;
-using Xpleria.LightFrame.Enums;
+using System;
+using Microsoft.Extensions.DependencyInjection;
 
 /// <summary>
-/// An interface that defines structure of a components info.
+/// The base interface for a module feature component.
 /// </summary>
-public interface IComponent
+public interface IComponent : IFirstClassElement
 {
     /// <summary>
-    /// Gets the component config of the application.
+    /// Configures the service collection of the module to which the plugin belongs
+    /// by injecting dependencies implemented by the plugin.
     /// </summary>
-    IComponentConfig ComponentConfig { get; }
-
-    /// <summary>
-    /// Gets the type of component: Application, Module or Plugin.
-    /// </summary>
-    ComponentType ComponentType { get; }
-
-    /// <summary>
-    /// Gets the icon identifier for the component.
-    /// </summary>
-    string Icon { get; }
-
-    /// <summary>
-    /// Gets the name of the Component.
-    /// </summary>
-    string Name { get; }
-
-    /// <summary>
-    /// Initializes the Component.
-    /// </summary>
-    void Init();
-
-    /// <summary>
-    /// Asynchronously initializes the Component.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the wait for initialization. It does not necessarily cancel work that has already started.</param>
-    /// <returns>A task that completes once initialization has finished.</returns>
+    /// <param name="services">The service registry of the service collection.</param>
     /// <remarks>
-    /// The default implementation simply invokes <see cref="Init"/> on a background thread so that
-    /// existing implementations keep working unmodified. Components that perform genuinely
-    /// asynchronous work during initialization (for example, starting a web host) should override
-    /// this member directly instead of relying on the default.
+    /// This intentionally has no async counterpart: registering services with an
+    /// <see cref="IServiceCollection"/> is in-memory descriptor bookkeeping, never I/O, and
+    /// ASP.NET Core's own <c>ConfigureServices</c> convention that this mirrors is sync-only too.
     /// </remarks>
-    Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.Run(this.Init, cancellationToken);
-    }
+    void ConfigureServices(IServiceCollection services);
+
+    /// <summary>
+    /// Sets the service provider used by the component.
+    /// </summary>
+    /// <param name="serviceProvider">The service provider of the module to which the component belongs.</param>
+    void SetServiceProvider(IServiceProvider serviceProvider);
 }

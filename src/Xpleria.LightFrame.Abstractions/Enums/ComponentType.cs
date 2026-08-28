@@ -17,6 +17,11 @@ public enum ComponentType
     Application,
 
     /// <summary>
+    /// A module feature component.
+    /// </summary>
+    Component,
+
+    /// <summary>
     /// A module component.
     /// </summary>
     Module,

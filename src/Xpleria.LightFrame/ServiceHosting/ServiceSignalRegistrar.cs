@@ -18,15 +18,24 @@ using Xpleria.LightFrame.Service;
 /// </summary>
 internal sealed class ServiceSignalRegistrar
 {
+#if NET9_0_OR_GREATER
+    private readonly Lock stopLock = new();
+#else
+    private readonly object stopLock = new();
+#endif
+
     private readonly ILogger logger;
+    private Task? stopTask;
+    private IService? service;
+    private bool isRegistered;
 
     private ConsoleCancelEventHandler? cancelHandler;
     private EventHandler? processExitHandler;
-    private Action? unloadingHandler;
     private Action<AssemblyLoadContext>? unloadingEventHandler;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ServiceSignalRegistrar"/> class and sets up logging for the registrar.
+    /// Initializes a new instance of the <see cref="ServiceSignalRegistrar"/> class
+    /// and sets up logging for the registrar.
     /// </summary>
     public ServiceSignalRegistrar()
     {
@@ -35,96 +44,153 @@ internal sealed class ServiceSignalRegistrar
     }
 
     /// <summary>
-    /// Registers the signal handlers for the specified service. This method sets up handlers for console cancel key press, process exit,
-    /// and assembly unloading events, ensuring that the service's OnStop method is called when these events occur.
+    /// Registers the signal handlers for the specified service. Calling this method
+    /// multiple times is safe; only the first registration is applied.
     /// </summary>
-    /// <param name="service">The service instance for which the signal handlers are being registered. The service must implement the <see cref="IService"/> interface.</param>
+    /// <param name="service">
+    /// The service instance for which the signal handlers are being registered.
+    /// </param>
     public void Register(IService service)
     {
-        this.cancelHandler = (sender, e) =>
+        ArgumentNullException.ThrowIfNull(service);
+
+        lock (this.stopLock)
         {
+            if (this.isRegistered)
+            {
+                return;
+            }
+
+            this.service = service;
+
+            this.cancelHandler = (sender, e) =>
+            {
+                try
+                {
+                    e.Cancel = true;
+
+                    this.StopOnceAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    this.logger.LogError(ex, "{message}", ex.Message);
+                }
+            };
+
+            this.processExitHandler = (sender, e) =>
+            {
+                try
+                {
+                    this.StopOnceAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    this.logger.LogError(ex, "{message}", ex.Message);
+                }
+            };
+
+            this.unloadingEventHandler = ctx =>
+            {
+                try
+                {
+                    _ = this.StopOnceAsync().ContinueWith(task => this.logger.LogError(task.Exception, "Service shutdown failed."), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                }
+                catch (Exception ex)
+                {
+                    this.logger.LogError(ex, "{message}", ex.Message);
+                }
+            };
+
+            Console.CancelKeyPress += this.cancelHandler;
+            AppDomain.CurrentDomain.ProcessExit += this.processExitHandler;
+
             try
             {
-                e.Cancel = true;
-                service.Stop();
+                AssemblyLoadContext.Default.Unloading += this.unloadingEventHandler;
             }
             catch (Exception ex)
             {
                 this.logger.LogError(ex, "{message}", ex.Message);
             }
-        };
 
-        this.processExitHandler = (sender, e) =>
-        {
-            try
-            {
-                service.Stop();
-            }
-            catch (Exception ex)
-            {
-                this.logger.LogError(ex, "{message}", ex.Message);
-            }
-        };
-
-        this.unloadingHandler = () =>
-        {
-            try
-            {
-                service.Stop();
-            }
-            catch (Exception ex)
-            {
-                this.logger.LogError(ex, "{message}", ex.Message);
-            }
-        };
-
-        Console.CancelKeyPress += this.cancelHandler;
-        AppDomain.CurrentDomain.ProcessExit += this.processExitHandler;
-
-        try
-        {
-            this.unloadingEventHandler = ctx => this.unloadingHandler?.Invoke();
-            AssemblyLoadContext.Default.Unloading += this.unloadingEventHandler;
-        }
-        catch
-        {
-            // platform does not support unloading
+            this.isRegistered = true;
         }
     }
 
     /// <summary>
-    /// Unregisters the signal handlers that were previously registered for the service. This method removes the handlers for console cancel key press, process exit,
-    /// and assembly unloading events.
+    /// Unregisters the signal handlers. Calling this method multiple times is safe.
+    /// Any shutdown already in progress is allowed to complete, but a subsequent
+    /// registration starts with a fresh shutdown task.
     /// </summary>
     public void Unregister()
     {
-        try
+        lock (this.stopLock)
         {
-            if (this.cancelHandler != null)
+            if (!this.isRegistered)
             {
-                Console.CancelKeyPress -= this.cancelHandler;
+                return;
             }
 
-            if (this.processExitHandler != null)
+            if (this.cancelHandler is not null)
             {
-                AppDomain.CurrentDomain.ProcessExit -= this.processExitHandler;
+                try
+                {
+                    Console.CancelKeyPress -= this.cancelHandler;
+                }
+                catch (Exception ex)
+                {
+                    this.logger.LogError(ex, "Failed to unregister the console cancel handler.");
+                }
+
+                this.cancelHandler = null;
             }
 
-            try
+            if (this.processExitHandler is not null)
             {
-                if (this.unloadingEventHandler != null)
+                try
+                {
+                    AppDomain.CurrentDomain.ProcessExit -= this.processExitHandler;
+                }
+                catch (Exception ex)
+                {
+                    this.logger.LogError(ex, "Failed to unregister the process exit handler.");
+                }
+
+                this.processExitHandler = null;
+            }
+
+            if (this.unloadingEventHandler is not null)
+            {
+                try
                 {
                     AssemblyLoadContext.Default.Unloading -= this.unloadingEventHandler;
                 }
+                catch (Exception ex)
+                {
+                    this.logger.LogError(ex, "Failed to unregister the assembly unloading handler.");
+                }
+
+                this.unloadingEventHandler = null;
             }
-            catch
-            {
-                // ignore
-            }
+
+            this.isRegistered = false;
+            this.service = null;
+
+            // A future Register() must get a fresh shutdown task.
+            this.stopTask = null;
         }
-        catch (Exception ex)
+    }
+
+    private Task StopOnceAsync()
+    {
+        lock (this.stopLock)
         {
-            this.logger.LogError(ex, "{message}", ex.Message);
+            if (!this.isRegistered || this.service is null)
+            {
+                return Task.CompletedTask;
+            }
+
+            return this.stopTask ??= this.service.StopAsync();
         }
     }
 }

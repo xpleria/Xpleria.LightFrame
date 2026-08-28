@@ -1,5 +1,5 @@
 ﻿// -------------------------------------------------------------------------------
-// <copyright file="IComponentConfig.cs" company="Xpleria.com">
+// <copyright file="IElementConfig.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
 // -------------------------------------------------------------------------------
@@ -11,7 +11,7 @@ namespace Xpleria.LightFrame.Config;
 /// the JSON schema for the config of the application, modules
 /// and plugins.
 /// </summary>
-public interface IComponentConfig
+public interface IElementConfig
 {
     /// <summary>
     /// Gets or sets the dev JSON config of the application.

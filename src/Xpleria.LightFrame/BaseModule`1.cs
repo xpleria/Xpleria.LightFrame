@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------
 // <copyright file="BaseModule`1.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
@@ -6,309 +6,71 @@
 
 namespace Xpleria.LightFrame;
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Mono.Options;
-using Xpleria.LightFrame.Config;
-using Xpleria.LightFrame.DependencyInjection;
-using Xpleria.LightFrame.Enums;
 
 /// <summary>
-/// The abstract class for an application module.
+/// The base class for a module with feature components and no specialized plugins.
 /// </summary>
-/// <typeparam name="TPlugin">The interface to be implemented by the module's plugins.</typeparam>
-public abstract class BaseModule<TPlugin> : IModule
-    where TPlugin : IPlugin
+/// <typeparam name="TComponent">The interface to be implemented by the module's components.</typeparam>
+public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider applicationServiceProvider, ILogger<BaseModule<TComponent>> logger)
+    : BaseModule(moduleName, applicationServiceProvider, logger), IModule<TComponent>
+    where TComponent : IComponent
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="BaseModule{TPlugin}"/> class.
+    /// Gets the list of components that weren't loaded due to conflicts.
     /// </summary>
-    /// <param name="moduleName">The name of the module.</param>
-    /// <param name="logger">The logging service.</param>
-    /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public BaseModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<BaseModule<TPlugin>> logger)
+    protected IList<TComponent> ConflictedComponentsList { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the list of components that failed to load.
+    /// </summary>
+    protected IList<TComponent> FailedComponentsList { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the list of loaded feature components.
+    /// </summary>
+    protected IList<TComponent> LoadedComponentsList { get; } = [];
+
+    /// <summary>
+    /// Gets the list of components that were scanned.
+    /// </summary>
+    protected IList<TComponent> ScannedComponentsList { get; } = [];
+
+    /// <inheritdoc/>
+    public IList<TComponent> GetLoadedComponents() => [.. this.LoadedComponentsList.OfType<TComponent>()];
+
+    /// <inheritdoc/>
+    public async override Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrEmpty(moduleName))
-        {
-            throw new ArgumentException("Module name cannot be null or empty.", nameof(moduleName));
-        }
+        await base.ShutdownAsync(cancellationToken);
 
-        this.Name = moduleName;
-
-        this.Logger = logger;
-        this.ApplicationContext = applicationServiceProvider.GetRequiredService<IApplicationContext>();
-    }
-
-    /// <inheritdoc/>
-    public bool IsEnabled { get; protected set; }
-
-    /// <inheritdoc/>
-    public virtual IComponentConfig ComponentConfig { get; protected set; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
-
-    /// <inheritdoc/>
-    public string Name { get; }
-
-    /// <inheritdoc/>
-    public ComponentType ComponentType => ComponentType.Module;
-
-    /// <inheritdoc/>
-    public string Icon => string.Empty;
-
-    /// <inheritdoc/>
-    public virtual OptionSet CommandLineOptions { get; protected set; } = [];
-
-    /// <summary>
-    /// Gets the application context that holds the application IoC container.
-    /// </summary>
-    protected IApplicationContext ApplicationContext { get; }
-
-    /// <summary>
-    /// Gets the list of plugins that weren't loaded due to conflicts.
-    /// </summary>
-    protected IList<TPlugin> ConflictedPluginsList { get; } = [];
-
-    /// <summary>
-    /// Gets or sets the module IServiceProvider.
-    /// </summary>
-    protected IServiceProvider? ServiceProvider { get; set; }
-
-    /// <summary>
-    /// Gets the list of plugins that failed to load.
-    /// </summary>
-    protected IList<TPlugin> FailedPluginsList { get; } = [];
-
-    /// <summary>
-    /// Gets the list of loaded plugins.
-    /// </summary>
-    protected IList<TPlugin> LoadedPluginsList { get; } = [];
-
-    /// <summary>
-    /// Gets the logging service.
-    /// </summary>
-    protected ILogger Logger { get; }
-
-    /// <summary>
-    /// Gets the list of plugins that were scanned.
-    /// </summary>
-    protected IList<TPlugin> ScannedPluginsList { get; } = [];
-
-    /// <inheritdoc/>
-    public bool Disable()
-    {
-        if (!this.OnDisable())
-        {
-            if (this.Logger.IsEnabled(LogLevel.Error))
-            {
-                this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
-            }
-
-            return false;
-        }
-
-        foreach (var plugin in this.LoadedPluginsList)
-        {
-            try
-            {
-                if (!plugin.Disable())
-                {
-                    if (this.Logger.IsEnabled(LogLevel.Warning))
-                    {
-                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                if (this.Logger.IsEnabled(LogLevel.Error))
-                {
-                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
-                }
-
-                throw;
-            }
-        }
-
-        this.IsEnabled = false;
-
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public async Task<bool> DisableAsync(CancellationToken cancellationToken = default)
-    {
-        if (!await this.OnDisableAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Error))
-            {
-                this.Logger.LogError("Module {module} could not be successfully disabled.", this.Name);
-            }
-
-            return false;
-        }
-
-        foreach (var plugin in this.LoadedPluginsList)
+        foreach (var component in this.LoadedComponentsList.ToList())
         {
             cancellationToken.ThrowIfCancellationRequested();
-
             try
             {
-                if (!await plugin.DisableAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    if (this.Logger.IsEnabled(LogLevel.Warning))
-                    {
-                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
-                    }
-                }
+                await component.ShutdownAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (Exception e)
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when shutting down component '{name}': {message}", component.Name, e.Message);
                 }
 
-                throw;
+                this.LoadedComponentsList.Remove(component);
+                this.FailedComponentsList.Add(component);
             }
         }
-
-        this.IsEnabled = false;
-
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public bool Enable()
-    {
-        if (!this.OnEnable())
-        {
-            if (this.Logger.IsEnabled(LogLevel.Error))
-            {
-                this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
-            }
-
-            return false;
-        }
-
-        foreach (var plugin in this.LoadedPluginsList)
-        {
-            try
-            {
-                if (!plugin.Enable())
-                {
-                    if (this.Logger.IsEnabled(LogLevel.Warning))
-                    {
-                        this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                if (this.Logger.IsEnabled(LogLevel.Error))
-                {
-                    this.Logger.LogError(e, "An exception occurred when enabling plugin '{name}': {message}", plugin.Name, e.Message);
-                }
-
-                throw;
-            }
-        }
-
-        this.IsEnabled = true;
-
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public async Task<bool> EnableAsync(CancellationToken cancellationToken = default)
-    {
-        if (!await this.OnEnableAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Error))
-            {
-                this.Logger.LogError("Module {module} could not be successfully enabled.", this.Name);
-            }
-
-            return false;
-        }
-
-        foreach (var plugin in this.LoadedPluginsList)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            try
-            {
-                if (!await plugin.EnableAsync(cancellationToken).ConfigureAwait(false))
-                {
-                    if (this.Logger.IsEnabled(LogLevel.Warning))
-                    {
-                        this.Logger.LogWarning("Plugin {plugin} could not be successfully enabled.", plugin.Name);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                if (this.Logger.IsEnabled(LogLevel.Error))
-                {
-                    this.Logger.LogError(e, "An exception occurred when enabling plugin '{name}': {message}", plugin.Name, e.Message);
-                }
-
-                throw;
-            }
-        }
-
-        this.IsEnabled = true;
-
-        return true;
-    }
-
-    /// <inheritdoc/>
-    public IList<IPlugin> GetLoadedPlugins()
-    {
-        return [.. this.LoadedPluginsList.OfType<IPlugin>()]; // Return a copy of the list
     }
 
     /// <summary>
-    /// The init method initiates the loading of the plugins and
-    /// calls the <see cref="ConfigureServices"/> of the module
-    /// and the loaded plugins. It will be called by the
-    /// application at the end of application configuration.
-    /// </summary>
-    public abstract void Init();
-
-    /// <summary>
-    /// Asynchronously initializes the module.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>A task that completes once the module has finished initializing.</returns>
-    /// <remarks>
-    /// The default implementation delegates to the synchronous <see cref="Init"/> so that
-    /// <see cref="ConsoleModule{TPlugin}"/> and friends keep
-    /// working unmodified. Module base classes that spin up a real host (web, cloud, self-host)
-    /// should override this member to await start-up instead of blocking on a
-    /// <c>ManualResetEvent</c>, which is where the real payoff of going async lives.
-    /// </remarks>
-    public virtual Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        this.Init();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// Adds logging dependency.
-    /// </summary>
-    /// <param name="services">The service registry of the container.</param>
-    protected virtual void AddLogging(IServiceCollection services) => DefaultConfiguration.AddLogging(services);
-
-    /// <summary>
-    /// Configures services for the module. Override this
-    /// method to add services to the IServiceCollection.
+    /// Override this method to configure the components.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
-    protected virtual void ConfigureServices(IServiceCollection services)
+    /// <param name="component">A component of the module.</param>
+    protected virtual void ConfigureComponent(IServiceCollection services, TComponent component)
     {
     }
 
@@ -317,272 +79,157 @@ public abstract class BaseModule<TPlugin> : IModule
     /// <see cref="IPlugin.ConfigureServices(IServiceCollection)"/>.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
-    protected void ConfigureBaseServices(IServiceCollection services)
+    protected override void ConfigureBaseServices(IServiceCollection services)
     {
-        if (this.Logger.IsEnabled(LogLevel.Trace))
-        {
-            this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
-        }
-
-        services.AddSingleton(this.ApplicationContext);
-
-        this.AddLogging(services);
+        base.ConfigureBaseServices(services);
 
         if (this.Logger.IsEnabled(LogLevel.Information))
         {
-            this.Logger.LogInformation("Loaded plugins count: {count}", this.LoadedPluginsList.Count);
+            this.Logger.LogInformation("Loaded components count: {count}", this.LoadedComponentsList.Count);
         }
 
-        foreach (var plugin in this.LoadedPluginsList.ToList())
+        foreach (var component in this.LoadedComponentsList.ToList())
         {
             try
             {
-                this.ConfigurePlugin(services, plugin);
-                plugin.ConfigureServices(services);
+                this.ConfigureComponent(services, component);
+                component.ConfigureServices(services);
             }
             catch (Exception e)
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when configuring container in plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when configuring service collection in component '{name}': {message}", component.Name, e.Message);
                 }
 
-                this.LoadedPluginsList.Remove(plugin);
-                this.FailedPluginsList.Add(plugin);
+                this.LoadedComponentsList.Remove(component);
+                this.FailedComponentsList.Add(component);
                 throw;
             }
         }
     }
 
     /// <summary>
-    /// Override this method to configure the plugins.
+    /// Asynchronously initializes each loaded feature component.
     /// </summary>
-    /// <param name="services">The service registry of the container.</param>
-    /// <param name="plugin">A plugin of the module.</param>
-    protected virtual void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
-    {
-    }
-
-    /// <summary>
-    /// Returns the list of conflicting plugins.
-    /// </summary>
-    /// <param name="plugin">The plugin to be checked.</param>
-    /// <returns>The list of conflicting plugins.</returns>
-    protected virtual IEnumerable<TPlugin> IsPluginConflicted(TPlugin plugin)
-    {
-        return [];
-    }
-
-    /// <summary>
-    /// Loads all the plugins associated with the module.
-    /// </summary>
-    protected void LoadAllPlugins()
+    /// <param name="cancellationToken">A token used to cancel the operation between components.</param>
+    /// <returns>A task that completes once every loaded component has been initialized.</returns>
+    protected virtual async Task InitComponentsAsync(CancellationToken cancellationToken = default)
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" ==== Loading Plugins for: {name} ==== ", this.Name);
+            this.Logger.LogTrace(" -- Initialising Components of Module: {name}", this.Name);
         }
 
-        ((List<TPlugin>)this.ScannedPluginsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IPlugin>().OfType<TPlugin>());
-        foreach (var plugin in this.ScannedPluginsList)
-        {
-            this.SetUpPlugin(plugin);
-        }
-    }
-
-    /// <summary>
-    /// Calls the <see cref="IPlugin.SetServiceProvider(IServiceProvider)"/> method.
-    /// </summary>
-    protected virtual void InitPlugins()
-    {
-        if (this.Logger.IsEnabled(LogLevel.Trace))
-        {
-            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
-        }
-
-        foreach (var plugin in this.LoadedPluginsList.ToList())
-        {
-            try
-            {
-                plugin.Init();
-            }
-            catch (Exception e)
-            {
-                if (this.Logger.IsEnabled(LogLevel.Error))
-                {
-                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
-                }
-
-                this.LoadedPluginsList.Remove(plugin);
-                this.FailedPluginsList.Add(plugin);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Asynchronously initializes each loaded plugin by calling <see cref="IComponent.InitAsync(CancellationToken)"/>.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation between plugins.</param>
-    /// <returns>A task that completes once every loaded plugin has been initialized.</returns>
-    protected virtual async Task InitPluginsAsync(CancellationToken cancellationToken = default)
-    {
-        if (this.Logger.IsEnabled(LogLevel.Trace))
-        {
-            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
-        }
-
-        foreach (var plugin in this.LoadedPluginsList.ToList())
+        foreach (var component in this.LoadedComponentsList.ToList())
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             try
             {
-                await plugin.InitAsync(cancellationToken).ConfigureAwait(false);
+                await component.InitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (Exception e)
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when initialising component '{name}': {message}", component.Name, e.Message);
                 }
 
-                this.LoadedPluginsList.Remove(plugin);
-                this.FailedPluginsList.Add(plugin);
+                this.LoadedComponentsList.Remove(component);
+                this.FailedComponentsList.Add(component);
             }
         }
     }
 
     /// <summary>
-    /// Calls the <see cref="IPlugin.SetServiceProvider(IServiceProvider)"/> method.
+    /// Returns the list of conflicting components.
     /// </summary>
-    protected virtual void SetPluginContainers()
-    {
-        if (this.ServiceProvider is null)
-        {
-            throw new InvalidOperationException("Cannot set container in plugins if container is null.");
-        }
+    /// <param name="component">The component to be checked.</param>
+    /// <returns>The list of conflicting components.</returns>
+    protected virtual IEnumerable<TComponent> IsComponentConflicted(TComponent component) => [];
 
+    /// <summary>
+    /// Loads all the components associated with the module.
+    /// </summary>
+    protected void LoadAllComponents()
+    {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting container Plugins of Module: {name}", this.Name);
+            this.Logger.LogTrace(" ==== Loading Components for: {name} ==== ", this.Name);
         }
 
-        foreach (var plugin in this.LoadedPluginsList.ToList())
+        ((List<TComponent>)this.ScannedComponentsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IComponent>().OfType<TComponent>());
+        foreach (var component in this.ScannedComponentsList)
         {
-            try
-            {
-                plugin.SetServiceProvider(this.ServiceProvider);
-            }
-            catch (Exception e)
-            {
-                if (this.Logger.IsEnabled(LogLevel.Error))
-                {
-                    this.Logger.LogError(e, "An exception occurred when setting the container of plugin '{name}': {message}", plugin.Name, e.Message);
-                }
-
-                this.LoadedPluginsList.Remove(plugin);
-                this.FailedPluginsList.Add(plugin);
-            }
+            this.SetUpComponent(component);
         }
     }
 
     /// <summary>
-    /// This method is called when the module is to be disabled.
-    /// </summary>
-    /// <returns>Returns when the disabling the methods was successful.</returns>
-    protected virtual bool OnDisable()
-    {
-        return true;
-    }
-
-    /// <summary>
-    /// Asynchronous counterpart of <see cref="OnDisable"/>, invoked by <see cref="DisableAsync"/>.
-    /// The default implementation simply calls <see cref="OnDisable"/> so existing overrides of the
-    /// sync hook keep working; override this instead for real asynchronous teardown.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>Returns when the disabling the methods was successful.</returns>
-    protected virtual Task<bool> OnDisableAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(this.OnDisable());
-    }
-
-    /// <summary>
-    /// This method is called when the module is to be enabled.
-    /// </summary>
-    /// <returns>Returns when the enabling the methods was successful.</returns>
-    protected virtual bool OnEnable()
-    {
-        return true;
-    }
-
-    /// <summary>
-    /// Asynchronous counterpart of <see cref="OnEnable"/>, invoked by <see cref="EnableAsync"/>.
-    /// The default implementation simply calls <see cref="OnEnable"/> so existing overrides of the
-    /// sync hook keep working; override this instead for real asynchronous set-up.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>Returns when the enabling the methods was successful.</returns>
-    protected virtual Task<bool> OnEnableAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.FromResult(this.OnEnable());
-    }
-
-    /// <summary>
-    /// This method is called when the module is being initialized and after the
-    /// internal initialization (WebHost/Container) has been completed.
-    /// </summary>
-    protected virtual void OnInit()
-    {
-    }
-
-    /// <summary>
-    /// Asynchronous counterpart of <see cref="OnInit"/>. The default implementation simply calls
-    /// <see cref="OnInit"/>; override this instead for real asynchronous post-initialization work.
+    /// Override this method for post-initialization work.
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes once post-initialization work has finished.</returns>
-    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default)
-    {
-        this.OnInit();
-        return Task.CompletedTask;
-    }
+    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <summary>
-    /// Enables the plugin and adds it to the list of loaded plugins.
+    /// Enables the component and adds it to the list of loaded components.
     /// </summary>
-    /// <param name="plugin">The plugin to be set up.</param>
-    protected void SetUpPlugin(TPlugin plugin)
+    /// <param name="component">The component to be set up.</param>
+    protected void SetUpComponent(TComponent component)
     {
-        if (plugin is null)
-        {
-            throw new ArgumentNullException(nameof(plugin));
-        }
-
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting up plugin: {name}", plugin.Name);
+            this.Logger.LogTrace(" -- Setting up component: {name}", component.Name);
         }
 
         try
         {
-            if (this.IsPluginConflicted(plugin).Any())
-            {
-                this.ConflictedPluginsList.Add(plugin);
-                return;
-            }
-
-            this.LoadedPluginsList.Add(plugin);
+            this.LoadedComponentsList.Add(component);
         }
         catch (Exception e)
         {
-            this.FailedPluginsList.Add(plugin);
+            this.FailedComponentsList.Add(component);
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", plugin.Name, e.Message);
+                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", component.Name, e.Message);
             }
 
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Sets the module service provider on each loaded feature component.
+    /// </summary>
+    protected virtual void SetComponentServiceProviders()
+    {
+        if (this.ServiceProvider is null)
+        {
+            throw new InvalidOperationException("Cannot set service provider in components if service provider is null.");
+        }
+
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace(" -- Setting service provider Components of Module: {name}", this.Name);
+        }
+
+        foreach (var component in this.LoadedComponentsList.ToList())
+        {
+            try
+            {
+                component.SetServiceProvider(this.ServiceProvider);
+            }
+            catch (Exception e)
+            {
+                if (this.Logger.IsEnabled(LogLevel.Error))
+                {
+                    this.Logger.LogError(e, "An exception occurred when setting the service provider of component '{name}': {message}", component.Name, e.Message);
+                }
+
+                this.LoadedComponentsList.Remove(component);
+            }
         }
     }
 }

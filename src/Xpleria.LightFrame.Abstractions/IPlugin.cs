@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 /// <summary>
 /// The interface for an Application Module.
 /// </summary>
-public interface IPlugin : IComponent
+public interface IPlugin : IElement
 {
     /// <summary>
     /// Gets a value indicating whether the plugin is enabled or not.
@@ -22,10 +22,22 @@ public interface IPlugin : IComponent
     bool IsEnabled { get; }
 
     /// <summary>
-    /// Configures the container of the module to which the plugin belongs
+    /// Gets a value indicating whether the plugin can be disabled or not.
+    /// </summary>
+    /// <returns>Returns true if the plugin can be disabled; otherwise, false.</returns>
+    bool CanDisable();
+
+    /// <summary>
+    /// Gets a value indicating whether the plugin can be enabled or not.
+    /// </summary>
+    /// <returns>Returns true if the plugin can be enabled; otherwise, false.</returns>
+    bool CanEnable();
+
+    /// <summary>
+    /// Configures the service collection of the module to which the plugin belongs
     /// by injecting dependencies implemented by the plugin.
     /// </summary>
-    /// <param name="services">The service registry of the container.</param>
+    /// <param name="services">The service registry of the service collection.</param>
     /// <remarks>
     /// This intentionally has no async counterpart: registering services with an
     /// <see cref="IServiceCollection"/> is in-memory descriptor bookkeeping, never I/O, and
@@ -34,31 +46,15 @@ public interface IPlugin : IComponent
     void ConfigureServices(IServiceCollection services);
 
     /// <summary>
-    /// Disables the plugin.
-    /// </summary>
-    /// <returns>Returns true if disabling the plugin was successful.</returns>
-    bool Disable();
-
-    /// <summary>
     /// Asynchronously disables the plugin.
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>Returns true if disabling the plugin was successful.</returns>
     /// <remarks>
-    /// The default implementation invokes <see cref="Disable"/> on a background thread. Plugins
-    /// that release real resources (connections, file handles, background workers) when disabled
+    /// Plugins that release real resources (connections, file handles, background workers) when disabled
     /// should override this member instead.
     /// </remarks>
-    Task<bool> DisableAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.Run(this.Disable, cancellationToken);
-    }
-
-    /// <summary>
-    /// Enables the plugin.
-    /// </summary>
-    /// <returns>Returns true if enabling the plugin was successful.</returns>
-    bool Enable();
+    Task<bool> DisableAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Asynchronously enables the plugin.
@@ -66,13 +62,9 @@ public interface IPlugin : IComponent
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>Returns true if enabling the plugin was successful.</returns>
     /// <remarks>
-    /// The default implementation invokes <see cref="Enable"/> on a background thread. Plugins
-    /// that acquire real resources when enabled should override this member instead.
+    /// Plugins that acquire real resources when enabled should override this member instead.
     /// </remarks>
-    Task<bool> EnableAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.Run(this.Enable, cancellationToken);
-    }
+    Task<bool> EnableAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Initializes the Component.

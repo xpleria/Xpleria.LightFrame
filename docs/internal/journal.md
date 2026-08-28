@@ -51,9 +51,6 @@ This needs a real migration/versioning strategy.
 Some exceptions are logged and swallowed, others logged and rethrown, with no clear policy.  
 This makes it difficult to reason about application safety after failures.
 
-### Synchronous lifecycle
-`Init()`, `Enable()`, and `Disable()` are synchronous. Any module that needs I/O during startup will eventually require async lifecycle hooks.
-
 ---
 
 ## Potential Improvements
@@ -106,7 +103,8 @@ This will make onboarding significantly easier.
 
 ## Completed Tasks
 
-- [x] Eliminated the necessity for Topshelf dependency for console & self-host applications.
+- [x] Removed the necessity for Topshelf dependency for console & self-host applications. This does not implement windows service support, but it does allow the framework to run in console mode without requiring Topshelf.
 - [x] Moved NLog dependencies to optional NuGet packages, allowing users to choose their preferred logging framework.
 - [x] Removed AutoMapper dependency.
 - [x] Refactor `Constants` to eliminate global static state and improve testability.
+- [x] Added async lifecycle hooks (`InitAsync`, `EnableAsync`, `DisableAsync`, `RunAsync`, etc.).

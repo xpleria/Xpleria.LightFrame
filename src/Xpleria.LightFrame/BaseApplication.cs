@@ -30,13 +30,13 @@ using Xpleria.LightFrame.Service;
 /// Initializes a new instance of the <see cref="BaseApplication"/> class
 /// and loads all the modules.
 /// </remarks>
-/// <param name="serviceProvider">The application-wide IoC container.</param>
+/// <param name="serviceProvider">The application-wide IServiceProvider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
 public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : IApplication, IApplicationContext
 {
     // Backs initialization waits with a genuine awaitable, instead of forcing a thread-pool
-    // thread to sit blocked on a ManualResetEvent the way the IApplication/IComponent default
+    // thread to sit blocked on a ManualResetEvent the way the IApplication/IElement default
     // interface implementations would.
     private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -50,7 +50,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public CancellationToken CancellationToken { get; } = applicationStartupConfig.CancellationToken;
 
     /// <inheritdoc/>
-    public virtual IComponentConfig ComponentConfig { get; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
+    public virtual IElementConfig ElementConfig { get; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
 
     /// <inheritdoc/>
     public ComponentType ComponentType => ComponentType.Application;
@@ -125,7 +125,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <param name="componentConfig">The configuration of the component.</param>
     /// <param name="devConfigUpdated">The event triggered when the developer config is updated.</param>
     /// <returns>Returns if the developer config store was updated.</returns>
-    public static bool ConfigureDevConfig(string assemblyQualifiedName, IConfigStore devConfigStore, IComponentConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? devConfigUpdated = null)
+    public static bool ConfigureDevConfig(string assemblyQualifiedName, IConfigStore devConfigStore, IElementConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? devConfigUpdated = null)
     {
         if (assemblyQualifiedName is null || componentConfig is null || devConfigStore is null)
         {
@@ -173,15 +173,15 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Configures the given UserSettingsContainer.
+    /// Configures the given UserSettings store.
     /// </summary>
     /// <param name="assemblyQualifiedName">The assembly qualified name of the component.</param>
-    /// <param name="userSettingsStore">The user settings container.</param>
+    /// <param name="userSettingsStore">The user settings store.</param>
     /// <param name="componentConfig">The configuration of the component.</param>
     /// <param name="userSettingsUpdated">The event triggered when the user settings are updated.</param>
     /// <param name="logger">The logging service.</param>
-    /// <returns>Returns if the user settings container was updated.</returns>
-    public static bool ConfigureUserSettings(string assemblyQualifiedName, IConfigStore userSettingsStore, IComponentConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? userSettingsUpdated = null, ILogger? logger = null)
+    /// <returns>Returns if the user settings store was updated.</returns>
+    public static bool ConfigureUserSettings(string assemblyQualifiedName, IConfigStore userSettingsStore, IElementConfig componentConfig, EventHandler<ConfigUpdatedEventArgs>? userSettingsUpdated = null, ILogger? logger = null)
     {
         if (assemblyQualifiedName is null || componentConfig is null || userSettingsStore is null)
         {
@@ -284,25 +284,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <inheritdoc/>
-    public void Init()
-    {
-        if (!this.TryBeginInit())
-        {
-            return;
-        }
-
-        if (this.TryHandleHelpRequest())
-        {
-            return;
-        }
-
-        // Preserves the original fire-and-forget behaviour: Init() kicks the pipeline off and
-        // returns immediately. Callers that need to know when it's done use WaitForInitialization()
-        // or, on the async path, InitAsync()/WaitForInitializationAsync().
-        Task.Run(() => this.RunInitPipelineAsync(CancellationToken.None));
-    }
-
-    /// <inheritdoc/>
     public async Task InitAsync(CancellationToken cancellationToken = default)
     {
         if (!this.TryBeginInit())
@@ -321,13 +302,13 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <inheritdoc/>
-    public virtual void Notify(string message, NotificationType notificationType)
+    public virtual Task NotifyAsync(string message, NotificationType notificationType)
     {
-        this.Notify(message, notificationType, 0);
+        return this.NotifyAsync(message, notificationType, 0);
     }
 
     /// <inheritdoc/>
-    public virtual void Notify(string message, NotificationType notificationType, int duration)
+    public virtual Task NotifyAsync(string message, NotificationType notificationType, int duration)
     {
         switch (notificationType)
         {
@@ -356,33 +337,17 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
                 break;
         }
-    }
 
-    /// <inheritdoc/>
-    public virtual Task NotifyAsync(string message, NotificationType notificationType)
-    {
-        return this.NotifyAsync(message, notificationType, 0);
-    }
-
-    /// <inheritdoc/>
-    public virtual Task NotifyAsync(string message, NotificationType notificationType, int duration)
-    {
-        this.Notify(message, notificationType, duration);
         return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
-    public void WaitForInitialization()
-    {
-        this.initializationTcs.Task.GetAwaiter().GetResult();
-    }
+    public virtual Task ShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <inheritdoc/>
     public Task WaitForInitializationAsync(CancellationToken cancellationToken = default)
     {
-        return cancellationToken.CanBeCanceled
-            ? this.initializationTcs.Task.WaitAsync(cancellationToken)
-            : this.initializationTcs.Task;
+        return cancellationToken.CanBeCanceled ? this.initializationTcs.Task.WaitAsync(cancellationToken) : this.initializationTcs.Task;
     }
 
     /// <summary>
@@ -474,27 +439,27 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             }
         }
 
-        var assemblyQualifiedName = this.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
+        var assemblyQualifiedName = this.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
         {
-            ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, this.ComponentConfig, this.DevConfig_ConfigUpdated);
+            ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, this.ElementConfig, this.DevConfig_ConfigUpdated);
         }
 
         foreach (var module in this.ScannedModules)
         {
-            assemblyQualifiedName = module.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = module.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, module.ComponentConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, module.ElementConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
         foreach (var plugin in this.ScannedPlugins)
         {
-            assemblyQualifiedName = plugin.ComponentConfig.DevConfig.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = plugin.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, plugin.ComponentConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, plugin.ElementConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
@@ -552,42 +517,31 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             }
         }
 
-        var assemblyQualifiedName = this.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
+        var assemblyQualifiedName = this.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
         {
-            ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, this.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
+            ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, this.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
         }
 
         foreach (var module in this.ScannedModules)
         {
-            assemblyQualifiedName = module.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = module.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, module.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, module.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
         foreach (var plugin in this.ScannedPlugins)
         {
-            assemblyQualifiedName = plugin.ComponentConfig.UserSettings.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = plugin.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, plugin.ComponentConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, plugin.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
         await this.UpdateConfigFileAsync(configFilePath, this.UserSettingsStore).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Initializes the given module.
-    /// </summary>
-    /// <param name="module">The module to be initialized.</param>
-    protected virtual void InitModule(IModule module)
-    {
-        module.Init();
-        module.Enable();
-        this.LoadedModules.Add(module);
     }
 
     /// <summary>
@@ -596,16 +550,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <param name="module">The module to be initialized.</param>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes once the module has been initialized and enabled.</returns>
-    /// <remarks>
-    /// The default implementation delegates to the synchronous <see cref="InitModule"/> so that any
-    /// existing override of it keeps being honoured. Override this member directly (instead of
-    /// <see cref="InitModule"/>) for a genuinely asynchronous, non-blocking module start-up sequence,
-    /// e.g. calling <c>module.InitAsync(cancellationToken)</c> / <c>module.EnableAsync(cancellationToken)</c>.
-    /// </remarks>
-    protected virtual Task InitModuleAsync(IModule module, CancellationToken cancellationToken = default)
+    protected virtual async Task InitModuleAsync(IModule module, CancellationToken cancellationToken = default)
     {
-        this.InitModule(module);
-        return Task.CompletedTask;
+        await module.InitAsync(cancellationToken).ConfigureAwait(false);
+        this.LoadedModules.Add(module);
     }
 
     /// <summary>
@@ -684,7 +632,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Updates the given file with the given Config Container.
+    /// Updates the given file with the given Config Store.
     /// </summary>
     /// <param name="fileName">The path to the config file.</param>
     /// <param name="configStore">The config store object.</param>
@@ -829,7 +777,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Runs the scan-for-modules / show-help guard shared by <see cref="Init"/> and <see cref="InitAsync"/>.
+    /// Runs the scan-for-modules / show-help guard shared by <see cref="InitAsync"/>.
     /// </summary>
     /// <returns><see langword="true"/> if this call should proceed to run the init pipeline; <see langword="false"/> if the application was already initialized.</returns>
     private bool TryBeginInit()

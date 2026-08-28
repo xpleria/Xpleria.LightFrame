@@ -15,9 +15,9 @@ using Xpleria.LightFrame.Service;
 /// <remarks>
 /// Initializes a new instance of the <see cref="ConsoleApplication"/> class.
 /// </remarks>
-/// <param name="container">The application-wide IoC container.</param>
+/// <param name="serviceProvider">The application-wide service provider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public class ConsoleApplication(IServiceProvider container, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(container, applicationStartupConfig, logger)
+public class ConsoleApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(serviceProvider, applicationStartupConfig, logger)
 {
 }

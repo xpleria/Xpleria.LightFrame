@@ -40,7 +40,7 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     {
         var application = app.ApplicationServices.GetService<TApplication>();
         application?.ConfigureApp(app);
-        application?.Init();
+        _ = application?.InitAsync();
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     }
 
     /// <inheritdoc/>
-    protected override IServiceProvider InitApplication(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
+    protected override async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
         var configFolderPath = Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, Constants.GetInstanceFolder(Environment.GetCommandLineArgs()));
         var configFilePath = Path.Combine(configFolderPath, Constants.ApplicationDevConfigFileName);
@@ -100,7 +100,7 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
 
         this.host = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
         this.Application = this.host.Services.GetService<TApplication>();
-        return this.host.Services.GetService<IServiceProvider>() ?? throw new ApplicationException("Could not fetch container.");
+        return this.host.Services.GetService<IServiceProvider>() ?? throw new ApplicationException("Could not fetch the service provider.");
 
         void ConfigureServices(IServiceCollection services)
         {
