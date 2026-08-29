@@ -16,7 +16,7 @@ using Xpleria.LightFrame.Enums;
 /// <summary>
 /// The abstract class for a console component.
 /// </summary>
-public abstract class ConsoleComponent : IComponent
+public abstract class ConsoleComponent : BaseFirstClassElement, IComponent
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ConsoleComponent"/> class.
@@ -25,38 +25,21 @@ public abstract class ConsoleComponent : IComponent
     /// <param name="applicationServiceProvider">The service provider of the application.</param>
     /// <param name="logger">The logging service.</param>
     public ConsoleComponent(string componentName, IServiceProvider applicationServiceProvider, ILogger<ConsoleComponent> logger)
+        : base(componentName, ComponentType.Component)
     {
         if (string.IsNullOrEmpty(componentName))
         {
             throw new ArgumentException("Plugin name cannot be null or empty.", nameof(componentName));
         }
 
-        this.Name = componentName;
         this.ApplicationContext = applicationServiceProvider.GetRequiredService<IApplicationContext>();
         this.Logger = logger;
     }
-
-    /// <inheritdoc/>
-    public ComponentType ComponentType => ComponentType.Component;
-
-    /// <inheritdoc/>
-    public virtual IElementConfig ElementConfig { get; protected set; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
-
-    /// <inheritdoc/>
-    public string Icon { get; set; } = string.Empty;
-
-    /// <inheritdoc/>
-    public string Name { get; }
 
     /// <summary>
     /// Gets the application context that holds the application service provider.
     /// </summary>
     protected IApplicationContext ApplicationContext { get; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the component has been initialized.
-    /// </summary>
-    protected bool IsInitialized { get; set; } = false;
 
     /// <summary>
     /// Gets the logging service.
@@ -74,14 +57,24 @@ public abstract class ConsoleComponent : IComponent
     }
 
     /// <inheritdoc/>
-    public async Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        if (this.IsInitialized)
-        {
-            this.Logger.LogError("Component has already been initialized: {name}", this.Name);
-            return;
-        }
+    public void SetServiceProvider(IServiceProvider serviceProvider) => this.ServiceProvider = serviceProvider;
 
+    /// <inheritdoc/>
+    public sealed override Task InitAsync(CancellationToken cancellationToken = default) => base.InitAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    protected override void OnAlreadyInitialized()
+    {
+        this.Logger.LogError("Component has already been initialized: {name}", this.Name);
+    }
+
+    /// <summary>
+    /// Performs component-specific pre-initialization checks.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the operation.</param>
+    /// <returns>A task that completes once pre-initialization checks have finished.</returns>
+    protected override Task OnBeforeInitAsync(CancellationToken cancellationToken = default)
+    {
         if (this.ServiceProvider is null)
         {
             throw new InvalidOperationException("Cannot init component before setting service provider. Service provider is null.");
@@ -92,20 +85,13 @@ public abstract class ConsoleComponent : IComponent
             this.Logger.LogTrace("Initialising Component: {name}", this.Name);
         }
 
-        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-        this.IsInitialized = true;
+        return Task.CompletedTask;
     }
-
-    /// <inheritdoc/>
-    public void SetServiceProvider(IServiceProvider serviceProvider) => this.ServiceProvider = serviceProvider;
-
-    /// <inheritdoc/>
-    public async Task ShutdownAsync(CancellationToken cancellationToken = default) => await Task.CompletedTask;
 
     /// <summary>
     /// Asynchronously performs component-specific initialization logic.
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes once the component-specific initialization logic has finished.</returns>
-    protected virtual async Task OnInitAsync(CancellationToken cancellationToken) => await Task.CompletedTask;
+    protected override Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

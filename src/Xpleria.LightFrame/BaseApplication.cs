@@ -33,7 +33,8 @@ using Xpleria.LightFrame.Service;
 /// <param name="serviceProvider">The application-wide IServiceProvider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : IApplication, IApplicationContext
+public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
+    : BaseFirstClassElement(applicationStartupConfig.ServiceInfo.Name, ComponentType.Application), IApplication, IApplicationContext
 {
     // Backs initialization waits with a genuine awaitable, instead of forcing a thread-pool
     // thread to sit blocked on a ManualResetEvent the way the IApplication/IElement default
@@ -52,12 +53,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public CancellationToken CancellationToken { get; } = applicationStartupConfig.CancellationToken;
 
     /// <inheritdoc/>
-    public virtual IElementConfig ElementConfig { get; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
-
-    /// <inheritdoc/>
-    public ComponentType ComponentType => ComponentType.Application;
-
-    /// <inheritdoc/>
     public string ConfigFolderPath => Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, this.InstanceFolderName);
 
     /// <inheritdoc/>
@@ -67,16 +62,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public HostingEnvironmentType HostingEnvironment { get; } = applicationStartupConfig.HostingEnvironment;
 
     /// <inheritdoc/>
-    public virtual string Icon { get; protected set; } = string.Empty;
-
-    /// <inheritdoc/>
     public string Instance { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
     public string InstanceFolderName => Constants.GetInstanceFolder(Environment.GetCommandLineArgs());
-
-    /// <inheritdoc/>
-    public virtual string Name { get; protected set; } = applicationStartupConfig.ServiceInfo.Name;
 
     /// <inheritdoc/>
     public IServiceProvider ServiceProvider { get; } = serviceProvider;
@@ -93,11 +82,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// Gets the list of modules that failed to load.
     /// </summary>
     protected IList<IModule> FailedModules { get; } = [];
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the application is initialized.
-    /// </summary>
-    protected bool IsInitialized { get; set; }
 
     /// <summary>
     /// Gets the list of loaded modules.
@@ -286,7 +270,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <inheritdoc/>
-    public async Task InitAsync(CancellationToken cancellationToken = default)
+    public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
     {
         if (!this.TryBeginInit())
         {
@@ -344,7 +328,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <inheritdoc/>
-    public virtual async Task ShutdownAsync(CancellationToken cancellationToken = default)
+    public sealed override async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         foreach (var module in this.LoadedModules.ToList())
         {
@@ -643,14 +627,14 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes once application-specific initialization has finished.</returns>
-    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    protected override Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <summary>
     /// This method is called after loaded modules have been shut down.
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
     /// <returns>A task that completes once application-specific shutdown has finished.</returns>
-    protected virtual Task OnShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    protected override Task OnShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <summary>
     /// Updates the given file with the given Config Store.
@@ -861,7 +845,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             await this.InitConfigAsync().ConfigureAwait(false);
             await this.InitModulesAsync(cancellationToken).ConfigureAwait(false);
             await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-            this.IsInitialized = true;
+            this.CompleteInitialization();
         }
         catch (Exception e)
         {

@@ -16,7 +16,7 @@ using Xpleria.LightFrame.Enums;
 /// <summary>
 /// The non-generic base class for application modules.
 /// </summary>
-public abstract class BaseModule : IModule
+public abstract class BaseModule : BaseFirstClassElement, IModule
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="BaseModule"/> class.
@@ -25,29 +25,16 @@ public abstract class BaseModule : IModule
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
     public BaseModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<BaseModule> logger)
+        : base(moduleName, ComponentType.Module)
     {
         if (string.IsNullOrEmpty(moduleName))
         {
             throw new ArgumentException("Module name cannot be null or empty.", nameof(moduleName));
         }
 
-        this.Name = moduleName;
-
         this.Logger = logger;
         this.ApplicationContext = applicationServiceProvider.GetRequiredService<IApplicationContext>();
     }
-
-    /// <inheritdoc/>
-    public virtual IElementConfig ElementConfig { get; protected set; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
-
-    /// <inheritdoc/>
-    public string Name { get; }
-
-    /// <inheritdoc/>
-    public ComponentType ComponentType => ComponentType.Module;
-
-    /// <inheritdoc/>
-    public virtual string Icon { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
     public virtual OptionSet CommandLineOptions { get; protected set; } = [];
@@ -67,25 +54,11 @@ public abstract class BaseModule : IModule
     /// </summary>
     protected ILogger Logger { get; }
 
-    /// <summary>
-    /// Gets a value indicating whether the module has been initialized.
-    /// </summary>
-    protected bool IsInitialized { get; private set; }
-
-    /// <summary>
-    /// Asynchronously initializes the module.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>A task that completes once the module has finished initializing.</returns>
-    /// <remarks>
-    /// Module base classes that spin up a real host (web, cloud, self-host)
-    /// should override this member to await start-up instead of blocking on a
-    /// <c>ManualResetEvent</c>, which is where the real payoff of going async lives.
-    /// </remarks>
-    public virtual Task InitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
     /// <inheritdoc/>
-    public virtual Task ShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    protected override void OnAlreadyInitialized()
+    {
+        this.Logger.LogError("Module has already been initialized: {name}", this.Name);
+    }
 
     /// <summary>
     /// Adds logging dependency.
@@ -118,16 +91,4 @@ public abstract class BaseModule : IModule
     protected virtual void ConfigureServices(IServiceCollection services)
     {
     }
-
-    /// <summary>
-    /// Marks the module as initialized after the init pipeline succeeds.
-    /// </summary>
-    protected void CompleteInitialization() => this.IsInitialized = true;
-
-    /// <summary>
-    /// Override this method for post-initialization work.
-    /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>A task that completes once post-initialization work has finished.</returns>
-    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

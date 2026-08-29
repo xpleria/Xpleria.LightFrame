@@ -16,7 +16,7 @@ using Xpleria.LightFrame.Enums;
 /// <summary>
 /// The abstract class for a console plugin.
 /// </summary>
-public abstract class ConsolePlugin : IPlugin
+public abstract class ConsolePlugin : BaseElement, IPlugin
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="ConsolePlugin"/> class.
@@ -25,13 +25,13 @@ public abstract class ConsolePlugin : IPlugin
     /// <param name="applicationServiceProvider">The service provider of the application.</param>
     /// <param name="logger">The logging service.</param>
     public ConsolePlugin(string pluginName, IServiceProvider applicationServiceProvider, ILogger<ConsolePlugin> logger)
+        : base(pluginName, ComponentType.Plugin)
     {
         if (string.IsNullOrEmpty(pluginName))
         {
             throw new ArgumentException("Plugin name cannot be null or empty.", nameof(pluginName));
         }
 
-        this.Name = pluginName;
         this.ApplicationContext = applicationServiceProvider.GetRequiredService<IApplicationContext>();
         this.Logger = logger;
     }
@@ -39,27 +39,10 @@ public abstract class ConsolePlugin : IPlugin
     /// <inheritdoc/>
     public virtual bool IsEnabled { get; protected set; }
 
-    /// <inheritdoc/>
-    public virtual IElementConfig ElementConfig { get; protected set; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
-
-    /// <inheritdoc/>
-    public ComponentType ComponentType => ComponentType.Plugin;
-
-    /// <inheritdoc/>
-    public string Icon { get; set; } = string.Empty;
-
-    /// <inheritdoc/>
-    public string Name { get; }
-
     /// <summary>
     /// Gets the application context.
     /// </summary>
     protected IApplicationContext ApplicationContext { get; }
-
-    /// <summary>
-    /// Gets a value indicating whether the plugin has been initialized.
-    /// </summary>
-    protected bool IsInitialized { get; private set; }
 
     /// <summary>
     /// Gets the logging service.
@@ -109,29 +92,6 @@ public abstract class ConsolePlugin : IPlugin
     }
 
     /// <inheritdoc/>
-    public async Task InitAsync(CancellationToken cancellationToken = default)
-    {
-        if (this.IsInitialized)
-        {
-            this.Logger.LogError("Plugin has already been initialized: {name}", this.Name);
-            return;
-        }
-
-        if (this.ServiceProvider is null)
-        {
-            throw new InvalidOperationException("Cannot init plugin before setting service provider. Service provider is null.");
-        }
-
-        if (this.Logger.IsEnabled(LogLevel.Trace))
-        {
-            this.Logger.LogTrace("Initialising Plugin: {name}", this.Name);
-        }
-
-        await this.OnInitAsync(cancellationToken).ConfigureAwait(false);
-        this.IsInitialized = true;
-    }
-
-    /// <inheritdoc/>
     public void SetServiceProvider(IServiceProvider moduleServiceProvider)
     {
         if (this.ServiceProvider is not null)
@@ -140,6 +100,15 @@ public abstract class ConsolePlugin : IPlugin
         }
 
         this.ServiceProvider = moduleServiceProvider;
+    }
+
+    /// <inheritdoc/>
+    public sealed override Task InitAsync(CancellationToken cancellationToken = default) => base.InitAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    protected override void OnAlreadyInitialized()
+    {
+        this.Logger.LogError("Plugin has already been initialized: {name}", this.Name);
     }
 
     /// <summary>
@@ -157,9 +126,22 @@ public abstract class ConsolePlugin : IPlugin
     protected virtual Task<bool> OnEnableAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
 
     /// <summary>
-    /// Override this instead for asynchronous initialization.
+    /// Performs plugin-specific pre-initialization checks.
     /// </summary>
     /// <param name="cancellationToken">A token used to cancel the operation.</param>
-    /// <returns>A task that completes once initialization has finished.</returns>
-    protected virtual Task OnInitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    /// <returns>A task that completes once pre-initialization checks have finished.</returns>
+    protected override Task OnBeforeInitAsync(CancellationToken cancellationToken = default)
+    {
+        if (this.ServiceProvider is null)
+        {
+            throw new InvalidOperationException("Cannot init plugin before setting service provider. Service provider is null.");
+        }
+
+        if (this.Logger.IsEnabled(LogLevel.Trace))
+        {
+            this.Logger.LogTrace("Initialising Plugin: {name}", this.Name);
+        }
+
+        return Task.CompletedTask;
+    }
 }
