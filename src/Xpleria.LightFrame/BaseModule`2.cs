@@ -85,9 +85,11 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.IsInitialized)
         {
-            this.Logger.LogError("Module has already been initialized: {name}", this.Name);
+            this.OnAlreadyInitialized();
             return;
         }
+
+        await this.OnBeforeInitAsync(cancellationToken).ConfigureAwait(false);
 
         this.ConfigureModule();
 
@@ -113,7 +115,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     }
 
     /// <inheritdoc/>
-    public override async Task ShutdownAsync(CancellationToken cancellationToken = default)
+    public sealed override async Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         await base.ShutdownAsync(cancellationToken).ConfigureAwait(false);
 

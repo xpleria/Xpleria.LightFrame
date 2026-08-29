@@ -275,6 +275,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         if (!this.TryBeginInit())
         {
             // Already initialized (or initialization already in flight) - just await completion.
+            this.OnAlreadyInitialized();
             await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -841,6 +842,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     {
         try
         {
+            await this.OnBeforeInitAsync(cancellationToken).ConfigureAwait(false);
             this.InitCommandLineOptions();
             await this.InitConfigAsync().ConfigureAwait(false);
             await this.InitModulesAsync(cancellationToken).ConfigureAwait(false);

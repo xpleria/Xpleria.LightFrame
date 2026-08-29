@@ -63,10 +63,10 @@ public abstract class ConsoleComponent : BaseFirstClassElement, IComponent
     public sealed override Task InitAsync(CancellationToken cancellationToken = default) => base.InitAsync(cancellationToken);
 
     /// <inheritdoc/>
-    protected override void OnAlreadyInitialized()
-    {
-        this.Logger.LogError("Component has already been initialized: {name}", this.Name);
-    }
+    public sealed override Task ShutdownAsync(CancellationToken cancellationToken = default) => base.ShutdownAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    protected override void OnAlreadyInitialized() => this.Logger.LogError("Component has already been initialized: {name}", this.Name);
 
     /// <summary>
     /// Performs component-specific pre-initialization checks.
