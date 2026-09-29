@@ -106,5 +106,8 @@ This will make onboarding significantly easier.
 - [x] Removed the necessity for Topshelf dependency for console & self-host applications. This does not implement windows service support, but it does allow the framework to run in console mode without requiring Topshelf.
 - [x] Moved NLog dependencies to optional NuGet packages, allowing users to choose their preferred logging framework.
 - [x] Removed AutoMapper dependency.
-- [x] Refactor `Constants` to eliminate global static state and improve testability.
+- [ ] Refactor `Constants` to eliminate global static state and improve testability — **not done yet**:
+  `Constants` is still a `static class` backed by `ConstantsConfig` with first-call-wins
+  `Initialize`. Tracked in the upgrade plan (Level 3, Phase 3: mark `[Obsolete]`, move layout to the
+  `Configuration` package). Fix this claim in the journal, not the plan.
 - [x] Added async lifecycle hooks (`InitAsync`, `EnableAsync`, `DisableAsync`, `RunAsync`, etc.).

@@ -87,12 +87,12 @@ public static class DefaultConfiguration
         ScanRegistrations<IModule>(services, Constants.ModulesFolderPath);
         ScanRegistrations<IComponent>(services, Constants.ModulesFolderPath);
 
-        if (!Directory.Exists(Constants.PluginsFolderPath))
+        // Do not return early here: a missing Modules/Plugins folder must not skip the
+        // per-module scan below.
+        if (Directory.Exists(Constants.PluginsFolderPath))
         {
-            return;
+            ScanRegistrations<IPlugin>(services, Constants.PluginsFolderPath);
         }
-
-        ScanRegistrations<IPlugin>(services, Constants.PluginsFolderPath);
 
         // 3. Modules/{module_name} & Modules/{module_name}/{plugin_name}
         // [Dependencies: Modules/{module_name}/Dependencies & Modules/{module_name}/{plugin_name}/Dependencies]
@@ -101,7 +101,11 @@ public static class DefaultConfiguration
         {
             ScanRegistrations<IModule>(services, moduleFolder);
             ScanRegistrations<IComponent>(services, moduleFolder);
-            var pluginFolders = Directory.GetDirectories(moduleFolder).Where(f => f != Constants.DependenciesFolderName); // Modules/{module_name}/{plugin_name}
+
+            // Compare the leaf folder name: GetDirectories returns full paths, so comparing the
+            // full path to the bare "Dependencies" name never matched and the folder was scanned.
+            var pluginFolders = Directory.GetDirectories(moduleFolder)
+                .Where(f => !Path.GetFileName(f).Equals(Constants.DependenciesFolderName, StringComparison.OrdinalIgnoreCase));
             foreach (var pluginFolder in pluginFolders)
             {
                 ScanRegistrations<IPlugin>(services, pluginFolder);

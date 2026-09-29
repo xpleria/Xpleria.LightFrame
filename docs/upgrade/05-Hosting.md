@@ -65,7 +65,7 @@ adds an `OptionSet` `--topshelf-args`.
   `AddSystemd` give you DI, configuration, logging, background services, health checks, graceful
   shutdown, and platform service integration for free.
 - ❌ **Single-instance is not atomic.** Process-name counting has false positives (renamed/other
-  processes) and race conditions; use a named `Mutex`/`Semaphore`.
+  processes) and race conditions; use a per-instance file lock (see 5.2).
 - ❌ Constructor `new()` service creation bypasses DI.
 - ❌ Topshelf is a deprecated fork of the generic host's Windows-service support — keep it only
   as an `[Obsolete]` compat package.
@@ -90,26 +90,72 @@ var host = builder.Build();
 await host.RunAsync();
 ```
 
-**Single-instance with a mutex (correct):**
+**Single-instance (corrected again).** The `Mutex` version was wrong (`WaitOne(0)` always re-succeeds
+on the creating thread; `Mutex` is thread-affine across `await`; `Global\` needs privileges). The
+`Semaphore` fallback was also wrong: **named `Semaphore` is Windows-only** — on Linux/macOS
+`new Semaphore(1, 1, name)` throws `PlatformNotSupportedException`, so it is not portable. Use a
+**file lock**, and get its two details right:
 
 ```csharp
-using var mutex = new Mutex(initiallyOwned: true, @"Global\Xpleria.LightFrame.MyApp");
-if (!mutex.WaitOne(TimeSpan.Zero)) { Console.Error.WriteLine("Another instance is already running."); return; }
-await host.RunAsync();
+// 1. The lock must be PER-INSTANCE (-i/--instance) and in a WRITABLE, machine-scoped location.
+//    AppContext.BaseDirectory is wrong on both counts: it blocks distinct instances and can be
+//    read-only for a Windows service.
+var instance = Constants.GetInstance(Environment.GetCommandLineArgs());   // or IConfiguration["instance"]
+var lockDir = Path.Combine(Path.GetTempPath(), "Xpleria.LightFrame");     // or %LOCALAPPDATA% / /var/run
+Directory.CreateDirectory(lockDir);
+var lockPath = Path.Combine(lockDir, $"{AppName}.{instance}.lock");
+
+// 2. FileShare.None is the atomic guard and is portable (file locks work on Windows and Unix).
+FileStream lockFile;
+try
+{
+    lockFile = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
+                              bufferSize: 1, FileOptions.DeleteOnClose);
+}
+catch (IOException)
+{
+    Console.Error.WriteLine($"Another '{instance}' instance is already running.");
+    return;
+}
+
+using (lockFile) { await host.RunAsync(); }   // released (and, with DeleteOnClose, removed) on exit
 ```
 
-**Background work** via `BackgroundService` replaces the custom service wait:
+If you specifically need a Windows-only named object, the `createdNew` overload is mandatory — but
+prefer the file lock for one portable code path:
 
 ```csharp
-public sealed class ApplicationHostedService : BackgroundService
+using var mutex = new Mutex(initiallyOwned: true, name, out bool createdNew);
+if (!createdNew) { Console.Error.WriteLine("Another instance is already running."); return; }
+```
+
+**Background work** via `IHostedService` — and **`StartAsync`, not `BackgroundService.ExecuteAsync`**,
+so readiness is deterministic:
+
+```csharp
+public sealed class ApplicationHostedService(IApplication application) : IHostedService
 {
-    private readonly IApplication _application;
-    public ApplicationHostedService(IApplication application) => _application = application;
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    { await _application.InitAsync(stoppingToken); await Task.Delay(Timeout.Infinite, stoppingToken); }
-    public override async Task StopAsync(CancellationToken ct) { await _application.ShutdownAsync(ct); await base.StopAsync(ct); }
+    // The host awaits StartAsync before it reports "started". Returning from it means the
+    // application is genuinely initialized — unlike BackgroundService.ExecuteAsync, which runs
+    // fire-and-forget and would let the host report ready before InitAsync completes.
+    public Task StartAsync(CancellationToken stoppingToken) => application.InitAsync(stoppingToken);
+
+    public Task StopAsync(CancellationToken cancellationToken) => application.ShutdownAsync(cancellationToken);
 }
 ```
+
+> **Deadlock risk — test it explicitly.** Because `StartAsync` is awaited *before* the web server
+> starts, any module whose `InitAsync` awaits something that only happens once the HTTP/host server
+> is listening (a self-call to its own endpoint, a SignalR client callback, a health probe) will
+> deadlock the whole host. This ordering is deliberate, so it must be covered by a test: start the
+> host with a module that blocks on the server, and assert it either starts or fails fast with a
+> clear error. If a module genuinely needs the server first, split its init into a `StartAsync` part
+> (pre-server) and a `IHostedService`-ordered part (post-server) rather than blocking `StartAsync`.
+
+> The earlier draft used `BackgroundService` and initialized inside `ExecuteAsync`, which does **not**
+> block host startup — `StartAsync` would return immediately and the host would signal readiness
+> before `InitAsync` ran. Implement `IHostedService.StartAsync` for deterministic readiness; use
+> `BackgroundService` only for genuinely long-running work that is not a readiness gate.
 
 **SelfHost/Cloud (levels 6)** follow the same pattern: `Host.CreateApplicationBuilder()` +
 `ConfigureWebHostDefaults` (for `SelfHost`/`Cloud` they already use `Host.CreateDefaultBuilder`/
@@ -127,11 +173,13 @@ and point consumers to `AddWindowsService()`.
    `.Systemd`) and `Microsoft.Extensions.Diagnostics.HealthChecks` (Level 7).
 2. Rewrite `ServiceFactory.Run/RunAsync` bodies to build a generic host; the public signatures
    stay as shims so existing `Program.cs` calls keep working during migration.
-3. Replace `ServiceStartupCoordinator.EnsureSingleInstance` with a named mutex.
+3. Replace `ServiceStartupCoordinator.EnsureSingleInstance` with a **per-instance file lock** in a
+   writable machine-scoped directory — not a `Mutex`/`Semaphore` held across `await` (see 5.2).
 4. Fold `ServiceSignalRegistrar`/`ServiceLifecycleRunner` into the host's built-in shutdown
    (host handles Ctrl+C/SIGTERM/service stop).
-5. Make `GenericService<...>` a thin adapter over `IHostedService` (or replace with
-   `BackgroundService`), resolving `TApplication` from DI, not `new()`.
+5. Make `GenericService<...>` a thin adapter over `IHostedService` — implemented via
+   `IHostedService.StartAsync`/`StopAsync` so readiness is deterministic — resolving `TApplication`
+   from DI, not `new()`.
 6. Mark Topshelf packages `[Obsolete]`.
 
 ---
@@ -140,7 +188,10 @@ and point consumers to `AddWindowsService()`.
 
 - [ ] Console + Windows-service + systemd kinds all run off one generic-host path.
 - [ ] Ctrl+C / OS-signal / service-stop triggers graceful `ShutdownAsync` and host stop.
-- [ ] A second process instance is rejected atomically by the named mutex.
+- [ ] A second process instance is rejected atomically by the per-instance file lock; a *different*
+      `-i/--instance` is allowed to start.
+- [ ] The app's init gate uses `IHostedService.StartAsync`; the host does not report ready before
+      `InitAsync` completes; a module that needs the server first is covered by a deadlock test.
 - [ ] `AddWindowsService` / `AddSystemd` packages build for net8.0;net10.0.
 - [ ] Topshelf packages `[Obsolete]` warn with a migration pointer.
 - [ ] `_ = await host.RunAsync()` and graceful `StopAsync` verified with health checks (Level 7).

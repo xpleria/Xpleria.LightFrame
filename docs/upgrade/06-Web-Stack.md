@@ -95,12 +95,32 @@ carry over unchanged — only the `IApplicationBuilder`-taking overloads are ret
 Swap `AddNewtonsoftJsonProtocol` for the default `System.Text.Json` protocol (it's the SignalR
 default when you call `.AddSignalR()` — just **drop** the `.AddNewtonsoftJsonProtocol` call and
 the `SignalR.Protocols.NewtonsoftJson` reference). Configure the JSON hub options explicitly to
-keep the existing contract (string-enums, ignore-null, UTC):
+keep the existing contract (named enums, ignore-null, UTC):
 
 ```csharp
 services.AddSignalR(o => o.EnableDetailedErrors = enableDebugging)
-    .AddJsonProtocol(o => o.PayloadSerializerOptions.Configure(new JsonHubProtocolOptions()));
+    .AddJsonProtocol(o =>
+    {
+        o.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        o.PayloadSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+        o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        // STJ writes DateTime as ISO-8601 UTC; on read, normalize Kind to Utc explicitly
+        // (Newtonsoft's DateTimeZoneHandling.Utc has no direct STJ equivalent).
+    });
 ```
+
+> The earlier draft's
+> `AddJsonProtocol(o => o.PayloadSerializerOptions.Configure(new JsonHubProtocolOptions()))` was
+> nonsensical (passing hub options into serializer options). Use the property assignments above.
+
+> **Wire-format change → TypeScript client impact.** Newtonsoft and STJ differ in observable ways:
+> STJ's default is case-insensitive property matching but **PascalCase** on the wire unless you set
+> `CamelCase` (Newtonsoft here was configured camelCase + `StringEnumConverter` + ignore-null + UTC),
+> and `Newtonsoft` allowed some constructs STJ rejects (e.g. non-string dictionary keys, trailing
+> commas). Switching protocols can therefore break the matching TypeScript client (`LogHub`,
+> `NotificationHub`, `SettingsHub` methods and the settings payload). Treat "TS client compatibility"
+> as an explicit deliverable: diff the serialized payloads before/after, pin the options to reproduce
+> the old contract exactly, and ship a coordinated TS client update (see Level 10).
 
 Remove `Xpleria.LightFrame.NewtonsoftJson` from the Web package; keep it only as an opt-in compat
 extension (Level 3).
@@ -117,7 +137,16 @@ hand-rolled static-file plumbing. Keep `ConfigureSpaIndex`/SPA-fallback semantic
 
 `SettingsHub`/`WebApplication` should read settings through `IOptionsMonitor<TSettings>` from the
 `Configuration` package, and push `SettingsUpdated` on monitor change instead of the legacy store
-`Task.Run` fan-out.
+`Task.Run` fan-out. `UpdateSettings` must go through the new **write path** (Level 3.2.7) — merge
+(no `PopulateObject`) → atomic file write → file watcher → `IOptionsMonitor` → re-broadcast — and
+`GetSchemaList()` must serve schemas from the new `IComponentConfig` metadata, not the legacy
+embedded-resource lookup.
+
+> **This is a TypeScript client contract.** `SettingsHub` is called by the frontend, so the method
+> name, its `(fullyQualifiedName, settingsString)` signature, the partial-update semantics, and the
+> `SettingsUpdated`/schema payloads are all wire contracts. Decide and document whether they stay
+> byte-compatible; if `UpdateSettings` moves from `PopulateObject`-merge to full-replace, the TS
+> client must send complete objects. Add a "TS client compatibility" check to the Level 6 gate.
 
 ---
 
@@ -126,10 +155,12 @@ hand-rolled static-file plumbing. Keep `ConfigureSpaIndex`/SPA-fallback semantic
 1. Switch `WebModule`/`SelfHostModule`/`CloudModule` composition from `IApplicationBuilder` to
    a `WebApplication` passed to `ConfigureAppInternal`.
 2. Remove `.AddNewtonsoftJsonProtocol()` + `SignalR.Protocols.NewtonsoftJson`; let SignalR use its
-   `System.Text.Json` default; re-add explicit JSON options to preserve the wire contract.
+   `System.Text.Json` default; re-add explicit JSON options (see 6.2.B) to preserve the wire
+   contract, and verify against the TypeScript client.
 3. Replace `UseStaticFiles` with `MapStaticAssets` (verify `index.html` fallback and `WebRoot`
    assets still resolve).
-4. `SettingsHub`/`WebApplication` adapt to `IOptionsMonitor<TSettings>` (Level 3).
+4. `SettingsHub`/`WebApplication` adapt to `IOptionsMonitor<TSettings>` and the Level 3.2.7 write
+   path (merge → atomic write → monitor → push); `GetSchemaList()` reads from `IComponentConfig`.
 5. Keep `AddFrameworkHubs` + `SignalRMapping<THub>` (unchanged — they target `IEndpointRouteBuilder`).
 
 ---
@@ -138,6 +169,11 @@ hand-rolled static-file plumbing. Keep `ConfigureSpaIndex`/SPA-fallback semantic
 
 - [ ] WebModule builds against `Microsoft.Extensions.Hosting`; no `IApplicationBuilder`-only path.
 - [ ] No `NewtonsoftJson` SignalR protocol / package reference in the Web stack.
+- [ ] `AddJsonProtocol` options reproduce the old payload contract (camelCase, named enums,
+      ignore-null, UTC) — verified by diffing serialized payloads.
+- [ ] **TS client compatibility** verified: hub method names/signatures and the settings
+      payload/schema shapes still match the matching TypeScript client.
+- [ ] `SettingsHub.UpdateSettings` uses the documented merge semantics and the Level 3 write path.
 - [ ] Hubs (`framework/log-hub`, `framework/notification-hub`, `framework/settings-hub`) reachable.
 - [ ] SPA index fallback works; `MapStaticAssets` serves the `WebRoot`/embedded assets.
 - [ ] Existing `MvcRouteMapping`/`SignalRMapping` consumer code still compiles.

@@ -134,6 +134,15 @@ public interface IComponentConfig
     Type SettingsType { get; }          // strongly-typed settings POCO
     object CreateDefaultInstance();
     ConfigFileFormat Format { get; }
+    bool ReloadOnChange { get; }        // true => IOptionsMonitor; false => IOptions<T> snapshot
+    bool UserEditable { get; }          // may the SettingsHub write this? default false (3.2.7)
+}
+
+// Typed form used by the reflection-free registration path (3.2.4(a)).
+public interface IComponentConfig<TSettings> : IComponentConfig
+    where TSettings : class, new()
+{
+    new TSettings CreateDefaultInstance();
 }
 ```
 
@@ -146,78 +155,164 @@ public sealed class UserSettings
     public string Language { get; set; } = "en-US";
 }
 
-public sealed class UserSettingsConfig : IComponentConfig
+public sealed class UserSettingsConfig : IComponentConfig<UserSettings>
 {
     public string RelativePath => "user/user-settings";
     public string SectionName   => "UserSettings";
     public Type SettingsType    => typeof(UserSettings);
-    public object CreateDefaultInstance() => new UserSettings();
+    public UserSettings CreateDefaultInstance() => new();
+    object IComponentConfig.CreateDefaultInstance() => this.CreateDefaultInstance();
     public ConfigFileFormat Format => ConfigFileFormat.Json;
+    public bool ReloadOnChange => true;   // browser edits should take effect live
+    public bool UserEditable => true;     // this is a user-settings section the hub may write
 }
 ```
 
-### 3.2.3 File lifecycle manager (create / quarantine / regenerate)
+### 3.2.3 File lifecycle manager (create / quarantine / regenerate — per section)
 
-Replaces the ad-hoc missing-file/corrupt handling with the spec's create–validate–quarantine–regenerate:
+Replaces the ad-hoc missing-file/corrupt handling with the spec's create–validate–quarantine–regenerate,
+but **per section, not per file** — because several components may share one file (3.2.8).
 
-1. Resolve `RootPath/RelativePath`; create the directory.
-2. If the file is missing → write defaults.
-3. If it fails to deserialize → move to `{path}.bad.{ext}` (overwrite) → write defaults.
+1. Resolve `RootPath/RelativePath` **once per distinct path**; create the directory.
+2. If the file is missing → write defaults **for every component that owns that path** (each merging
+   its own top-level section).
+3. Validate **each owner's section independently**: parse the document once, then try to bind each
+   component's `SectionName` → `SettingsType`. Only the sections that fail are repaired.
+4. If the whole file is unparseable (not valid JSON/YAML at all), quarantine the whole file to
+   `{path}.bad.{ext}` (preserving *all* data for manual recovery) and regenerate every section.
+5. If only *some* sections are corrupt: quarantine a copy to `.bad.{ext}` **and merge** — rebuild the
+   document from the good sections, replacing only the failing ones with defaults. **Never write a
+   file that drops sections that were valid.**
 
 ```csharp
 public sealed class ConfigLifecycleManager
 {
     private readonly IConfigRoot _root;
-    private readonly JsonSerializerOptions _json = new()
-        { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public string EnsureValidConfigFile(IComponentConfig component)
+    // One call per DISTINCT relative path, with every component that shares it.
+    public string EnsureValidConfigFile(IReadOnlyList<IComponentConfig> owners)
     {
-        var path = System.IO.Path.Combine(_root.RootPath, component.RelativePath);
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        if (!File.Exists(path)) { WriteDefaults(path, component); return path; }
-        if (!TryDeserialize(path, component.SettingsType, component.Format))
+        var component = owners[0];
+        var path = Path.Combine(_root.RootPath, component.RelativePath + Extension(component.Format));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        if (!File.Exists(path)) { WriteDefaults(path, owners); return path; }
+
+        var doc = TryParse(path, component.Format);          // JsonNode / YAML root; null if unparseable
+        if (doc is null)
         {
-            File.Move(path, path + ".bad" + Extension(component.Format), overwrite: true);
-            WriteDefaults(path, component);
+            File.Move(path, path + ".bad" + Extension(component.Format), overwrite: true); // whole file bad
+            WriteDefaults(path, owners);
+            return path;
         }
+
+        var repaired = false;
+        foreach (var owner in owners)                        // per-section validation
+        {
+            if (TryBindSection(doc, owner)) { continue; }
+
+            // Preserve everything else: quarantine a copy, then replace ONLY this section.
+            File.Copy(path, path + ".bad" + Extension(owner.Format), overwrite: true);
+            WriteDefaultSection(doc, owner);                 // e.g. doc[owner.SectionName] = defaults
+            repaired = true;
+        }
+
+        if (repaired) { WriteAtomic(path, doc, component.Format); }
         return path;
     }
 
-    private bool TryDeserialize(string p, Type t, ConfigFileFormat f) { /* STJ/YamlDotNet */ }
-    private void WriteDefaults(string p, IComponentConfig c)
-        => File.WriteAllText(p, Serialize(c.CreateDefaultInstance(), c.SettingsType, c.Format));
+    // … TryParse / TryBindSection / WriteDefaultSection / WriteDefaults(merges all sections) / WriteAtomic
 }
 ```
 
-> **Correction to the earlier version of this doc:** it shipped this class with
-> `throw new NotImplementedException("Add YamlDotNet package...")` bodies. Those are not real;
-> wire them to actual `System.Text.Json` (JSON) and `YamlDotNet 18.1.0` (YAML) before shipping.
+> The earlier draft's `EnsureValidConfigFile(IComponentConfig)` validated with a single `SettingsType`
+> and, on failure, moved the whole file aside and rewrote defaults — which would **delete every other
+> component's section in the same file**. Validation and repair are per-section; the whole-file
+> quarantine is the fallback only when the document itself cannot be parsed. Wire the real bodies to
+> `System.Text.Json` (JSON) and `YamlDotNet 18.1.0` (YAML) before shipping — no `NotImplementedException`
+> stubs.
 
-### 3.2.4 Load → bind to `IOptions`
+### 3.2.4 Load → add files to `IConfiguration`, then bind to `IOptions`
 
-After the lifecycle manager guarantees a valid file, load it into `IConfiguration` and bind:
+> **Corrections to the earlier draft.** `services.BuildServiceProvider()` mid-startup is an
+> anti-pattern (it builds a *second* container, duplicates singletons, and disposes them
+> independently of the host). And `AddOptions(Type)` is **not a real API** — `AddOptions` is
+> generic (`AddOptions<TSettings>()`), so binding by a runtime `Type` needs either a generic helper or
+> reflection. Also: **`IConfiguration` is built before the DI container**, so the config root and
+> the component-config list must be obtainable without resolving from a provider.
+
+**Where the root comes from:** `builder.Configuration["config-root"]` (CLI / env / appsettings) —
+not from DI. `IConfigRoot` may *also* be registered as a singleton for consumers, but the lifecycle
+manager needs the value before the container is built.
+
+**(a) Preferred — typed, reflection-free.** Give components a generic registration helper that both
+publishes the metadata and wires the typed binding (extend `IComponentConfig` to
+`IComponentConfig<TSettings>`):
 
 ```csharp
-// in host startup, after registering IConfigRoot + all IComponentConfig singletons:
-using var interim = services.BuildServiceProvider();
-var root = interim.GetRequiredService<IConfigRoot>();
-var lifecycle = new ConfigLifecycleManager(root);
-
-foreach (var component in interim.GetServices<IComponentConfig>())
+public static IServiceCollection AddComponentConfig<TSettings>(
+    this IServiceCollection services, IComponentConfig<TSettings> cfg)
+    where TSettings : class, new()
 {
-    var path = lifecycle.EnsureValidConfigFile(component);
-    builder.Configuration.AddJsonFile(path, optional: false, reloadOnChange: true); // or AddYamlFile
-    builder.Services.AddOptions(component.SettingsType)
-        .Bind(builder.Configuration.GetSection(component.SectionName))
+    services.AddSingleton<IComponentConfig>(cfg);
+    services.AddOptions<TSettings>()
+        .BindConfiguration(cfg.SectionName)      // Microsoft.Extensions.Options.ConfigurationExtensions
         .ValidateDataAnnotations()
         .ValidateOnStart();
+    return services;
 }
 ```
 
-- **Static** consumers use `IOptions<TSettings>`.
-- **Runtime-reload** consumers use `IOptionsMonitor<TSettings>` / `IOptionsSnapshot<TSettings>`
-  (driven by `reloadOnChange: true`).
+**(b) If components expose only non-generic `IComponentConfig`**, enumerate the **descriptors** off
+the `IServiceCollection` (do not build a provider) and bind by reflection:
+
+```csharp
+// Enumerate BEFORE building the host — inspect descriptors, never resolve.
+// (Under 3.2.9(a) this includes module-declared configs, because they are registered at host level.)
+var configs = builder.Services
+    .Where(d => d.ServiceType == typeof(IComponentConfig))
+    .Select(d => d.ImplementationInstance as IComponentConfig)
+    .Where(c => c is not null)
+    .Cast<IComponentConfig>()
+    .ToList();
+
+var root = new ConfigRoot(builder.Configuration["config-root"]!);
+var lifecycle = new ConfigLifecycleManager(root);
+
+// Group by distinct relative path: one file may carry several components' sections (3.2.8).
+foreach (var group in configs.GroupBy(c => c.RelativePath, StringComparer.OrdinalIgnoreCase))
+{
+    var owners = group.ToList();
+    var path = lifecycle.EnsureValidConfigFile(owners);     // per-section validate/repair
+    builder.Configuration.AddJsonFile(path, optional: false, reloadOnChange: owners.Any(o => o.ReloadOnChange));
+    foreach (var component in owners)
+    {
+        BindByType(builder.Services, component.SettingsType, builder.Configuration.GetSection(component.SectionName));
+    }
+}
+
+// `AddOptions(Type)` does not exist; the generic Configure<TSettings>(IConfiguration) overload does.
+static void BindByType(IServiceCollection services, Type settingsType, IConfigurationSection section)
+{
+    var method = typeof(OptionsConfigurationServiceCollectionExtensions)
+        .GetMethods()
+        .Single(m => m.Name == nameof(OptionsConfigurationServiceCollectionExtensions.Configure)
+                     && m.IsGenericMethodDefinition
+                     && m.GetParameters() is [{ ParameterType: var s }, { ParameterType: var c }]
+                     && s == typeof(IServiceCollection) && c == typeof(IConfiguration))
+        .MakeGenericMethod(settingsType);
+    method.Invoke(null, [services, section]);
+}
+```
+
+> The reflection in (b) is **not trim/AOT-safe**; prefer (a) when you control the settings type.
+
+**Binding semantics (unchanged, and worth stating):**
+
+- **Static** consumers use `IOptions<TSettings>` — a singleton snapshot, no reload.
+- **Runtime-reload** consumers use `IOptionsMonitor<TSettings>` (change notifications) or
+  `IOptionsSnapshot<TSettings>` (per-scope recompute) — both require `reloadOnChange: true` on the
+  provider for that file. A component that sets `ReloadOnChange = false` must use `IOptions<T>`.
 
 ### 3.2.5 YAML support (optional)
 
@@ -227,33 +322,207 @@ light.
 
 ### 3.2.6 CLI (`System.CommandLine` replaces `Mono.Options`)
 
-The config-root flag moves to `System.CommandLine 2.0.12`:
+The config-root flag moves to `System.CommandLine 2.0.x`. **Note the 2.0 API:** since the betas,
+`SetHandler` → `SetAction`, `AddOption` → `Options.Add`, and value lookup is
+`parseResult.GetValue(option)` (the older `GetValueForOption`/`GetValueForArgument` are gone):
 
 ```csharp
 var configRoot = new Option<string>("--config-root") { Description = "Config root folder" };
 var rootCommand = new RootCommand("LightFrame application");
-rootCommand.AddOption(configRoot);
-rootCommand.SetHandler(ctx => { /* set builder.Configuration["ConfigRoot"] = ctx.ParseResult.GetValueForOption(configRoot); */ }, configRoot);
+rootCommand.Options.Add(configRoot);
+rootCommand.SetAction(parseResult =>
+{
+    // e.g. builder.Configuration["config-root"] = parseResult.GetValue(configRoot);
+});
 ```
+
+### 3.2.7 The write path (how UI edits get written back) and schemas
+
+The earlier draft described only *reading* config. The headline feature — "dual JSON config with
+hot reload" edited from the browser — needs an explicit **write path**, and the `SettingsHub`
+mechanism it replaces has two pieces the target must not silently drop: **embedded JSON schemas**
+and **partial updates**.
+
+**Today** (`SettingsHub.UpdateSettings`): the browser sends `(fullyQualifiedName, settingsString)`;
+the hub does `store.List[key].UpdateConfig(settingsString)`, which calls
+`JsonConvert.PopulateObject(settingsString, this)` — a **merge into the existing object** — then
+fires `ConfigUpdated` on a fire-and-forget `Task.Run` that rewrites the whole file. `GetSchemaList()`
+returns each config's embedded JSON-schema text so the UI can render a form.
+
+**Target** — decide and write down all three:
+
+1. **Partial update semantics (`PopulateObject` replacement).** System.Text.Json has **no
+   `PopulateObject`**. To keep the "merge only the fields the browser sent" behavior you must pick
+   one and implement it, **with explicit array and null rules**:
+   - (recommended) **`JsonNode` merge** — deserialize the incoming payload to a `JsonNode`, deep-merge
+     it into a `JsonNode` of the current file, then write the merged result.
+   - or **full replace** — `JsonSerializer.Deserialize<TSettings>(payload)` and write the whole POCO.
+     Simpler, but the browser must send a complete object, and default values for omitted fields are
+     lost. If you choose this, say so — it is a wire-contract change.
+
+   **Merge semantics (must be written down — the naive "deep merge" is ambiguous):**
+   - **Objects:** merge recursively by property name; a property absent from the payload keeps its
+     current value.
+   - **Arrays:** **replace the whole array** with the payload's array. This matches Newtonsoft's
+     `PopulateObject` behavior (it does not concatenate or element-merge) and is what the TS client
+     expects today. Do *not* index-merge.
+   - **`null`:** the legacy config used `NullValueHandling.Ignore`, so `PopulateObject` **ignored**
+     nulls and kept the existing value. Mirror that — `null` in the payload is a **no-op**, not a
+     "set to null / delete". If a client needs to clear a value it must send the type's empty/default
+     value (or you introduce an explicit delete op, which is a wire-contract change).
+   - **Missing root:** an empty/`{}` payload is a no-op.
+   - **Type mismatch:** payload type incompatible with the settings property → reject the whole update
+     (do not partially apply) and return a structured error to the hub.
+2. **Schemas.** Keep `Schema` first-class: `IComponentConfig` should also expose the schema source
+   (embedded resource or generated), and `SettingsHub.GetSchemaList()` should serve it from the new
+   metadata instead of the legacy `JsonConfig` embedded-resource lookup. Decide whether schemas are
+   hand-authored (as today) or generated from the settings POCO (e.g. `JsonSchemaExporter`, .NET 9+)
+   — the generated route removes the embedded-resource plumbing but changes schema fidelity.
+3. **Write-back and reload.** Browser edits must land in the file the host watches:
+   - write via the same `ConfigLifecycleManager` (atomic replace: temp file + `File.Move(overwrite)`),
+   - with `reloadOnChange: true` the file watcher then raises `IOptionsMonitor.OnChange`, and the
+     `SettingsHub` re-broadcasts `SettingsUpdated` — replacing the `Task.Run` fan-out,
+   - never rewrite the file on the raw `Task.Run` path (unobserved exceptions; 3.1.3).
+   The hub write path therefore becomes: `UpdateSettings` → merge (step 1) → atomic write → file
+   watcher → `IOptionsMonitor` → push. This is the concrete answer to "how do UI edits get written
+   back."
+4. **Whitelist of UI-editable components.** The hub must only accept writes for components that opt
+   in — never for arbitrary keys. Today `SettingsHub.UpdateSettings` only touches
+   `UserSettingsStore`, so dev config is implicitly safe; a unified metadata type loses that
+   guarantee. Add an explicit flag (`bool UserEditable` on `IComponentConfig`, or a separate
+   `IUserSettingsConfig`) and have the hub reject unknown names, unknown sections, and any component
+   whose flag is false. Being on the write path is a privilege; default it **off** and opt in per
+   component. This also closes the "browser edits a dev-config section" hole.
+
+### 3.2.8 Multiple components on the same relative path (merge)
+
+`.NET-Config-System.md` §1 says: *"Same relative paths multiple components or modules, these then
+get merged via a smart mechanism."* The earlier draft's `IComponentConfig` + per-component
+`AddJsonFile` loop **ignores this** — two components declaring `RelativePath = "user/user-settings"`
+would register the same file twice, and their `SectionName`s would simply coexist as disjoint
+sections rather than being merged.
+
+Decide the behavior explicitly. Recommendation: keep the file single and let **`SectionName` be the
+merge boundary** — N components may share one file, each owning its own top-level section; the
+lifecycle manager creates/repairs the file **once per distinct relative path** (deduplicate by
+resolved absolute path before writing), and each component binds its own section. If two components
+declare the *same* `(RelativePath, SectionName)`, that is a conflict: fail fast at startup with a
+clear message rather than last-writer-wins. If instead you intend same-relative-path to mean
+"merge these POCOs into one section," specify the merge precedence (registration order) — but the
+section-per-component model is simpler and matches the Options pattern.
+
+### 3.2.9 Module-owned config vs per-module DI isolation (the bridge)
+
+**The conflict.** 3.2.4 enumerates `IComponentConfig` from `builder.Services` descriptors *before* the
+host is built. But modules and plugins register their services inside their **own module-scoped**
+`ServiceCollection` (Level 2.2.B deliberately preserves that isolation), and that happens during the
+module's `InitAsync` — *after* the host is built and after `IConfiguration` already exists. So:
+
+- an `IComponentConfig` added by a module's `ConfigureServices` **never appears** in the host's
+  descriptors, and its file is never created/bound;
+- options bound in the host container are **not visible** inside a module's separate provider.
+
+Without a defined bridge, config for module-owned settings simply does not work. Pick one of these:
+
+**(a) Host-tier declaration (recommended, simplest).** All `IComponentConfig`s are registered into the
+**host** collection before build — extend the assembly scan (`AddModulesAndPlugins`) to register
+`IComponentConfig` implementations alongside `IModule`/`IComponent`/`IPlugin`, exactly as it does
+today for those. Module `ConfigureServices` may *consume* options but must not add new
+`IComponentConfig`. Result: one `IConfiguration`, one lifecycle pass, all files created up front.
+Document this as a rule ("component config is declared at host level") — it is the least surprising
+and avoids two configuration graphs.
+
+**(b) Module-tier configuration (needed only if module-local settings are a real requirement).** Each
+module builds its own configuration alongside its own provider, from the same root:
+
+```csharp
+protected override Task OnStartHostAsync(CancellationToken ct)
+{
+    var services = new ServiceCollection();
+
+    // Same IConfigRoot, same files: build a module-local IConfiguration.
+    var root = this.ApplicationContext.ServiceProvider.GetRequiredService<IConfigRoot>();
+    var moduleConfig = new ConfigurationBuilder()
+        .AddConfiguration(this.ApplicationContext.Root)   // inherit host config (env/appsettings)
+        .AddJsonFile(Path.Combine(root.RootPath, "…"), optional: false, reloadOnChange: true)
+        .Build();
+
+    services.AddSingleton<IConfiguration>(moduleConfig);
+    services.AddOptions();                                // so IOptions<T>/IOptionsMonitor<T> resolve here
+    // …module's AddComponentConfig<T>(…) / ConfigureServices…
+
+    this.ConfigureBaseServices(services);
+    this.ServiceProvider = services.BuildServiceProvider();
+    return Task.CompletedTask;
+}
+```
+
+**Whatever you choose, state the three consequences explicitly:**
+
+1. **One writer.** All tiers read the same files under `IConfigRoot`; writes go only through the shared
+   `ConfigLifecycleManager` under a write lock (Level 3.2.7), so a module flush cannot clobber
+   host-owned sections.
+2. **No cross-container `IOptions` sharing.** `IOptions<T>` resolved in the host provider is a
+   *different instance* from the one in a module provider. A component must resolve options from the
+   provider it was configured with (`SetServiceProvider`), not from a captured host instance. If both
+   tiers need a value, both bind the same file — values agree, and `IOptionsMonitor` gives each tier
+   its own change callback.
+3. **Discovery order.** Under (a) the host sees every config before the module runs; under (b) the
+   module's config is created later, so its files are lifecycle-checked on module start — do not
+   assume the host has already repaired them.
+
+> This section is a hard prerequisite for 3.2.4 to be correct; the earlier draft assumed module
+> configs were visible to the host, which per-module isolation makes false.
 
 ---
 
 ## 3.3 Migration path (existing store model → modular system)
 
-1. **Add the new `Xpleria.LightFrame.Configuration` package** (net8.0;net10.0) with
+### 3.3.0 Config data migration (existing files → per-component files)
+
+The plan cannot move to per-component relative-path files without saying what happens to existing
+`dev-config.json` / `user-settings.json` stores. Today those files are **keyed by
+assembly-qualified name** (`JsonConfig.GetJsonConfig` matches `AssemblyQualifiedName`, first char
+lower-cased), which the journal already flags as fragile. Add an explicit migration step:
+
+1. **Ship a one-time migrator** that, on first run under the new system, reads the legacy
+   `ConfigStore` (`dev-config.json` + `user-settings.json`) and writes each entry into the new
+   per-component file at `RootPath/{RelativePath}`, mapping by the component's settings type.
+2. **Match keys robustly.** The legacy key is the assembly-qualified name; assembly *version* and
+   *culture* change across upgrades, so match on **`FullName` first**, then on the
+   assembly-simple-name + type-name prefix (the same two-step the current `GetJsonConfig` attempts) —
+   never on the raw AQN. Log every unmatched legacy key rather than dropping it silently.
+3. **Idempotency + backup.** Run once (a marker file or a config-version key), leave the legacy
+   files in place (rename to `*.migrated`) so a rollback is possible.
+4. **Version the format now.** The journal's open question ("how should config versioning and
+   migration be implemented?") should be answered here: put a `configVersion` in the root (or per
+   file) and gate future migrations on it. Without this, the "same type renamed later" problem
+   simply reappears in the new layout.
+5. **Test it** (Level 8): a fixture legacy store → assert each component file is created with the
+   expected values, unmatched keys are reported, and re-running is a no-op.
+
+### 3.3.1 Ordered steps
+
+1. **Design the config root + write path first (before Phase 1).** Because the generic host owns
+   `IConfiguration`, decide — before hosting is rewritten — (a) where the root is read from
+   (CLI/env/appsettings), (b) that the root/config list are available without a DI provider, and
+   (c) the write path (3.2.7). Otherwise Phase 1 has to be revisited.
+2. **Add the new `Xpleria.LightFrame.Configuration` package** (net8.0;net10.0) with
    `IConfigRoot`, `IComponentConfig`, `ConfigLifecycleManager`, JSON/YAML providers — all new,
    additive.
-2. **Introduce `IApplicationContext.Root`** (an `IConfiguration`) in the abstractions package and
+3. **Introduce `IApplicationContext.Root`** (an `IConfiguration`) in the abstractions package and
    have `BaseApplication` build it from the config root + the existing store files. Existing
    modules keep reading `DevConfigStore`/`UserSettingsStore` until they migrate to `IOptions`.
-3. **Deprecate (not delete) the static `Constants` sink.** New code reads folder layout from the
+4. **Deprecate (not delete) the static `Constants` sink.** New code reads folder layout from the
    new `Configuration` package; `Constants` stays `[Obsolete]` for compat, then is removed once
    consumers migrate.
-4. **Migrate `Mono.Options` flags** (`-c/--constants`, `-i/--instance`) to `System.CommandLine` or
+5. **Migrate `Mono.Options` flags** (`-c/--constants`, `-i/--instance`) to `System.CommandLine` or
    `IConfiguration` command-line provider.
-5. **Migrate serialization** to `System.Text.Json` for the new model. Keep
+6. **Migrate serialization** to `System.Text.Json` for the new model. Keep
    `Xpleria.LightFrame.NewtonsoftJson` as a compat package only (the legacy store).
-6. **Web integration** later reads settings via `IOptionsMonitor` instead of the store (see
+7. **Run the config data migration** (3.3.0) so existing `dev-config.json`/`user-settings.json`
+   values carry over to the per-component files.
+8. **Web integration** later reads settings via `IOptionsMonitor` instead of the store (see
    Level 6 `SettingsHub`).
 
 ---
@@ -262,10 +531,17 @@ rootCommand.SetHandler(ctx => { /* set builder.Configuration["ConfigRoot"] = ctx
 
 - [ ] New `Xpleria.LightFrame.Configuration` package exists; `IConfigRoot`, `IComponentConfig`,
       `ConfigLifecycleManager`, `ConfigFileFormat` compile with real (non-throwing) serializers.
+- [ ] Config root + write path designed **before** hosting (Phase 1), not retrofitted.
 - [ ] Missing file → created with defaults in the configured format.
 - [ ] Corrupt file → renamed to `.bad.{ext}` → regenerated.
-- [ ] `--config-root` (System.CommandLine) + env fallback determine the root; components never
-      see the absolute path.
+- [ ] Legacy `dev-config.json`/`user-settings.json` values migrate to per-component files; unmatched
+      keys are reported; re-running the migrator is a no-op; a `configVersion` is recorded.
+- [ ] `--config-root` (System.CommandLine `SetAction`/`Options.Add`) + env fallback determine the
+      root; components never see the absolute path.
 - [ ] `IOptions<T>` static and `IOptionsMonitor<T>` reload both work against a changed file.
+- [ ] Partial updates preserve `PopulateObject` semantics (documented choice: `JsonNode` merge or
+      full replace) and the schema list is served from the new metadata.
+- [ ] Multiple components sharing one relative path are handled (deduped by path; section-per-component).
 - [ ] Optional YAML extension package (`YamlDotNet`) adds an `AddYamlFile` provider.
 - [ ] Existing store-based consumers still build via the compat `NewtonsoftJson` path.
+- [ ] TypeScript settings client still works against the new write path (see Level 6/10).

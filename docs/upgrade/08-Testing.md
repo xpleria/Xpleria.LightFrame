@@ -40,14 +40,20 @@ test/
 
 - **Config (Level 3):** `IConfigRoot` path normalization; lifecycle manager missing-file →
   defaults, corrupt-file → `.bad.{ext}` + regenerate; JSON vs YAML round-trip; `IOptions` static
-  vs `IOptionsMonitor` reload (touch file → assert update).
-- **DI (Level 2):** `MetadataLoadContext` discovery finds module/component/plugin types; bad
-  assembly is isolated; registration lifetimes are correct; plugin load/unload (collectible ALC).
+  vs `IOptionsMonitor` reload (touch file → assert update); **config data migration** (3.3.0 —
+  legacy store → per-component files, unmatched keys logged, idempotent); **write path** (3.2.7 —
+  partial update (merge/replace) → atomic write → monitor fires); **same-relative-path merge**
+  (3.2.8 — dedupe by path, section conflict fails fast); **module-owned config** resolves (3.2.9);
+  shared-file repair is per section (a corrupt section does not wipe siblings).
+- **DI (Level 2):** discovery finds module/component/plugin types after one real load; a bad assembly
+  and a bad *type* (`ReflectionTypeLoadException`) are both isolated; registration lifetimes are
+  correct; plugin load/unload (collectible ALC).
 - **Lifecycle (Level 1):** `InitAsync` hook ordering (`OnBeforeInit → ConfigureModule →
   LoadAll → OnStartHost → ... → OnInit → InitComponents → InitPlugins → Complete`), idempotent
   re-init (`OnAlreadyInitialized`), module/component/plugin failure tracking.
-- **Hosting (Level 5):** mutex single-instance rejects a second handle; `BackgroundService`
-  starts/stops; graceful shutdown dispatches `ShutdownAsync`.
+- **Hosting (Level 5):** the per-instance file lock rejects a second instance (and allows a different
+  `-i/--instance`); `IHostedService.StartAsync` gates readiness (with the server-dependent-module
+  deadlock test); graceful shutdown dispatches `ShutdownAsync`.
 
 ### D. Integration tests
 
@@ -80,6 +86,8 @@ Keep serializable config fixtures under `test/` (not raw inline strings) so `use
 
 - [ ] `dotnet test` green on net10.0 with xunit.v3 + coverlet.
 - [ ] Config lifecycle tests cover create/quarantine/regenerate + reload for JSON and YAML.
+- [ ] Config **data-migration** + **write path** (partial update → atomic write → monitor) covered.
+- [ ] Per-module `ServiceProvider` isolation is asserted (registrations do not leak across modules).
 - [ ] DI discovery isolates a failing assembly; plugin `Unload()` test passes.
 - [ ] `WebApplicationFactory` verifies hubs + SPA fallback; `/health` returns Healthy (Level 7).
 - [ ] Testcontainers integration runs against a real container in CI.

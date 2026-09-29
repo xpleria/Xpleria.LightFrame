@@ -52,8 +52,9 @@ with a `"{message}"` template (Level 6).
   service building and cannot be changed per scope. The generic-host model (Level 5) fixes this
   because `builder.Logging` is configured at the host level before providers resolve.
 - ⚠️ No structured/enrichment helpers, no correlation (trace-id propagation links to Level 7).
-- ⚠️ No `Microsoft.Extensions.Logging.Analyzers` yet; log-template mistakes (e.g. ordinal
-  `{0}`/`{1}` placeholders, non-constant templates) go unnoticed.
+- ⚠️ No logging analyzer coverage; log-template mistakes (e.g. ordinal `{0}`/`{1}` placeholders,
+  non-constant templates) go unnoticed. (These are caught by `Microsoft.CodeAnalysis.NetAnalyzers`,
+  already referenced — CA2254, CA2017, CA1727 — not by a separate logging package; see 4.2.)
 
 ---
 
@@ -78,11 +79,18 @@ with a `"{message}"` template (Level 6).
    container's `ILoggerFactory` instead of an independent `Lazy`. Add overloads to resolve from
    `IServiceProvider`.
 
-3. **Add the logging analyzers** to catch anti-patterns:
+3. **No separate logging-analyzers package exists.** `Microsoft.Extensions.Logging.Analyzers` is
+   **not** a NuGet package (it never shipped). The same intent is covered by analyzers you already
+   reference:
 
-   ```xml
-   <PackageReference Include="Microsoft.Extensions.Logging.Analyzers" Version="8.0.0" />
-   ```
+   - **`Microsoft.CodeAnalysis.NetAnalyzers`** (inbox, `10.0.400`) — `CA2254` (template must be a
+     constant / not a variable message) and `CA2017` (parameter count mismatch in the template).
+   - **`CA1727`** — prefer the named-placeholder `{Property}` form over ordinal `{0}`.
+   - **`CA1848`** — prefer `LoggerMessage` (source-generated) delegates for hot paths.
+
+   Just **make sure these rules are at `warning`/`error`** in `.editorconfig` (many CA rules ship as
+   `none`/`silent`). The built-in `[LoggerMessage]` source generator lives in
+   `Microsoft.Extensions.Logging.Abstractions` — no extra package required.
 
 4. **Provider packages become thin builder extensions** on `ILoggingBuilder`, exactly like the
    existing `AddLightFrameNLog` — but keep the package name **`Xpleria.LightFrame.NLog`** (the
@@ -108,7 +116,9 @@ with a `"{message}"` template (Level 6).
 
 1. Remove the `AddFilter("*", LogLevel.Trace)` default from `AddLogging`; drive filters from config.
 2. Move provider wiring from `LightFrameLogging.Configure` into the host's `builder.Logging`.
-3. Add `Microsoft.Extensions.Logging.Analyzers`; fix all ordinal/log-template analyzer findings.
+3. Enable/raise CA2254, CA2017, CA1727 (and CA1848) in `.editorconfig` — **do not** add a
+   `Microsoft.Extensions.Logging.Analyzers` package (it does not exist); fix all log-template
+   findings.
 4. Keep `AddLightFrameNLog`; add `Logging.Serilog` extension package with `AddLightFrameSerilog`.
 5. Route `LogFactory` through DI `ILoggerFactory`; keep the static API as a deprecated shim.
 
@@ -119,5 +129,6 @@ with a `"{message}"` template (Level 6).
 - [ ] Console logging works with `SingleLine` + timestamp; no `Trace`-everything default.
 - [ ] `Logging` section in `appsettings.json` changes category levels at runtime (reloadOnChange).
 - [ ] NLog and (new) Serilog extensions both build; structured output includes named properties.
-- [ ] Analyzer passes with zero ordinal/non-constant-template warnings (Release).
+- [ ] CA2254/CA2017/CA1727 enabled and passing with zero ordinal/non-constant-template warnings
+      (Release); no non-existent analyzer package referenced.
 - [ ] `LightFrameLogging.Configure` static hook removed or marked `[Obsolete]` in favor of host config.

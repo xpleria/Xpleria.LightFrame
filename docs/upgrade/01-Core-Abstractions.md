@@ -120,31 +120,70 @@ The abstractions package then depends only on `Microsoft.Extensions.*` abstracti
 (`DependencyInjection.Abstractions`, `Logging.Abstractions`, `Options`, `Hosting.Abstractions`).
 
 **Keep the service layer but host it on the generic host** (Level 5). `IService` can be replaced
-by a thin `BackgroundService`/`IHostedService` adapter so you keep the `IService<TApplication>`
-comfort model without the custom coordinator.
+by a thin `IHostedService` adapter so you keep the `IService<TApplication>` comfort model without
+the custom coordinator.
 
-### Goal contract sketch
+### Goal contract sketch (revised)
+
+> **Correction.** An earlier draft of this chapter collapsed everything onto a single `IModule`
+> that mandated `LoadedComponents`/`LoadedPlugins` and folded `ShutdownAsync` into `IElement`.
+> That contradicts both the README ("plugins are optional extensions, not a fundamental
+> architectural layer"; an application may be "an application with a single module and no
+> components at all") and today's contracts (`IPlugin : IElement`, not `IFirstClassElement`;
+> plugins stop via `DisableAsync`, not `ShutdownAsync`). It also introduced an async
+> `ConfigureModuleAsync`, which contradicts 1.1's sync-by-design DI hook. The revised target keeps
+> components/plugins optional and the DI hooks sync:
 
 ```csharp
-public interface IElement
+// IElement is the common shape. ShutdownAsync stays on IFirstClassElement — NOT on IElement.
+public interface IElement { /* ComponentType, Name, Icon, InitAsync */ }
+public interface IFirstClassElement : IElement { Task ShutdownAsync(CancellationToken ct = default); }
+
+// IComponent : IFirstClassElement   → ConfigureServices + SetServiceProvider + ShutdownAsync
+// IPlugin    : IElement             → Enable/DisableAsync + ConfigureServices + SetServiceProvider
+//                                     (no ShutdownAsync — unchanged from today)
+
+public interface IModule : IFirstClassElement
 {
-    ComponentType ComponentType { get; }
-    string Name { get; }
-    string? Icon { get; }
-    Task InitAsync(CancellationToken cancellationToken = default);
-    Task ShutdownAsync(CancellationToken cancellationToken = default);  // IFirstClassElement merged in
+    // No CLI dependency in the contract. No mandatory component/plugin members either:
+    // a module with no components and no plugins is valid (README).
 }
 
-public interface IModule : IElement
+// Typed access lives on OPTIONAL, module-defined extension interfaces — not on IModule.
+// NOTE: the target gives the generic interface an `: IModule` base (today `IModule<TComponent>` does
+// NOT derive from `IModule`; it is `BaseModule` that implements both). After `OptionSet` is removed
+// from `IModule` it has no members, so adding the base is free for `BaseModule`-derived modules and
+// makes "a generic module is also an IModule" true by construction.
+public interface IModule<TComponent> : IModule where TComponent : IComponent
 {
-    IReadOnlyList<IComponent> LoadedComponents { get; }
-    IReadOnlyList<IPlugin>    LoadedPlugins    { get; }
-    Task ConfigureModuleAsync(IServiceCollection services, IConfiguration configuration, CancellationToken ct);
+    IReadOnlyList<TComponent> GetLoadedComponents();   // empty when the module has none
+}
+
+public interface IModule<TComponent, TPlugin> : IModule<TComponent> where TPlugin : IPlugin
+{
+    IReadOnlyList<TPlugin> GetLoadedPlugins();
+    Task<bool> DisablePluginsAsync();
 }
 ```
 
-This collapses `IModule<TComponent,TPlugin>` extensions into a cleaner single contract while
-keeping typed access available via the application context (`GetComponent<T>`, `GetPlugin<T>`).
+> **Breaking change to call out:** the return types change from `IList<T>` to `IReadOnlyList<T>`.
+> That is a source break for any consumer that assigned the result to `IList<T>` or mutated it (the
+> current implementation already returns a **copy**, so mutation was never meaningful). At 0.1.x this
+> is allowed — list it in the changelog rather than shimming it.
+
+**Decision — keep the generic `IModule<TComponent,TPlugin>` hierarchy (recommended).** The
+review flagged that the plan never decided this. It should, explicitly: keep it. The generic
+interfaces already express *optional* components/plugins through separate extension interfaces
+rather than mandatory members, which is exactly the property the README requires. Collapsing to a
+single non-generic `IModule` is what created the README conflict; removing the generic hierarchy
+is a separate, larger breaking change with no correctness benefit. Typed lookup
+(`GetComponent<T>`/`GetPlugin<T>`) can be *added* on `IApplicationContext` without removing the
+generics. If you do decide to collapse later, do it in its own phase with a migration note — not
+as a side effect of removing `Mono.Options`.
+
+**Do not add `ConfigureModuleAsync`.** DI registration is in-memory descriptor bookkeeping and is
+sync by design (see the `IComponent`/`IPlugin` doc comments in 1.1). A module's asynchronous
+start-up work already has a home: `InitAsync` → `OnBeforeInitAsync`/`OnInitAsync`.
 
 ---
 
@@ -168,5 +207,7 @@ keeping typed access available via the application context (`GetComponent<T>`, `
 - [ ] All abstractions build against `Microsoft.Extensions.*` only.
 - [ ] Element lifecycle (Init → … → Complete, Shutdown) documented and unchanged.
 - [ ] `IModule` no longer exposes a CLI `OptionSet`.
-- [ ] Existing `IModule<TComponent,TPlugin>` consumers can migrate to the collapsed contract
-      with a shim.
+- [ ] `IElement` still declares no `ShutdownAsync`; `IPlugin` still stops via `DisableAsync` only.
+- [ ] `IModule` declares no mandatory `LoadedComponents`/`LoadedPlugins` (a module may have none).
+- [ ] Decision recorded: the generic `IModule<TComponent>`/`IModule<TComponent,TPlugin>` hierarchy is kept.
+- [ ] DI hooks (`ConfigureServices`, `SetServiceProvider`) remain sync; no `ConfigureModuleAsync` added.

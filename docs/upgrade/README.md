@@ -104,8 +104,8 @@ Management / Dependabot track forward.
 |------|---------|------------------|
 | SDK | .NET SDK | **10.0.400** (installed) |
 | TFMs | `TargetFrameworks` | `net8.0;net10.0` (drop net6/net7/net9) |
-| Framework | `Microsoft.Extensions.*` (net10.0) | `10.0.12` |
-| Framework | `Microsoft.Extensions.*` (net8.0) | `8.0.x` (8.0.31+) |
+| Framework | `Microsoft.Extensions.*` (net10.0) | `10.0.12` (all packages) |
+| Framework | `Microsoft.Extensions.*` (net8.0) | per-package: `.Configuration`/`.Options.ConfigurationExtensions` `8.0.0`; `.DependencyInjection`/`.Logging`/`.Hosting` `8.0.1`; `.Diagnostics.HealthChecks` `8.0.31` |
 | Hosting/health | `Microsoft.Extensions.Diagnostics.HealthChecks` | `10.0.12` |
 | DI scanning | `Scrutor` | `7.0.0` |
 | CLI | `System.CommandLine` | `2.0.12` |
@@ -139,3 +139,68 @@ abstractions and DI; Level 3 reworks configuration per the approved `.NET-Config
 spec; Levels 4–7 modernize logging/hosting/web/observability; Level 8 covers testing; Level 9
 packaging/CI; Level 10 gives the ordered migration. Each document assumes knowledge from the
 previous ones.
+
+---
+
+## Reviewer response (Sept 2026)
+
+An external review of this guide raised a set of issues; all were addressed in-place. Summary of
+what changed and why:
+
+**Design gaps closed**
+
+| Issue | Resolution |
+|-------|-----------|
+| Settings write path / schema / partial updates never specified | New **3.2.7** — `SettingsHub` write path, `PopulateObject` replacement (JsonNode merge vs full replace), schema source. |
+| No data migration for existing assembly-qualified-name-keyed config files | New **3.3.0** — legacy-store → per-component migrator, robust key matching, idempotency, `configVersion`. |
+| Collapsed `IModule` contradicts the README (optional plugins, no mandatory components) | **1.2** rewritten: `ShutdownAsync` stays on `IFirstClassElement`, `IPlugin` keeps `DisableAsync`, components/plugins remain optional; decision to **keep** the generic hierarchy recorded. |
+| Per-module DI isolation not protected | **2.2.B** — keyed services are *not* isolation; the per-module `ServiceProvider` must be preserved. |
+| Spec's "same relative path → merged" dropped | New **3.2.8** — section-per-component merge rule + conflict policy. |
+| Blanket compat promise contradicts Phase 2 | **10** — per-surface shim/break policy; breaking changes allowed at 0.1.x. |
+
+**Code samples corrected**
+
+| Sample | Fix |
+|--------|-----|
+| Single-instance mutex | Replaced with a file lock; thread-affinity warning (refined in round 2 — per-instance lock, `Semaphore` dropped). |
+| `MetadataLoadContext` discovery | Superseded in round 2: MLC **dropped**; one real load + `ReflectionTypeLoadException` handling. |
+| `ModuleLoadContext` | Defers `Abstractions`/`Microsoft.Extensions.*` to the default context; `.deps.json` constraint noted (refined in round 2). |
+| Config binding | No mid-startup `BuildServiceProvider`; `AddOptions(Type)` removed; typed helper + reflection fallback. |
+| `ApplicationHostedService` | `IHostedService.StartAsync` (deterministic readiness) instead of `BackgroundService.ExecuteAsync`. |
+| `System.CommandLine` | `SetAction`/`Options.Add`/`ParseResult.GetValue` (2.0 API). |
+| `Microsoft.Extensions.Logging.Analyzers` | Removed — the package does not exist; use NetAnalyzers CA2254/CA2017/CA1727. |
+| CPM per-TFM versions | Concrete conditional `ItemGroup`s with verified per-package net8 versions. |
+
+**Current-code bugs (the review's "fix now" items)** — recorded in **2.1.1** and fixed in
+`src/Xpleria.LightFrame/DependencyInjection/DefaultConfiguration.cs`: the `Dependencies` leaf-name
+comparison and the early `return` that skipped the per-module scan.
+
+**Verification limits lifted.** The reviewer could not see `build/` or `test/`; both exist in the
+repo and the Level 0/8 current-state claims were re-checked against them (`build/common.props`,
+`common.prod.props`, `common.test.props` match). All NuGet baselines were checked against the live
+feed: `System.CommandLine 2.0.12`, `Scrutor 7.0.0`, `YamlDotNet 18.1.0`, `xunit.v3 4.0.1`,
+`Testcontainers 4.15.0`, `NLog.Extensions.Logging 6.2.1`, `Serilog.Extensions.Hosting 10.0.0`,
+`OpenTelemetry 1.19.1`, `Meziantou.Analyzer 3.0.290`, `Roslynator.Analyzers 5.0.0`,
+`SonarAnalyzer.CSharp 10.35.0` all resolve. The one correction: the net8 `Microsoft.Extensions.*`
+versions are **per-package** (see the baseline table above), not a uniform `8.0.31`.
+
+---
+
+## Second review response (round 2)
+
+A follow-up review found the deeper integration issues. All addressed:
+
+| Issue | Resolution |
+|-------|-----------|
+| Config discovery collides with per-module DI isolation — module/plugin `IComponentConfig`s never reach the host's descriptors, and host-bound options aren't visible in a module provider | New **3.2.9** — the bridge: host-tier declaration (recommended) or module-tier configuration, plus the one-writer, no-cross-container-options, and discovery-order consequences. Added to Phase 0.5 as a required pre-Phase-1 decision. |
+| Shared-file repair can destroy data (single `SettingsType` quarantine wipes sibling sections) | **3.2.3** rewritten — validation and repair are **per section**; whole-file quarantine only when the document itself is unparseable. `EnsureValidConfigFile` now takes the path's owners. |
+| `Semaphore` isn't portable (Unix); `createdNew` ignored; lock in `AppContext.BaseDirectory` blocks distinct instances and can be read-only | **5.2** rewritten — a **per-instance file lock** in a writable machine-scoped dir; `createdNew` shown for the Windows-only mutex path; `Semaphore` dropped. |
+| Bigger issue: `StartAsync => InitAsync` can deadlock if a module's init needs the server | Explicit deadlock note + a required test (Level 5.2, 5.4, 8.2, Phase 1 gate). |
+| Phase 1 / Level 8 still said "mutex", "named `Mutex`", "`BackgroundService` adapter" | Updated to per-instance file lock and `IHostedService` (Level 10 Phase 1; Level 8 hosting bullet). |
+| `PathAssemblyResolver` alone throws (needs the core assembly); MLC now buys little | **2.2.A** — **`MetadataLoadContext` dropped**; use one real load with `ReflectionTypeLoadException`/`e.Types.Where(t => t != null)` and log skips. Removed from Phase 2 and the package baseline. |
+| `ModuleLoadContext` defers *all* `System.*`/`Microsoft.Extensions.*` to default — a plugin's own package/version fails | **2.2.C** — a tight `_shared` contract allow-list, then **default-context-first with a plugin-folder fallback**. |
+| TFM table didn't explain net8-kept vs net9-dropped | **0.2** — consumer reach (net8 is the LTS consumers are on), plus a caveat that net8 EOL lands before Phases 0–6 finish, so it is a temporary compat TFM. |
+| `IModule<TComponent>` sketch dropped its `: IModule` base; `IList`→`IReadOnlyList` unremarked | **1.2** — generic interface now derives `: IModule` (noted as a change from today); the `IList`→`IReadOnlyList` break is called out for the changelog. |
+| Hub needs a whitelist of UI-editable components | **3.2.7** item 4 + `IComponentConfig.UserEditable` (default false). |
+| `JsonNode` merge needs array/null semantics | **3.2.7** item 1 — arrays replace wholesale (matches Newtonsoft), `null` is a no-op (matches the legacy `NullValueHandling.Ignore`), type mismatch rejects the whole update. |
+| Journal still claimed the `Constants` refactor is done | **Already fixed in round 1** — `docs/internal/journal.md` now marks it `[ ]` "not done yet" (the reviewer's copy predated that edit). |

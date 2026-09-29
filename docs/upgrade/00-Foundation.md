@@ -45,9 +45,10 @@ by hand in `build/` files that each project imports through thin `src/` / `test/
 
 `build/common.props` sets `MicrosoftFrameworkPkgVer` from `$(TargetFramework)`, but maps both
 `net9.0` **and** `net10.0` to `8.0.0`. Any project targeting net10 pulls `Microsoft.Extensions.*
-8.0.0`, missing net10 fixes/performance and risking runtime conflicts. The other TFM's packages
-are also behind (net8 should be 8.0.31+, not just "8.0.0" semver with no patch). Fix by removing
-this hardcoded switch entirely and using Central Package Management with a version per TFM (0.3).
+8.0.0`, missing net10 fixes/performance and risking runtime conflicts. (The net8 value `8.0.0` is not
+itself the bug — most `Microsoft.Extensions.*` net8 packages really do top out at `8.0.0`/`8.0.1`;
+what is wrong is resolving those same 8.0.x packages for net10.) Fix by removing this hardcoded
+switch entirely and using Central Package Management with a version per TFM (0.3).
 
 ---
 
@@ -75,6 +76,16 @@ Current official support state (Microsoft, September 2026):
 - **net8.0** — compatibility until it leaves support in Nov 2026; after that, multi-target
   collapses to `net10.0` (or you add the then-current `.NET 12` LTS if it has shipped).
 
+**Why net8 stays when net9 is dropped** — the two hit EOL on the *same* date (Nov 10, 2026), so EOL
+alone does not distinguish them. The reason is **consumer reach**: net8 is the LTS most downstream
+apps are still on, while net9 is an STS that few ever adopted. Keep net8 for that audience, drop
+net9 because nobody is on it and it costs a third build/pack.
+
+> **Sequencing caveat:** net8's EOL lands *before* Phases 0–6 are likely to finish. So treat
+> `net8.0` as a *temporary* compat TFM with a scheduled removal, not a permanent one: plan the
+> end-state as `net10.0`-only and drop net8 in a follow-up once it is out of support (or keep it only
+> if a named consumer still needs it).
+
 The **previous doc's advice ("target net8.0;net9.0", "net10 is preview") is outdated** — .NET 9
 is already in maintenance (EOL Nov 2026) and .NET 10 is the active LTS. Follow the table above.
 
@@ -98,8 +109,20 @@ automatically by MSBuild from the repo root.
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <!-- net10.0 dependencies (the primary TFM) -->
-  <ItemGroup Label="net10.0">
+  <!-- Microsoft.Extensions.* MUST be versioned per TFM: one flat version cannot serve both
+       net8.0 and net10.0. Condition the group on $(TargetFramework) so CPM resolves the right
+       version for each inner build. This replaces the old MicrosoftFrameworkPkgVer switch. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <!-- Verified against nuget.org (Sept 2026): net8 patch numbers differ PER PACKAGE.
+         Most Microsoft.Extensions.* stop at 8.0.0/8.0.1; HealthChecks tracks the runtime (8.0.31). -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="8.0.31" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.12" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.12" />
@@ -107,7 +130,7 @@ automatically by MSBuild from the repo root.
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.12" />
   </ItemGroup>
 
-  <!-- Dependencies that must be versioned per TFM go in per-TFM props, not here -->
+  <!-- TFM-independent dependencies stay in the flat group below. -->
   <ItemGroup>
     <PackageVersion Include="NLog.Extensions.Logging" Version="6.2.1" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
@@ -132,10 +155,13 @@ automatically by MSBuild from the repo root.
 </Project>
 ```
 
-> Because the library multi-targets `net8.0;net10.0`, Microsoft.Extensions packages must not be
-> a single version. Put a **per-TFM override** in each project or a `Directory.Build.props`
-> condition (net8.0 → 8.0.x, net10.0 → 10.0.x) rather than a flat CPM version. This is exactly
-> where the current `MicrosoftFrameworkPkgVer` bug lives — CPM with conditions replaces it.
+> Because the library multi-targets `net8.0;net10.0`, the `Microsoft.Extensions.*` packages are
+> declared twice under `Condition="'$(TargetFramework)' == '<tfm>'"` (net8.0 → 8.0.3x,
+> net10.0 → 10.0.12). This is exactly where the current `MicrosoftFrameworkPkgVer` bug lives —
+> CPM with per-TFM conditions replaces it. If your SDK evaluates `$(TargetFramework)` before
+> `Directory.Packages.props` (rare, but possible on older SDKs), fall back to a small per-TFM
+> import (`Directory.Packages.$(TargetFramework).props`) instead of inline conditions; the
+> requirement is one version per TFM, never a single flat version.
 
 **`Directory.Build.props`** (root) — common properties for ALL projects, replacing most of
 `build/common.props`:
