@@ -1,0 +1,562 @@
+{
+  "$schema": "lightframe-agent-doc-v1",
+  "document": "best-practices",
+  "project": "Light Frame",
+  "namespace_root": "Xpleria.LightFrame",
+  "description": "Coding conventions followed in src/. Each entry is a self-contained retrieval unit.",
+  "source_of_truth": "docs/developers/best-practices.md",
+  "last_reviewed": "2026-08-29",
+  "entries": [
+    {
+      "id": "async-hook-pipeline-split",
+      "category": "async-lifecycle",
+      "title": "Lifecycle pipeline + On*Async hook",
+      "rule": "Lifecycle operations split into a public pipeline method that owns guards, logging, bookkeeping, and orchestration, plus a protected virtual On<Verb>Async hook for subclass behavior.",
+      "details": "The pipeline method is virtual at the hierarchy level where whole-pipeline replacement is allowed (e.g. BaseElement.InitAsync), then sealed override once a subclass owns the definitive pipeline (e.g. BaseApplication.InitAsync). On*Async defaults to Task.CompletedTask.",
+      "applies_to": [
+        "InitAsync",
+        "ShutdownAsync",
+        "EnableAsync",
+        "DisableAsync"
+      ],
+      "examples": [
+        "BaseElement",
+        "BaseFirstClassElement",
+        "BaseApplication",
+        "BaseModule`2",
+        "GenericService`1",
+        "ConsoleComponent",
+        "ConsolePlugin"
+      ],
+      "pattern": "public virtual async Task InitAsync(...) { ... await this.OnInitAsync(...).ConfigureAwait(false); ... } protected virtual Task OnInitAsync(...) => Task.CompletedTask;",
+      "tags": [
+        "async",
+        "template-method",
+        "lifecycle",
+        "hooks",
+        "inheritance"
+      ]
+    },
+    {
+      "id": "sealed-override-lifecycle",
+      "category": "async-lifecycle",
+      "title": "Seal lifecycle overrides once the class owns the pipeline",
+      "rule": "Use sealed override when a class owns multi-step lifecycle orchestration that subclasses must not bypass or reorder and a designated On*Async extension point exists.",
+      "why": "Prevents deeper subclasses from bypassing required guards, state tracking, error handling, or pipeline steps.",
+      "evidence": [
+        "BaseApplication.InitAsync",
+        "BaseApplication.ShutdownAsync",
+        "BaseModule`2.InitAsync",
+        "BaseModule`2.ShutdownAsync",
+        "ConsoleComponent.InitAsync",
+        "ConsoleComponent.ShutdownAsync",
+        "ConsolePlugin.InitAsync"
+      ],
+      "pattern": "public sealed override async Task InitAsync(CancellationToken cancellationToken = default) { ... }",
+      "tags": [
+        "sealed",
+        "override",
+        "inheritance",
+        "lifecycle"
+      ]
+    },
+    {
+      "id": "sync-vs-async-decision",
+      "category": "async-lifecycle",
+      "title": "Only asynchronous work gets Async",
+      "rule": "Use the Async suffix and Task return type only for genuinely asynchronous work such as I/O, remote calls, or real waiting. Pure in-memory operations remain synchronous.",
+      "why": "An async API implies asynchronous work and otherwise creates unnecessary ConfigureAwait(false) and Task overhead.",
+      "examples": [
+        "IComponent.ConfigureServices(IServiceCollection)",
+        "IPlugin.SetServiceProvider(IServiceProvider)"
+      ],
+      "evidence": "Both are synchronous because they only perform in-memory descriptor/field bookkeeping.",
+      "tags": [
+        "async",
+        "naming",
+        "api-design"
+      ]
+    },
+    {
+      "id": "configure-await-false",
+      "category": "async-lifecycle",
+      "title": "ConfigureAwait(false) on every await in library code",
+      "rule": "Every await in src/ uses .ConfigureAwait(false).",
+      "scope": "src/",
+      "why": "Light Frame is a library and does not depend on a UI thread or synchronization context.",
+      "tags": [
+        "async",
+        "configureawait",
+        "library-design"
+      ]
+    },
+    {
+      "id": "taskcompletionsource-not-blocking-primitive",
+      "category": "async-lifecycle",
+      "title": "Use asynchronous completion surfaces instead of blocking primitives",
+      "rule": "For APIs that wait asynchronously until another operation completes, use TaskCompletionSource with TaskCreationOptions.RunContinuationsAsynchronously and Try-prefixed completion methods.",
+      "why": "RunContinuationsAsynchronously prevents awaiter continuations from running synchronously on the completing thread, reducing reentrancy and thread-pool starvation risks. TrySetResult/TrySetException tolerate duplicate completion attempts.",
+      "evidence": [
+        "BaseApplication",
+        "GenericService`1"
+      ],
+      "pattern": "private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);",
+      "tags": [
+        "async",
+        "taskcompletionsource",
+        "concurrency"
+      ]
+    },
+    {
+      "id": "event-dispatch-error-isolation",
+      "category": "async-lifecycle",
+      "title": "Isolate public event subscriber failures",
+      "rule": "When dispatching public event subscribers, iterate GetInvocationList(), dispatch each subscriber with Task.Run, and catch/log/rethrow per handler so one subscriber cannot prevent other subscribers from running.",
+      "evidence": [
+        "BaseApplication.DevConfig_ConfigUpdated",
+        "BaseApplication.UserSettings_ConfigUpdated",
+        "GenericService`1.StartAsync",
+        "GenericService`1.StopAsync"
+      ],
+      "pattern": "foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>()) { _ = Task.Run(() => { try { subscriber.Invoke(this, EventArgs.Empty); } catch (Exception e) { ... throw; } }); }",
+      "tags": [
+        "events",
+        "error-handling",
+        "async",
+        "logging"
+      ]
+    },
+    {
+      "id": "sealed-class-for-internal-types",
+      "category": "class-design",
+      "title": "Internal implementation classes are sealed",
+      "rule": "Declare internal implementation-only classes as internal sealed class.",
+      "why": "Internal types are not intended for subclassing; sealing documents that constraint and permits runtime devirtualization where applicable.",
+      "examples": [
+        "ServiceLifecycleRunner",
+        "ServiceStartupCoordinator",
+        "ServiceSignalRegistrar"
+      ],
+      "tags": [
+        "sealed",
+        "internal",
+        "class-design"
+      ]
+    },
+    {
+      "id": "virtual-vs-abstract-preference",
+      "category": "class-design",
+      "title": "Prefer virtual no-op defaults over abstract members",
+      "rule": "Prefer a virtual member with a sensible no-op or Task.CompletedTask default over an abstract member. Use abstract only when no meaningful default exists.",
+      "why": "Keeps minimal modules, plugins, and components easy to implement.",
+      "examples": [
+        "BaseModule.ConfigureServices",
+        "BaseModule`1.ConfigureComponent",
+        "BaseElement.OnAlreadyInitialized"
+      ],
+      "tags": [
+        "virtual",
+        "abstract",
+        "class-design",
+        "extensibility"
+      ]
+    },
+    {
+      "id": "naming-interfaces",
+      "category": "naming",
+      "title": "Interfaces use I-prefix and role/capability names",
+      "rule": "Interfaces use the I-prefix and describe a role or capability. Compose optional capabilities through interface inheritance rather than growing an existing interface.",
+      "examples": [
+        "IFirstClassElement : IElement",
+        "IModule<TComponent, TPlugin> : IModule<TComponent>"
+      ],
+      "tags": [
+        "naming",
+        "interfaces"
+      ]
+    },
+    {
+      "id": "naming-base-classes",
+      "category": "naming",
+      "title": "Abstract base classes use Base-prefix",
+      "rule": "Abstract base classes use the Base prefix and implement the corresponding I-interface plus capabilities inherited from their Base parent.",
+      "examples": [
+        "BaseElement",
+        "BaseFirstClassElement",
+        "BaseApplication",
+        "BaseModule"
+      ],
+      "tags": [
+        "naming",
+        "abstract-classes",
+        "inheritance"
+      ]
+    },
+    {
+      "id": "naming-hosting-specific-types",
+      "category": "naming",
+      "title": "Hosting-specific types use <HostingModel><Role>",
+      "rule": "Concrete hosting-specific types use the <HostingModel><Role> naming pattern.",
+      "examples": [
+        "ConsoleApplication",
+        "ConsoleModule<TComponent,TPlugin>",
+        "ConsolePlugin",
+        "WebApplication",
+        "WebModule<TComponent,TPlugin>",
+        "CloudApplication",
+        "CloudModule<TComponent,TPlugin>",
+        "SelfHostApplication",
+        "SelfHostModule<TComponent,TPlugin>"
+      ],
+      "why": "Makes the hosting model immediately visible and keeps parallel hosting hierarchies symmetrical.",
+      "tags": [
+        "naming",
+        "hosting-model"
+      ]
+    },
+    {
+      "id": "naming-generic-file-names",
+      "category": "naming",
+      "title": "Generic type files use backtick-arity suffix",
+      "rule": "Generic type filenames include a backtick followed by generic arity, e.g. IModule`1.cs and IModule`2.cs.",
+      "why": "Allows same-named generic variants to coexist as distinct files and keeps them sorted together.",
+      "tags": [
+        "naming",
+        "generics",
+        "file-organization"
+      ]
+    },
+    {
+      "id": "naming-generic-type-parameters",
+      "category": "naming",
+      "title": "Generic parameters use descriptive T-prefix names",
+      "rule": "Generic type parameters use T-prefix plus a descriptive name, e.g. TComponent, TPlugin, TApplication, TConcreteType. Avoid a bare T unless its meaning is unambiguous.",
+      "tags": [
+        "naming",
+        "generics"
+      ]
+    },
+    {
+      "id": "naming-event-args",
+      "category": "naming",
+      "title": "Event argument classes use EventArgs suffix",
+      "rule": "Event argument classes are suffixed EventArgs.",
+      "examples": [
+        "ConfigUpdatedEventArgs",
+        "ConfigStoreUpdatedEventArgs"
+      ],
+      "tags": [
+        "naming",
+        "events"
+      ]
+    },
+    {
+      "id": "naming-extension-classes",
+      "category": "naming",
+      "title": "Extension classes use Extension(s) suffix",
+      "rule": "Extension method classes are suffixed Extension or Extensions and live in an Extensions folder/namespace.",
+      "examples": [
+        "UrlStringExtension",
+        "EndpointExtensions",
+        "HttpContextExtensions"
+      ],
+      "tags": [
+        "naming",
+        "extension-methods",
+        "file-organization"
+      ]
+    },
+    {
+      "id": "naming-async-methods",
+      "category": "naming",
+      "title": "Async methods always use Async suffix",
+      "rule": "Every asynchronous method returning Task or Task<T> is suffixed Async.",
+      "examples": [
+        "InitAsync",
+        "ShutdownAsync",
+        "EnableAsync",
+        "DisableAsync",
+        "NotifyAsync",
+        "WaitForInitializationAsync"
+      ],
+      "cross_reference": "sync-vs-async-decision",
+      "tags": [
+        "naming",
+        "async"
+      ]
+    },
+    {
+      "id": "naming-lifecycle-hooks",
+      "category": "naming",
+      "title": "Lifecycle hooks use On<Verb>Async / On<State>",
+      "rule": "Lifecycle hooks use On<Verb>Async for asynchronous operations and On<Adjective/State> for synchronous state hooks.",
+      "examples": [
+        "OnInitAsync",
+        "OnBeforeInitAsync",
+        "OnShutdownAsync",
+        "OnAlreadyInitialized"
+      ],
+      "tags": [
+        "naming",
+        "lifecycle",
+        "hooks"
+      ]
+    },
+    {
+      "id": "naming-boolean-members",
+      "category": "naming",
+      "title": "Boolean methods and properties use different prefixes",
+      "rule": "Boolean capability/check methods read as questions without an Is prefix (CanEnable(), CanDisable()). Boolean properties use the Is prefix (IsEnabled, IsInitialized).",
+      "tags": [
+        "naming",
+        "booleans"
+      ]
+    },
+    {
+      "id": "naming-try-methods",
+      "category": "naming",
+      "title": "Try-prefix for expected-failure operations",
+      "rule": "Methods representing expected/common failure paths use the Try prefix and return bool rather than throwing.",
+      "examples": [
+        "TryBeginInit()",
+        "TryHandleHelpRequest()"
+      ],
+      "why": "Matches the BCL TryParse pattern and avoids exceptions for expected failure.",
+      "tags": [
+        "naming",
+        "error-handling",
+        "try-pattern"
+      ]
+    },
+    {
+      "id": "naming-fields",
+      "category": "naming",
+      "title": "Private fields use camelCase without underscore",
+      "rule": "Private fields, parameters, and locals use camelCase without _ or m_ prefixes. Public types, methods, properties, events, and constants use PascalCase.",
+      "examples": [
+        "initializationTcs",
+        "serviceProvider",
+        "cancellationTokenSource"
+      ],
+      "enforced_by": ".editorconfig naming rules",
+      "tags": [
+        "naming",
+        "fields",
+        "editorconfig"
+      ]
+    },
+    {
+      "id": "this-qualification-required",
+      "category": "style",
+      "title": "Always qualify member access with this.",
+      "rule": "Qualify member access with this., e.g. this.Name and this.Logger.LogTrace(...).",
+      "enforced_by": ".editorconfig dotnet_style_qualification_for_* = true:warning",
+      "why": "Distinguishes members from locals/parameters and makes member access greppable.",
+      "tags": [
+        "style",
+        "editorconfig",
+        "qualification"
+      ]
+    },
+    {
+      "id": "explicit-accessibility-modifiers",
+      "category": "style",
+      "title": "Explicit accessibility modifiers required",
+      "rule": "Every non-interface member must declare an explicit accessibility modifier. Do not rely on the implicit private default.",
+      "enforced_by": ".editorconfig dotnet_style_require_accessibility_modifiers = for_non_interface_members",
+      "tags": [
+        "style",
+        "editorconfig",
+        "access-modifiers"
+      ]
+    },
+    {
+      "id": "modifier-order",
+      "category": "style",
+      "title": "Use fixed modifier order",
+      "rule": "Modifiers appear in this order: public, private, protected, internal, static, extern, new, virtual, abstract, sealed, override, readonly, unsafe, volatile, async.",
+      "examples": [
+        "protected virtual async Task ...",
+        "public sealed override Task ..."
+      ],
+      "tags": [
+        "style",
+        "editorconfig",
+        "modifiers"
+      ]
+    },
+    {
+      "id": "readonly-fields-preferred",
+      "category": "style",
+      "title": "Fields are readonly wherever possible",
+      "rule": "Declare fields readonly unless their value genuinely changes after construction/initialization.",
+      "exceptions": [
+        "GenericService<TApplication>.serviceProvider",
+        "GenericService<TApplication>.cancellationTokenSource"
+      ],
+      "tags": [
+        "style",
+        "readonly",
+        "immutability"
+      ]
+    },
+    {
+      "id": "nullable-reference-types",
+      "category": "style",
+      "title": "Use nullable annotations for genuinely optional values",
+      "rule": "Model optional values with ? rather than sentinel values.",
+      "examples": [
+        "string? Icon",
+        "IConfigStore? DevConfigStore",
+        "TConcreteType? GetModule<T>()",
+        "TConcreteType? GetPlugin<T>()"
+      ],
+      "tags": [
+        "style",
+        "nullable-reference-types",
+        "api-design"
+      ]
+    },
+    {
+      "id": "constructor-argument-validation",
+      "category": "style",
+      "title": "Validate required constructor arguments immediately",
+      "rule": "Validate structurally required constructor arguments immediately with ArgumentException and nameof(...).",
+      "pattern": "if (string.IsNullOrEmpty(name)) { throw new ArgumentException(\"Element name cannot be null or empty.\", nameof(name)); }",
+      "tags": [
+        "style",
+        "validation",
+        "exceptions"
+      ]
+    },
+    {
+      "id": "guarded-structured-logging",
+      "category": "style",
+      "title": "Guard costly logging and use structured placeholders",
+      "rule": "Guard log calls with Logger.IsEnabled(LogLevel.X) when evaluating arguments has non-trivial cost. Always use structured placeholders rather than interpolated message strings.",
+      "pattern": "if (this.Logger.IsEnabled(LogLevel.Trace)) { this.Logger.LogTrace(\" -- Initializing Module: {module}\", module.Name); }",
+      "tags": [
+        "style",
+        "logging",
+        "performance"
+      ]
+    },
+    {
+      "id": "loop-failure-isolation-vs-propagation",
+      "category": "error-handling",
+      "title": "Isolate independent item failures; propagate pipeline failures",
+      "rule": "For loops processing loosely coupled units where one failure should not abort the rest, catch Exception, log it, record the failure, and continue. Let exceptions propagate when the failure must abort the enclosing pipeline.",
+      "examples": {
+        "isolate": [
+          "FailedModules",
+          "FailedComponentsList",
+          "ConflictedModules"
+        ],
+        "propagate": "BaseModule<TComponent>.ConfigureBaseServices throws after logging a ConfigureServices failure because startup must abort."
+      },
+      "tags": [
+        "error-handling",
+        "resilience",
+        "logging"
+      ]
+    },
+    {
+      "id": "xml-doc-comments-required",
+      "category": "documentation",
+      "title": "Document public/protected members with XML docs",
+      "rule": "Every public and protected member has an XML documentation comment. Overrides use <inheritdoc/> instead of repeating inherited documentation.",
+      "tags": [
+        "documentation",
+        "xmldoc"
+      ]
+    },
+    {
+      "id": "remarks-explain-why-not-what",
+      "category": "documentation",
+      "title": "Use remarks for rationale",
+      "rule": "Use XML <remarks> to explain why a design decision exists, not to restate the <summary>.",
+      "examples": [
+        "Why a member is synchronous",
+        "Why TaskCompletionSource is used instead of a blocking primitive"
+      ],
+      "tags": [
+        "documentation",
+        "xmldoc"
+      ]
+    },
+    {
+      "id": "copyright-header-required",
+      "category": "documentation",
+      "title": "Every source file has the standard copyright header",
+      "rule": "Every source file starts with the standard Xpleria copyright header.",
+      "enforced_by": "StyleCop via build/stylecop.json documentationRules.headerDecoration",
+      "tags": [
+        "documentation",
+        "stylecop",
+        "headers"
+      ]
+    },
+    {
+      "id": "file-and-folder-layout",
+      "category": "project-structure",
+      "title": "One public type per file; folders define namespaces",
+      "rule": "Use one public type per file and match the filename to the type name, including backtick-arity for generics. Group related types in concern-specific folders; the folder becomes part of the namespace.",
+      "examples": [
+        "Config/",
+        "Enums/",
+        "Service/",
+        "Hosting/",
+        "Settings/",
+        "SignalR/",
+        "DependencyInjection/",
+        "Extensions/",
+        "CommandLine/"
+      ],
+      "rule_for_new_code": "For a new concern, create a new folder rather than placing the file at the project root.",
+      "tags": [
+        "project-structure",
+        "file-organization",
+        "namespaces"
+      ]
+    },
+    {
+      "id": "internal-orchestration-helpers-location",
+      "category": "project-structure",
+      "title": "Internal orchestration helpers belong under ServiceHosting/",
+      "rule": "Internal helpers that application code should not construct or subclass live under ServiceHosting/ as internal sealed classes rather than in the public root namespace.",
+      "examples": [
+        "ServiceLifecycleRunner",
+        "ServiceStartupCoordinator",
+        "ServiceSignalRegistrar"
+      ],
+      "cross_reference": "sealed-class-for-internal-types",
+      "tags": [
+        "project-structure",
+        "internal",
+        "sealed"
+      ]
+    },
+    {
+      "id": "general-style-rules",
+      "category": "style",
+      "title": "Apply .editorconfig formatting conventions consistently",
+      "rule": "Use 4-space indentation, CRLF line endings, braces on every block, expression-bodied accessors/indexers/lambdas/properties where appropriate, collection expressions for empty/known collections, and primary constructors for simple dependency-storage classes.",
+      "exceptions": {
+        "traditional_constructor": [
+          "BaseElement: validation required",
+          "BaseModule: validation required"
+        ],
+        "primary_constructor_examples": [
+          "BaseApplication",
+          "ConsoleApplication",
+          "BaseModule<TComponent>"
+        ]
+      },
+      "tags": [
+        "style",
+        "editorconfig",
+        "formatting"
+      ]
+    }
+  ]
+}
