@@ -95,7 +95,9 @@ anything; Scrutor is not trim-safe anyway) MLC is not the AOT story it was prese
   set to resolve anything. `new PathAssemblyResolver(Directory.GetFiles(folder, "*.dll"))` — only the
   plugin folder — throws as soon as a type references a BCL type. You would have to hand-assemble the
   full reference set, per folder.
-- Even then it only *pre-filters*; you still do the real load below.
+- **Even with the full reference set it only *pre-filters*.** MLC would give you a parallel type
+  universe you cannot register, so you would still do the real load below — a second pass for no
+  benefit here.
 
 **What actually fixes "one bad assembly/type aborts the scan"** is loading for real and handling
 `ReflectionTypeLoadException` per type. `Assembly.GetTypes()` throws that exception but exposes the
@@ -129,9 +131,10 @@ Wrap the per-assembly load in `try/catch` as well so a genuinely broken assembly
 (and **logged** — the current code's silent `catch {}` is what hides failures). This gives the same
 "one bad assembly is isolated" guarantee without MLC's reference-set problem, and keeps a single load.
 
-> If you later need to enumerate types *without* executing anything, `MetadataLoadContext` can come
-> back — but only with a complete `PathAssemblyResolver` (core assembly + reference set), and only as
-> a pre-filter feeding the real load above. It is not the minimal fix.
+> `MetadataLoadContext` is **dropped** (2.2.A above) — it needs a complete `PathAssemblyResolver`
+> including the runtime's core assembly, gives a parallel type universe you cannot register, and even
+> when it works it only *pre-filters*, so you still do the real load. The `try/catch` +
+> `ReflectionTypeLoadException` handling is the whole fix; do not reintroduce MLC as a pre-filter.
 
 ### B. Registration — delegate to a scanning library instead of hand-rolled reflection
 
@@ -233,11 +236,55 @@ context releases the plugin. Replace the global `AppDomain.AssemblyResolve` hook
 > Scope note: full per-module ALC isolation is only worth it when you actually need runtime
 > plugin reload. If you don't, a single real load with `ReflectionTypeLoadException` handling (2.2.A)
 > is the minimal fix — but it is **not** AOT-safe (Scrutor + `GetTypes()` are reflection based; see
-> 2.2.D). Adopt ALC isolation only when reload/unload is a real requirement, and accept that
+> 2.2.E). Adopt ALC isolation only when reload/unload is a real requirement, and accept that
 > reflection-based registration is incompatible with trimming/NativeAOT unless you move to
 > source-generated registration.
 
-### D. AOT / trim friendliness
+### D. Container ownership for the web layer (an isolation trade-off, decided explicitly)
+
+Per-module DI isolation is the property this level works hardest to preserve (2.2.B) — and
+**host-owned serving collides with it**. Be explicit about which container serves what:
+
+- **Today:** `WebModule.ConfigureServicesInternal` puts `AddControllersWithViews()`, `AddRouting()`,
+  `AddCors()`, `AddSignalR()` (via `DefaultWebConfiguration.ConfigureWebServices`) into the collection
+  handed to `SelfHost.RunAsync` — which builds **its own `HostBuilder`**. Controllers and hubs
+  therefore resolve from *that* web host's container, not from the application's provider.
+- **Target, model (1) host-owned** (5.2.1): the `WebApplication` is built by the host, so controllers
+  and hubs resolve from the **host container**. Every module-scoped registration — the ones 2.2.B
+  deliberately scopes away — becomes **invisible** to them.
+
+**Decision: controllers and hubs are served by the host container.** Module-scoped registration keeps
+its meaning for *module internals* (a module's own services, used by its components and its own code);
+it is **not** a way to give a controller or hub a dependency. This is a real, deliberate reduction of
+the guarantee that today's web layer has, and it must be recorded as such — not discovered later when
+a controller's constructor fails to resolve.
+
+Two things make it survivable:
+
+1. **An explicit publish step with factory delegation.** Let a module *publish* specific services to the
+   host container through a declaration collected at load (a `WebServiceDeclaration` alongside the
+   mapping declarations, 6.2.0). The catch: **re-registering the same descriptor in the host container
+   creates a second instance** — controllers would get a different singleton from the one the module's
+   own components hold. Forward with **factories that delegate to the module provider** instead:
+
+   ```csharp
+   // The module publishes: "resolve this from MY provider".
+   services.AddSingleton<IMyService>(sp => moduleProvider.GetRequiredService<IMyService>());
+   ```
+
+   Lazy resolution makes this safe: requests only arrive after init, by which time `moduleProvider`
+   exists. State the rule explicitly — **forwarded services are delegating factories, never
+   re-registrations** — and prefer this to registering everything at host scope "just in case".
+2. **Keep model (2) through Phase 1.** The plan already sequences host-owned serving for later; while
+   the module still owns its web host, today's container semantics are preserved exactly, so the web
+   isolation decision is not forced early. Do not switch ownership and container scope in the same
+   step — each is independently testable and each has its own failure mode.
+
+Add a Level 8 test that pins this: a controller/hub resolves its dependencies under whichever model
+is active, and (under model 1) a module-scoped-only service is shown to be *unavailable* to a
+controller — proving the rule is enforced rather than assumed.
+
+### E. AOT / trim friendliness
 
 - Prefer source-generated DI (`AddSingleton` with closed generic) or configure the AOT toolchain
   for dynamic registration if plugins must remain dynamic. Be explicit that Scrutor-based scanning
@@ -280,6 +327,9 @@ context releases the plugin. Replace the global `AppDomain.AssemblyResolve` hook
 - [ ] Discovery loads each assembly once and survives `ReflectionTypeLoadException` per type;
       skipped assemblies are logged, not silently swallowed.
 - [ ] **Per-module DI isolation is preserved** — each module still gets its own `ServiceProvider`.
+- [ ] Container ownership for the web layer is decided and documented (2.2.D): which container serves
+      controllers/hubs, and that module-scoped-only services are unavailable to them (with an explicit
+      publish step for web-facing services).
 - [ ] `ModuleLoadContext` unifies only the `_shared` contract assemblies and tries the default
       context before the plugin folder for everything else.
 - [ ] Plugin/module discovery no longer aborts on one bad assembly or one bad type.

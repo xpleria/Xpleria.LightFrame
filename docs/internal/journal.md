@@ -111,3 +111,9 @@ This will make onboarding significantly easier.
   `Initialize`. Tracked in the upgrade plan (Level 3, Phase 3: mark `[Obsolete]`, move layout to the
   `Configuration` package). Fix this claim in the journal, not the plan.
 - [x] Added async lifecycle hooks (`InitAsync`, `EnableAsync`, `DisableAsync`, `RunAsync`, etc.).
+- [x] Fixed two bugs in `DependencyInjection/DefaultConfiguration.cs` found while reviewing the upgrade
+  plan: the `Dependencies` folder exclusion compared a **full path** to a folder name (so it never
+  excluded anything) — now compares the leaf name; and an early `return` in the `Modules` branch
+  skipped the per-module `ScanRegistrations<IModule>` pass entirely.
+- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — revised through three review rounds; not yet
+  implemented. Start at Phase 0.5 (design decisions), which gates Phase 1.

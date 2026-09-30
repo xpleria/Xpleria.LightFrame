@@ -97,34 +97,93 @@ on the creating thread; `Mutex` is thread-affine across `await`; `Global\` needs
 **file lock**, and get its two details right:
 
 ```csharp
-// 1. The lock must be PER-INSTANCE (-i/--instance) and in a WRITABLE, machine-scoped location.
+// 1. The lock must be PER-INSTANCE (-i/--instance) and in a WRITABLE, MACHINE-SCOPED location.
 //    AppContext.BaseDirectory is wrong on both counts: it blocks distinct instances and can be
-//    read-only for a Windows service.
+//    read-only for a Windows service. Path.GetTempPath() is per-user on Windows, so it is NOT
+//    machine-scoped either — two instances under different accounts would not see each other.
+var appName  = typeof(TApplication).Assembly.GetName().Name ?? "Xpleria.LightFrame";
 var instance = Constants.GetInstance(Environment.GetCommandLineArgs());   // or IConfiguration["instance"]
-var lockDir = Path.Combine(Path.GetTempPath(), "Xpleria.LightFrame");     // or %LOCALAPPDATA% / /var/run
+
+static string MachineScopedDir()
+{
+    if (OperatingSystem.IsWindows())
+    {
+        // C:\ProgramData — shared across users (a Windows service runs as LocalSystem).
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Xpleria.LightFrame");
+    }
+    // /var/run for a system service; fall back to the temp dir for a per-user run.
+    var run = "/var/run/xpleria-lightframe";
+    try { Directory.CreateDirectory(run); return run; }
+    catch (UnauthorizedAccessException) { return Path.Combine(Path.GetTempPath(), "xpleria-lightframe"); }
+}
+
+var lockDir = MachineScopedDir();
 Directory.CreateDirectory(lockDir);
-var lockPath = Path.Combine(lockDir, $"{AppName}.{instance}.lock");
+var lockPath = Path.Combine(lockDir, $"{appName}.{instance}.lock");
 
 // 2. FileShare.None is the atomic guard and is portable (file locks work on Windows and Unix).
 FileStream lockFile;
 try
 {
+    // NO FileOptions.DeleteOnClose: with it, one instance's exit can unlink the file while another
+    // still holds a lock on the now-deleted inode, after which a third instance creates a *fresh*
+    // file and locks that — two instances running at once on Unix. Leaving a stale, empty lock file
+    // behind is harmless: liveness comes from holding the lock, not from the file's existence.
     lockFile = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
-                              bufferSize: 1, FileOptions.DeleteOnClose);
+                              bufferSize: 1);
 }
-catch (IOException)
+catch (IOException ex) when (IsSharingViolation(ex))
 {
+    // 3. ONLY a sharing violation means "another instance". Permissions, a bad path, or a read-only
+    //    filesystem must NOT be reported as contention.
     Console.Error.WriteLine($"Another '{instance}' instance is already running.");
     return;
 }
+catch (IOException ex)
+{
+    Console.Error.WriteLine($"Could not acquire the instance lock at '{lockPath}': {ex.Message}");
+    return;   // or proceed without single-instance enforcement, per your policy
+}
 
-using (lockFile) { await host.RunAsync(); }   // released (and, with DeleteOnClose, removed) on exit
+// Windows: a sharing violation is ERROR_SHARING_VIOLATION (32 => HRESULT 0x80070020).
+// Unix: .NET enforces FileShare via advisory locks and reports a held lock with the same
+// "being used by another process" wording, so this one check covers both. Do NOT match a bare
+// substring like "locked" — that also matches unrelated I/O messages ("read-only locked volume",
+// custom provider text) and would misreport a real failure as contention. Anything unmatched falls
+// through to the second catch, which reports it as the error it is. Test both branches (Level 8).
+static bool IsSharingViolation(IOException ex) =>
+    ex.HResult == unchecked((int)0x80070020)
+    || ex.Message.Contains("being used by another process", StringComparison.OrdinalIgnoreCase);
+
+using (lockFile) { await host.RunAsync(); }   // released on exit; the (empty) lock file is left behind
 ```
 
-If you specifically need a Windows-only named object, the `createdNew` overload is mandatory — but
-prefer the file lock for one portable code path:
+> **ACL caveat:** a machine-scoped lock only works if every instance can *write* that directory. For
+> a Windows service under LocalSystem that is true; for a service under a low-privilege account,
+> either grant write access to the directory or make the lock **per-user** instead (accepting that
+> two different accounts can then run two instances). Pick deliberately — it is a policy choice, not
+> a detail.
+
+A named `Mutex` is also a valid alternative — and it is **not** Windows-only, so portability is *not*
+why the file lock is preferred. (Only the named *`Semaphore`* constructors are Windows-only: they
+throw `PlatformNotSupportedException` on Unix.) The real reasons are narrower and concrete:
+
+- `Mutex` is **thread-affine** — it must be released by the thread that acquired it, which does not
+  compose with `await`;
+- the `Global\` prefix (needed to cross sessions on Windows) requires privileges;
+- named handles are **session-scoped by default** in modern .NET (`CurrentUserOnly` and
+  `CurrentSessionOnly` both default to `true`), so two instances running as *different users* or in
+  *different sessions* — precisely the service case — would not see each other's name unless you
+  override the options.
+
+A file lock has none of those caveats and is one code path with an obvious lifetime. If you do use a
+named mutex, the `createdNew` overload is mandatory:
 
 ```csharp
+// Keep the handle alive for the process lifetime: a named object ceases to exist when the last
+// handle closes, and that is exactly what makes createdNew a liveness test. Do not Release/acquire
+// it from other threads — a Mutex is thread-affine.
 using var mutex = new Mutex(initiallyOwned: true, name, out bool createdNew);
 if (!createdNew) { Console.Error.WriteLine("Another instance is already running."); return; }
 ```
@@ -157,9 +216,66 @@ public sealed class ApplicationHostedService(IApplication application) : IHosted
 > before `InitAsync` ran. Implement `IHostedService.StartAsync` for deterministic readiness; use
 > `BackgroundService` only for genuinely long-running work that is not a readiness gate.
 
+### 5.2.1 Who owns the web server, and where the deadlock test applies
+
+The deadlock note above is only true under one of two ownership models. **Decide which, because it
+changes both the readiness semantics and the test.**
+
+**(1) Host owns the server (`GenericWebHostService`) — recommended.** `builder.ConfigureWebHostDefaults`
+/ `builder.WebHost`, `WebApplication` built by the host. Modules **declare** their mappings in the
+**load** moment (1.2.1, moment 2 — after `Build()`, when the container can hand them the modules); the
+declarations are applied to the built `WebApplication` in the **pipeline** moment (moment 3);
+`StartAsync` is the readiness gate. Consequences:
+
+- the server starts *after* `IApplication.InitAsync` returns (hosted services run in registration
+  order, and `GenericWebHostService` is registered as one);
+- therefore **nothing in `InitAsync` may wait for the server** — that is exactly the deadlock the note
+  warns about, and the deadlock test applies here.
+
+**(2) Module owns the server (today's path).** `SelfHostModule` starts its own web host *inside*
+module init and signals via `webHostStartedTcs`. Then the server exists *before* `InitAsync` returns,
+so a module that awaits the server does **not** deadlock — but the host's `StartAsync` no longer gates
+web readiness (the module does), and readiness ordering becomes the module's responsibility.
+
+#### What model (1) does to the rest of the `SelfHostModule` hooks
+
+`ConfigureSelfHostSettings` **stays whole** — it is not narrowed. Under model (1) the settings it
+declares are consumed across the reordered moments, so splitting the hook would buy nothing and cost
+consumers two timings for one class:
+
+| Setting / hook | When it is read | Where it goes under model (1) |
+|----------------|-----------------|-------------------------------|
+| `EnableFrameworkHubs` | `ConfigureApp`, i.e. the **pipeline** moment | Set in **load** (before the pipeline) — same as the web settings. |
+| `Url` | `UseUrls`, and Kestrel binds at server start | Apply after `Build()` via `app.Urls.Add(...)` (or an equivalent deferred options write). **Precedence:** per the Kestrel docs, when `Listen*` is also used, the `Listen` endpoints **override** the `UseUrls`/`app.Urls` values — so a consumer's `ConfigureKestrel` calling `Listen` wins and their `Url` is ignored. That matches today's `UseUrls` + `UseKestrel` behaviour; state it rather than letting it surprise someone. |
+| `ConfigureKestrel(KestrelServerOptions)` | when the server starts | Apply through a **deferred `IConfigureOptions<KestrelServerOptions>`** resolved from the container — and give its declaration source the **same "throws if read before load completes" guard** as the CORS options source (6.2.0). Resolving `KestrelServerOptions` early caches empty settings exactly the same way, and here the symptom is a server that binds to the wrong addresses. |
+| `LaunchBrowser` / `BrowserTitle` | **start** | Read late — no change. |
+| `ConfigureHost(IWebHostBuilder)` | **pre-`Build()`** — it mutates the builder | **Cannot move.** It needs the builder before `Build()`, when no module instance exists. This is a **real breaking change** — see below. |
+
+Only the last row is a genuine break, and it must be called out rather than quietly dropped:
+
+> **`ConfigureHost(IWebHostBuilder)` is broken by model (1).** It mutates the `IWebHostBuilder` before
+> `Build()`, and under host-owned serving the module instance does not exist at that point. Replacement:
+> move host-builder customization to a **pre-`Build()` hook that does not require a module instance** —
+> the application/service entry level (which owns `Program.cs` / the builder) or an assembly-level
+> declarative registration. List it in Level 10's "broken deliberately" section with that replacement,
+> and fail loudly (compile error from removing the member) rather than leaving an override that never
+> runs.
+
+> **Do not mix them.** The plan's Level 6 target (a `WebApplication` passed to `ConfigureAppInternal`,
+> the host's pipeline) implies model (1); the deadlock warning assumes model (1); but the current
+> `SelfHostModule` implements model (2). Pick (1) for the modernized path, keep (2) only as the
+> migration bridge, and say so explicitly — otherwise the deadlock test is written against the wrong
+> model and passes for the wrong reason. Under model (2) the test becomes "the module's own
+> `webHostStartedTcs` is completed before init proceeds," not "the host is ready."
+>
+> **Ownership is not the only thing this decision changes.** Switching to model (1) also moves which
+> container serves controllers and hubs — from the module's own web-host container to the host's —
+> which is the isolation trade-off decided in Level 2.2.D. Change ownership and container scope in
+> separate, individually tested steps.
+
 **SelfHost/Cloud (levels 6)** follow the same pattern: `Host.CreateApplicationBuilder()` +
 `ConfigureWebHostDefaults` (for `SelfHost`/`Cloud` they already use `Host.CreateDefaultBuilder`/
-`HostBuilder` — align them all onto one generic-host path).
+`HostBuilder` — align them all onto one generic-host path and onto one ownership model).
 
 **Topshelf** packages stay but become `[Obsolete]`: `IService`/`ServiceFactory.Run` get
 obsolete-wrapped shims that internally call the generic host, or we delete them at the next major
@@ -192,6 +308,8 @@ and point consumers to `AddWindowsService()`.
       `-i/--instance` is allowed to start.
 - [ ] The app's init gate uses `IHostedService.StartAsync`; the host does not report ready before
       `InitAsync` completes; a module that needs the server first is covered by a deadlock test.
+- [ ] Web-server ownership decided (5.2.1): host-owned `GenericWebHostService` vs module-owned; the
+      deadlock test asserts *that* model's readiness semantics (they are not interchangeable).
 - [ ] `AddWindowsService` / `AddSystemd` packages build for net8.0;net10.0.
 - [ ] Topshelf packages `[Obsolete]` warn with a migration pointer.
 - [ ] `_ = await host.RunAsync()` and graceful `StopAsync` verified with health checks (Level 7).

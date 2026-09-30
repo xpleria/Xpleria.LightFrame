@@ -194,7 +194,7 @@ A follow-up review found the deeper integration issues. All addressed:
 |-------|-----------|
 | Config discovery collides with per-module DI isolation — module/plugin `IComponentConfig`s never reach the host's descriptors, and host-bound options aren't visible in a module provider | New **3.2.9** — the bridge: host-tier declaration (recommended) or module-tier configuration, plus the one-writer, no-cross-container-options, and discovery-order consequences. Added to Phase 0.5 as a required pre-Phase-1 decision. |
 | Shared-file repair can destroy data (single `SettingsType` quarantine wipes sibling sections) | **3.2.3** rewritten — validation and repair are **per section**; whole-file quarantine only when the document itself is unparseable. `EnsureValidConfigFile` now takes the path's owners. |
-| `Semaphore` isn't portable (Unix); `createdNew` ignored; lock in `AppContext.BaseDirectory` blocks distinct instances and can be read-only | **5.2** rewritten — a **per-instance file lock** in a writable machine-scoped dir; `createdNew` shown for the Windows-only mutex path; `Semaphore` dropped. |
+| `Semaphore` isn't portable (Unix); `createdNew` ignored; lock in `AppContext.BaseDirectory` blocks distinct instances and can be read-only | **5.2** rewritten — a **per-instance file lock** in a writable machine-scoped dir; `createdNew` shown for the named-mutex alternative; named `Semaphore` dropped. |
 | Bigger issue: `StartAsync => InitAsync` can deadlock if a module's init needs the server | Explicit deadlock note + a required test (Level 5.2, 5.4, 8.2, Phase 1 gate). |
 | Phase 1 / Level 8 still said "mutex", "named `Mutex`", "`BackgroundService` adapter" | Updated to per-instance file lock and `IHostedService` (Level 10 Phase 1; Level 8 hosting bullet). |
 | `PathAssemblyResolver` alone throws (needs the core assembly); MLC now buys little | **2.2.A** — **`MetadataLoadContext` dropped**; use one real load with `ReflectionTypeLoadException`/`e.Types.Where(t => t != null)` and log skips. Removed from Phase 2 and the package baseline. |
@@ -204,3 +204,78 @@ A follow-up review found the deeper integration issues. All addressed:
 | Hub needs a whitelist of UI-editable components | **3.2.7** item 4 + `IComponentConfig.UserEditable` (default false). |
 | `JsonNode` merge needs array/null semantics | **3.2.7** item 1 — arrays replace wholesale (matches Newtonsoft), `null` is a no-op (matches the legacy `NullValueHandling.Ignore`), type mismatch rejects the whole update. |
 | Journal still claimed the `Constants` refactor is done | **Already fixed in round 1** — `docs/internal/journal.md` now marks it `[ ]` "not done yet" (the reviewer's copy predated that edit). |
+
+---
+
+## Third review response (round 3)
+
+| Issue | Resolution |
+|-------|-----------|
+| Scan-registered `IComponentConfig`s are silently ignored (`AddSingleton(type, implType)` leaves `ImplementationInstance` null, which 3.2.4(b) read) | **3.2.9(a)** now requires the scan to **instantiate and register the instance** for configs; **3.2.4(b)** reads `ImplementationInstance` *or* materialises an `ImplementationType`, and **fails fast** on factory-registered configs. |
+| A **missing** section was treated as corruption (a new component would quarantine + repair the file) | **3.2.3** — sections are classified **Absent / Valid / Unbindable**; absent gets defaults silently, only unbindable (present-but-can't-bind) triggers quarantine. |
+| Grouping by `RelativePath` ignored `Format`, so a JSON and a YAML owner of one path merged wrongly | **3.2.3 / 3.2.4 / 3.2.8** — identity is now **`(RelativePath, Format)`**; `Format` is part of the identity and conflicts are `(path, format, section)`. |
+| Lock file: `Path.GetTempPath()` is per-user (not machine-scoped); `AppName` undefined; `catch (IOException)` misreports any I/O failure as contention | **5.2** — a `MachineScopedDir()` helper (`ProgramData` / writable `/var/run`), a defined `appName`, and an `IsSharingViolation` filter (`ERROR_SHARING_VIOLATION` on Windows; message-based on Unix) with a separate branch for real I/O errors; ACL caveat added. |
+| 3.2.9 referenced a "write lock (Level 3.2.7)" that 3.2.7 never defined | **3.2.7** item 3 now **defines** the lock (per-path `SemaphoreSlim` in-process / OS file lock cross-process, held across the whole read-modify-write). |
+| 3.2.7 didn't say the merged document is validated before writing | **3.2.7** item 3 — re-validate against `SettingsType` after merging; that is how "type mismatch rejects the update" is enforced. |
+| Stale text: Level 10 checklist "MLC used only as a pre-filter"; Level 2 "Even then it only pre-filters" | Both rewritten — the Level 2 bullet is now a further *reason not to use* MLC, and the checklist references the lifecycle moments instead. |
+| **Bigger:** initialization is split across two moments and never named; module init both produces the web pipeline's inputs and runs after the pipeline exists | New **1.2.1** names the moments (compose / pipeline / start — refined to three in round 4, below) and new **5.2.1** decides **web-server ownership**: (1) host-owned `GenericWebHostService` (recommended, where the deadlock test applies) vs (2) module-owned (`webHostStartedTcs`, today's `SelfHostModule`, where it does not). Wired through Level 6, Level 8, Phase 0.5/1/5, and the checklists. |
+
+---
+
+## Fourth review response (round 4)
+
+| Issue | Resolution |
+|-------|-----------|
+| The 3.2.4(b) fail-fast could never fire — `configs` kept the `null`s, so `total − configs.Count` was always 0, and the later `GroupBy` would throw `NullReferenceException` | Fixed: nulls are **counted directly** (`resolved.Any(c => c is null)`) and a separate non-null `configs` list is built after the check. |
+| There are **three** moments, not two — the Level 6 sample maps endpoints on the built `WebApplication` | **1.2.1** retitled to name the moments explicitly, with the pipeline moment (`ConfigureAppInternal` on the built `WebApplication`) called out; 5.2.1, 6.2.A, Phase 0.5/5, and the checklists updated. **Superseded by round 6**: it is now **four** moments (compose → load → pipeline → start) and the rule is "known before the pipeline is built", not "during compose". |
+| `FileOptions.DeleteOnClose` lets one instance unlink the lock file another holds; a third then locks a fresh file → two instances run on Unix | `DeleteOnClose` **removed**; a stale, empty lock file is harmless because liveness comes from holding the lock, not from the file existing. |
+| Unix `IsSharingViolation` matched any message containing "locked" | Tightened to `ERROR_SHARING_VIOLATION` **or** the specific `"being used by another process"` wording; unmatched `IOException`s fall through to the real-error branch. |
+| The named `Mutex` was called "Windows-only" | Corrected: named `Mutex` **works on Unix** in modern .NET (only named `Semaphore` throws `PlatformNotSupportedException` — verified in `Semaphore.Unix.cs`). The reasons to prefer the file lock are now stated as thread-affinity, `Global\` privileges, and named handles being session-scoped by default. |
+| `ToConfig` materialises a **second** instance for type-registered configs | Noted next to the "stateless metadata" rule, with the fix (register the instance) for any config that ever needs state or constructor dependencies. |
+
+---
+
+## Fifth review response (round 5)
+
+| Issue | Resolution |
+|-------|-----------|
+| "Declare in compose" was a rename, not a mechanism — `ConfigureModule()` runs inside `InitAsync`, after `Build()`, and `ConfigureAppInternal` iterates the plugin set populated during init | New **6.2.0** picks the mechanism: **split the existing load/init boundary** — compose *loads* (instantiates modules/plugins, runs `ConfigureSettings`/`ConfigurePlugin`) and start *initializes*. Documented with the verified call order from `BaseModule<TComponent,TPlugin>.InitAsync`, the two-way split of `ConfigureModule()`, and why the alternative (`IWebDeclaration`) is a needless break. |
+| Nothing said what happens to plugin web-path conflict detection | **6.2.0** — conflicts are resolved **before** any endpoint is mapped; load order is the tiebreak but must first be made **deterministic** (directory enumeration order is not guaranteed), excluded plugins must be visible in health/status, and the policy (fail-fast default, first-wins escape hatch) is a Phase 0.5 decision. |
+| Nothing said what happens when a plugin is disabled while its endpoints are mapped | **6.2.0** — **mappings are static, availability is dynamic; `DisableAsync` never unmaps.** A per-endpoint gate returns 404 for a disabled owner; rebuilding the pipeline is rejected. Cross-referenced from Level 1 next to `IPlugin.DisableAsync` and tested in Level 8. |
+| Host-owned serving may undo per-module DI isolation — today controllers/hubs resolve from the module's own web-host container | New **2.2.D** states the verified today-behaviour (`ConfigureServicesInternal` → `SelfHost.RunAsync` builds its own `HostBuilder`) and decides: **controllers and hubs are served by the host container**; module-scoped registration is for module internals only. Records the isolation loss as **deliberate**, adds an explicit load-time publish step for web-facing services, and keeps model (2) through Phase 1 so it is not forced early. |
+
+---
+
+## Sixth review response (round 6)
+
+| Issue | Resolution |
+|-------|-----------|
+| **You cannot instantiate modules at compose** — `BaseModule` ctors take `IServiceProvider`/`ILogger`, `LoadAllPlugins` resolves `ApplicationContext.ServiceProvider`, and an interim provider is the 3.2.4 anti-pattern | **6.2.0 rewritten and retitled.** The rule is now **"known before the pipeline is built"**, not "before `Build()`". Service-side pieces (CORS/MVC parts/SignalR options) are registered pre-`Build()` with **deferred** options (`AddOptions<CorsOptions>().Configure<…>`, `PostConfigure<MvcOptions>`, runtime `ApplicationPartManager`); load (`ConfigureSettings`/`ConfigurePlugin`/conflicts) moves to right after `Build()`, before `ConfigureAppInternal`. **No constructor change, no interim provider.** `ConfigureSettings` can now read `IConfiguration` *and* `IOptions`; the timing change is recorded as a consumer-facing breaking change in Level 10. Level 1.2.1 is now **four moments** (compose → load → pipeline → start). |
+| The per-endpoint gate doesn't cover MVC, hubs, or static files | **6.2.0** — replaced with **owner metadata on each endpoint + one gating middleware after `UseRouting` returning 404** (uniform across MVC, hubs, minimal endpoints, mapped static assets). Also states the **open-SignalR-connection** decision explicitly (abort a tracked connection vs persist until reconnect) instead of leaving negotiate-only gating implied. |
+| Forwarding module services creates duplicate singletons | **2.2.D** — forwarding uses **delegating factories** (`AddSingleton<IMyService>(sp => moduleProvider.GetRequiredService<IMyService>())`), never re-registration; lazy resolution is safe because requests arrive after init. |
+| `MapStaticAssets` "works with embedded/`WebRoot` assets" was wrong | **Verified against the ASP.NET Core docs and corrected (6.2.C).** `MapStaticAssets` serves **build-time-discovered** static web assets from the SDK manifest; `EmbeddedFileProvider` content is not in it. Keep `UseStaticFiles` + `EmbeddedFileProvider`; `MapStaticAssets` is additive for the host app's own build assets only. Claim retracted in 6.1, 6.2.C, 6.3 and the checklist; Phase 5's goal no longer says `MapStaticAssets`. |
+| Phase 0.5 had grown to 11 decisions, including web items that don't block Phase 1 | Phase 0.5 is back to **config + hosting only (9 items)**, with an explicit note deferring the web decisions. New **Phase 5.0 — Web design gate** holds the four web decisions (mechanism split, conflict policy, disable semantics, container ownership). |
+
+---
+
+## Seventh review response (round 7)
+
+| Issue | Resolution |
+|-------|-----------|
+| Should `ConfigureSelfHostSettings` stay whole? | **Yes — kept whole** (agreed with the review). Added a 5.2.1 table showing where each setting is consumed under model (1): `EnableFrameworkHubs` in the pipeline moment (set at load), `Url` via `app.Urls.Add(...)` after `Build()`, `ConfigureKestrel` via a deferred `IConfigureOptions<KestrelServerOptions>`, `LaunchBrowser`/`BrowserTitle` read late as today. Only `ConfigureHost` cannot move. |
+| `ConfigureHost(IWebHostBuilder)` cannot move under model (1) | Stated as a **real breaking change** in 5.2.1 with a replacement (a pre-`Build()` application/entry-level hook or an assembly-level registration), and added to Level 10's **"broken deliberately"** list. Fail loudly by removing the member rather than leaving a dead override. |
+| The load step needs a lifecycle contract — `InitAsync` is `sealed` and load lives inside it | New **1.2.2**: `ILoadableElement { IsLoaded; LoadAsync(ct); }`, `IModule : IFirstClassElement, ILoadableElement`, idempotent `LoadAsync`, and **`InitAsync` self-loads when nothing else did** — so model (2) is unchanged through Phases 1–4 and model (1) loads before the pipeline. Checklist item 1.4 reworded (it no longer claims the lifecycle is "unchanged"). **Refined in round 8:** "additive" holds only with **default interface members**, and idempotence is a single-flight cached `Task`, not a bool. |
+| Turn the silent breaks into loud failures | **6.2.0** adds both guards, with a warning that the obvious version is wrong: `GetLoadedComponents()`/`GetLoadedPlugins()` must **not** throw in the loaded state, because `ConfigureAppInternal` legitimately enumerates them in the pipeline moment. So guard the **declaration source** (throws if read before load completes — prevents cached empty `CorsOptions`) and the **elements** (state-dependent members throw pre-init, following the existing `"Cannot init module before setting service provider"` pattern). Tested in Level 8. |
+| Stale wording: "the pipeline is composed once, at compose" | Fixed — now "built once, in the **pipeline moment** (1.2.1), and never rebuilt". |
+
+---
+
+## Eighth review response (round 8)
+
+| Issue | Resolution |
+|-------|-----------|
+| "Additive, safe default" is only true with default implementations | **1.2.2** now ships **default interface members** (`IsLoaded => true`, `LoadAsync => Task.CompletedTask`) on `ILoadableElement`, applied to both `IModule` and `IApplication`, with an explicit warning that *without* them this is a breaking change for direct implementers — and the `module is ILoadableElement` alternative named. The DIM caveat (callable only through the interface) is noted and satisfied by the orchestration path. Level 10's "Added" bullet now says "provided the defaults ship". |
+| Idempotence and failure need specification | **1.2.2** — idempotence is a **single-flight cached `Task`** (`_loadTask ??= LoadCoreAsync(ct)` under a lock), not an `IsLoaded` bool, because the bool races when `InitAsync` and `LoadAsync` overlap. A **failed load aborts startup and is never retried** (the faulted task is cached, so callers observe the same exception rather than re-running into a partially filled `LoadedPluginsList`). Also fixed 1.2.1: the load moment is no longer called "synchronous, no I/O" — it must *run to completion before the pipeline is built*, and callers must not depend on it completing inline. |
+| Element guard #2 is partial but the text implied more | **6.2.0** now says plainly that a base class can only guard members **it declares** — a consumer's own `TComponent` state is invisible to it and still fails silently. The Level 10 changelog entry is kept *alongside* the guard rather than replaced by it, and Level 8 gets an explicit test asserting the uncaught case (consumer subclass member returns its default), so the limitation is recorded as fact. |
+| 5.2.1: guard the Kestrel options source too; state `Listen` vs `app.Urls` precedence | Both added. The deferred `KestrelServerOptions` source gets the same "throws if read before load completes" guard (early resolution caches empty options and the symptom is binding to the wrong addresses). Precedence stated and **verified in the Kestrel endpoints docs**: "When both the `Listen` and `UseUrls` APIs are used simultaneously, the `Listen` endpoints override the `UseUrls` endpoints" — so `ConfigureKestrel` calling `Listen` wins over `Url`, matching today. |
+| `MapStaticAssets`: do the throwaway-app check | Added as **Phase 5.0 task 0** — build a throwaway app with an `EmbeddedFileProvider` mount plus `MapStaticAssets()` and request an embedded asset, before any other static-asset decision. 6.2.C now flags the conclusion as **pending empirical confirmation**. |

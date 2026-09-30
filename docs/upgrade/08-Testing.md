@@ -44,7 +44,8 @@ test/
   legacy store → per-component files, unmatched keys logged, idempotent); **write path** (3.2.7 —
   partial update (merge/replace) → atomic write → monitor fires); **same-relative-path merge**
   (3.2.8 — dedupe by path, section conflict fails fast); **module-owned config** resolves (3.2.9);
-  shared-file repair is per section (a corrupt section does not wipe siblings).
+  shared-file repair is per section (a corrupt section does not wipe siblings) and an **absent**
+  section gets defaults without quarantine; the **write lock** serializes concurrent updates.
 - **DI (Level 2):** discovery finds module/component/plugin types after one real load; a bad assembly
   and a bad *type* (`ReflectionTypeLoadException`) are both isolated; registration lifetimes are
   correct; plugin load/unload (collectible ALC).
@@ -52,8 +53,20 @@ test/
   LoadAll → OnStartHost → ... → OnInit → InitComponents → InitPlugins → Complete`), idempotent
   re-init (`OnAlreadyInitialized`), module/component/plugin failure tracking.
 - **Hosting (Level 5):** the per-instance file lock rejects a second instance (and allows a different
-  `-i/--instance`); `IHostedService.StartAsync` gates readiness (with the server-dependent-module
-  deadlock test); graceful shutdown dispatches `ShutdownAsync`.
+  `-i/--instance`), and only a **sharing violation** is reported as contention (a permission/path
+  error is not); `IHostedService.StartAsync` gates readiness with the deadlock test written against
+  the chosen **ownership model** (5.2.1); graceful shutdown dispatches `ShutdownAsync`.
+
+- **Web (Level 6):** hubs reachable; SPA fallback + assets served; **declaration timing** (a
+  `ConfigureSettings` value set at load shows up in the mapped pipeline); deterministic load order
+  and web-path conflict resolution; **disable semantics** (a disabled plugin's route 404s while a
+  sibling's serves, and `EnableAsync` restores it); **container ownership** (a controller/hub resolves
+  its dependencies under the active model); **load-moment guards** (a declaration source read too early
+  throws; a base-declared member read before init throws; `GetLoadedPlugins()` still works in the
+  loaded state); **the guard's documented limit** (a *consumer subclass* member read in
+  `ConfigureSettings` still returns its default — asserted, so the limitation is a recorded fact);
+  **load idempotence and failure** (concurrent `LoadAsync`/`InitAsync` callers await one task and load
+  once; a failed load surfaces the same exception on every call and is never retried).
 
 ### D. Integration tests
 

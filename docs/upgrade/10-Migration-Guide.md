@@ -58,16 +58,27 @@ be revisited. No code ships in this phase.
 3. **Module-owned config bridge:** decide the Level 3.2.9 answer — host-tier declaration (a) or
    module-tier configuration (b) — so module/plugin settings actually reach `IConfiguration`. This is
    the prerequisite that per-module DI isolation makes non-obvious.
-4. **Write path:** decide partial-update semantics (`JsonNode` merge vs full replace, incl. array/null
+4. **Three-moment lifecycle + web-server ownership:** name the moments (Level 1.2.1) — **compose**
+   (scan, config, and the service-side web registrations, before `Build()`), **load** (modules/plugins
+   resolved, `ConfigureSettings`/`ConfigurePlugin` run, conflicts resolved — after `Build()`),
+   **pipeline** (`ConfigureAppInternal` on the built `WebApplication`), **start** (`StartAsync`) — and
+   decide the ownership model — host (`GenericWebHostService`) or module (today's `SelfHostModule`) —
+   per Level 5.2.1. This determines which readiness semantics the deadlock test asserts.
+5. **Write path:** decide partial-update semantics (`JsonNode` merge vs full replace, incl. array/null
    rules — Level 3.2.7) and the schema source (hand-authored vs `JsonSchemaExporter`-generated).
-5. **Merge + repair rule:** decide the shared-relative-path merge (Level 3.2.8) and confirm repair is
-   **per section**, not per file (Level 3.2.3 — a single corrupt section must not wipe its neighbours).
-6. **UI-edit whitelist:** decide the `UserEditable` opt-in so the hub cannot write dev-config
+6. **Merge + repair rule:** decide the shared-relative-path merge (Level 3.2.8 — `(RelativePath,
+   Format)`) and confirm repair is **per section** with **absent ≠ corrupt** (Level 3.2.3).
+7. **UI-edit whitelist:** decide the `UserEditable` opt-in so the hub cannot write dev-config
    sections (Level 3.2.7).
-7. **Data migration:** decide the legacy-store → per-component migration (Level 3.3.0) and the
+8. **Data migration:** decide the legacy-store → per-component migration (Level 3.3.0) and the
    `configVersion` scheme.
-8. **Gate:** decisions recorded in Level 3; no code. Phase 1 can then build the host with a known
+9. **Gate:** decisions recorded in Level 3; no code. Phase 1 can then build the host with a known
    config contract.
+
+> **Deferred to the Phase 5 gate (not blocking Phase 1).** The *web-specific* decisions — the
+> declaration mechanism split, plugin web-path conflict policy, disable semantics, and web-layer
+> container ownership — are deliberately **not** in this list. Model (2) is retained through Phase 1
+> (5.2.1), so none of them constrains Phase 1. They are decided in **Phase 5.0** below.
 
 ---
 
@@ -169,19 +180,59 @@ mount on it.
 
 ## Phase 5 — Web stack (Level 6)
 
-**Goal:** minimal APIs + `System.Text.Json` SignalR + `MapStaticAssets`.
+### Phase 5.0 — Web design gate (decide before touching the pipeline)
+
+These were pulled out of Phase 0.5 because they do **not** block Phase 1 (model 2 is retained through
+it) and only become load-bearing here. Decide and record them, still without code:
+
+0. **First task of this gate — settle the `MapStaticAssets` question empirically.** Before deciding
+   anything else about static assets, spend the ten minutes: build a throwaway app that registers an
+   `EmbeddedFileProvider` mount **and** calls `MapStaticAssets()`, then request an embedded asset. The
+   plan's 6.2.C correction rests on the framework docs (build-time discovery via the static-web-assets
+   manifest), which is good evidence but not a test. The outcome decides step 4 of the Phase 5 list
+   below: if `MapStaticAssets` cannot serve embedded resources, `UseStaticFiles` + `EmbeddedFileProvider`
+   stays exactly as it is and the change shrinks to nothing.
+
+1. **Declaration mechanism (Level 6.2.0):** confirm the split — service-side pieces registered
+   pre-`Build()` with deferred options; the **load** moment (`LoadAsync` → `ConfigureSettings`/
+   `ConfigurePlugin`/conflict resolution) running right after `Build()`, before `ConfigureAppInternal`.
+   Confirm **no constructor change and no interim provider**, confirm the **element lifecycle contract**
+   (1.2.2 — `ILoadableElement.LoadAsync` with `InitAsync` self-loading, so model (2) is unchanged), and
+   confirm the **load-moment guards** (6.2.0) that turn the `ConfigureSettings` timing change into a
+   loud failure instead of a changelog note.
+2. **Plugin web-path conflict policy:** fail-fast (recommended default) vs first-wins, on a
+   **deterministic** load order; how excluded plugins surface in health/status.
+3. **Disable semantics:** confirm "mappings static, availability dynamic"; the owner-metadata + single
+   gating middleware approach; and whether open SignalR connections are aborted or left until
+   reconnect.
+4. **Web-layer container ownership (Level 2.2.D):** which container serves controllers/hubs, and that
+   forwarded services use **delegating factories**, not re-registration.
+
+**Goal:** minimal APIs + `System.Text.Json` SignalR + embedded static assets served correctly.
 
 1. Re-type `WebModule`/`SelfHostModule`/`CloudModule` composition from `IApplicationBuilder` to
-   `WebApplication` (keep the single `ConfigureAppInternal` point).
-2. Drop `AddNewtonsoftJsonProtocol` + `SignalR.Protocols.NewtonsoftJson`; keep the wire contract
+   `WebApplication` (keep the single `ConfigureAppInternal` point as the *pipeline* moment), and
+   settle on **host-owned** `GenericWebHostService` (Level 5.2.1, model 1) — mappings are **declared
+   in the load moment** (after `Build()`) and applied in the pipeline moment (1.2.1), not produced by
+   module `InitAsync`.
+2. Implement the declaration mechanism (Level 6.2.0): service-side pieces registered pre-`Build()`
+   with deferred options; `ConfigureModule()`/`ConfigureSettings`/`ConfigurePlugin` moved to the
+   **load** step (right after `Build()`, before `ConfigureAppInternal`); load order made
+   deterministic; plugin web-path conflicts resolved before mapping; owner metadata + one gating
+   middleware after `UseRouting` so `DisableAsync` returns 404 without remapping. Settle which
+   container serves controllers/hubs (Level 2.2.D) in the same phase, using **delegating factories**
+   for forwarded services.
+3. Drop `AddNewtonsoftJsonProtocol` + `SignalR.Protocols.NewtonsoftJson`; keep the wire contract
    via explicit `AddJsonProtocol` options (camelCase, named enums, ignore-null, UTC) and verify
    against the TypeScript client.
-3. Replace `UseStaticFiles(EmbeddedFileProvider)` with `MapStaticAssets`; keep SPA fallback
-   (`MapFallbackToFile`).
-4. `SettingsHub`/`WebApplication` read settings through `IOptionsMonitor<TSettings>` and use the
+4. **Keep `UseStaticFiles(EmbeddedFileProvider)`** for module/plugin `WebRoot` assets — `MapStaticAssets`
+   serves build-time-discovered assets only (Level 6.2.C); add it only for the host app's own build-time
+   assets. Keep SPA fallback (`MapFallbackToFile`).
+5. `SettingsHub`/`WebApplication` read settings through `IOptionsMonitor<TSettings>` and use the
    Phase 3 write path.
-5. **Gate:** hubs reachable, SPA fallback + assets work, MVC/SignalR mappings carry over
-   (`SignalRMapping<THub>`/`MvcRouteMapping` already target `IEndpointRouteBuilder`), and the
+6. **Gate:** hubs reachable, SPA fallback + assets work, MVC/SignalR mappings carry over
+   (`SignalRMapping<THub>`/`MvcRouteMapping` already target `IEndpointRouteBuilder`), a disabled
+   plugin's route returns 404 while a sibling's serves, and the
    **TypeScript client** still interoperates (hub method names/signatures + settings payload).
 
 ---
@@ -212,6 +263,7 @@ mount on it.
 | 2 | Abstractions + DI/assembly | 1, 2 | Medium | No |
 | 3 | Modular config system | 3 | Medium | Partly (new package; data migration) |
 | 4 | Logging + observability | 4, 7 | Low | Mostly yes |
+| 5.0 | Web design gate | 6 | Low | No code |
 | 5 | Web stack (minimal APIs) | 6 | Medium | No (TS client coordinated) |
 | 6 | Testing, packaging, CI | 8, 9 | Low | Yes |
 
@@ -222,9 +274,23 @@ carrying a shim layer. State the policy per surface instead:
 
 - **Shimmed (kept compiling, `[Obsolete]`):** `ServiceFactory.Run*` entry points, `Constants`,
   the legacy config store, Topshelf packages — cheap to keep and used directly in `Program.cs`.
-- **Broken deliberately (documented in the changelog):** `IModule.CommandLineOptions` and anything
+- **Broken deliberately (documented in the changelog):** `IModule.CommandLineOptions`,
+  `SelfHostModule.ConfigureHost(IWebHostBuilder)` (it mutates the builder before `Build()`, when no
+  module instance exists under host-owned serving — Level 5.2.1; replacement: a pre-`Build()`
+  application/entry-level hook or an assembly-level registration), and anything
   else whose shim would be larger than the migration. Do not keep `NewtonsoftJson` compat machinery
   "just in case" unless a real consumer needs it; if none do, drop it rather than shipping it.
+- **Added (additive, no break — *provided the defaults ship*):** `ILoadableElement.IsLoaded` /
+  `LoadAsync` on `IModule` and `IApplication` **with default implementations** (Level 1.2.2), the
+  application-level `LoadAsync` orchestration step, and the deferred-options hooks that replace the
+  moved module hooks. If the defaults are dropped, this becomes a breaking change for anyone
+  implementing the interfaces directly — so either ship the defaults or use the
+  `module is ILoadableElement` check.
+- **Changed in *timing*, not signature (must be called out):** `ConfigureSettings`/`ConfigureModule`
+  now run in the **load** moment — after `Build()` but **before** `OnInitAsync` and before components
+  and plugins are initialized (Level 6.2.0). An override that reads an initialized component's state
+  from `ConfigureSettings` breaks even though it still compiles. Document it as a behavioral change;
+  the container *is* available, so reading `IConfiguration`/`IOptions` is now supported.
 - The `NewtonsoftJson` compat package exists **only** to absorb the legacy store for consumers who
   have not migrated config; it is not a general serialization escape hatch.
 
@@ -234,7 +300,9 @@ carrying a shim layer. State the policy per surface instead:
 
 - [ ] net8.0 + net10.0 build green, Release `TreatWarningsAsErrors`, analyzers clean, no version-pin bug
       (per-TFM CPM conditions in place).
-- [ ] Config root + write path decided **before** hosting (Phase 0.5); MLC used only as a pre-filter.
+- [ ] Config root + write path decided **before** hosting (Phase 0.5); the four initialization moments
+      (compose before `Build()`, load + pipeline after, async start in `StartAsync`) named in Levels 1/5;
+      the web-specific decisions taken at the **Phase 5.0** gate.
 - [ ] `dotnet test` green; config lifecycle + reload, discovery isolation, lifecycle ordering,
       hub/SPA, and health checks covered.
 - [ ] No `Assembly.LoadFrom`/`AppDomain.AssemblyResolve`/`Mono.Options`/`Newtonsoft.Json`/Topshelf

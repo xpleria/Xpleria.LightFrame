@@ -173,14 +173,18 @@ public sealed class UserSettingsConfig : IComponentConfig<UserSettings>
 Replaces the ad-hoc missing-file/corrupt handling with the spec's create–validate–quarantine–regenerate,
 but **per section, not per file** — because several components may share one file (3.2.8).
 
-1. Resolve `RootPath/RelativePath` **once per distinct path**; create the directory.
+1. Resolve `RootPath/RelativePath` **once per distinct `(path, format)` pair**; create the directory.
 2. If the file is missing → write defaults **for every component that owns that path** (each merging
    its own top-level section).
-3. Validate **each owner's section independently**: parse the document once, then try to bind each
-   component's `SectionName` → `SettingsType`. Only the sections that fail are repaired.
+3. Inspect **each owner's section independently** and classify it:
+   - **Absent** — the section is not in the file at all (a newly added component, or an upgrade).
+     This is **normal, not corruption**: write the defaults for that section silently, with **no**
+     `.bad` quarantine.
+   - **Valid** — present and binds to `SettingsType`. Leave it.
+   - **Unbindable** — present but cannot bind (wrong type/shape). Only *this* is corruption.
 4. If the whole file is unparseable (not valid JSON/YAML at all), quarantine the whole file to
    `{path}.bad.{ext}` (preserving *all* data for manual recovery) and regenerate every section.
-5. If only *some* sections are corrupt: quarantine a copy to `.bad.{ext}` **and merge** — rebuild the
+5. If only some sections are unbindable: quarantine a copy to `.bad.{ext}` **and merge** — rebuild the
    document from the good sections, replacing only the failing ones with defaults. **Never write a
    file that drops sections that were valid.**
 
@@ -207,30 +211,44 @@ public sealed class ConfigLifecycleManager
         }
 
         var repaired = false;
-        foreach (var owner in owners)                        // per-section validation
+        foreach (var owner in owners)                        // per-section inspection
         {
-            if (TryBindSection(doc, owner)) { continue; }
+            switch (InspectSection(doc, owner))              // Absent | Valid | Unbindable
+            {
+                case SectionState.Valid:
+                    continue;
 
-            // Preserve everything else: quarantine a copy, then replace ONLY this section.
-            File.Copy(path, path + ".bad" + Extension(owner.Format), overwrite: true);
-            WriteDefaultSection(doc, owner);                 // e.g. doc[owner.SectionName] = defaults
-            repaired = true;
+                case SectionState.Absent:
+                    // New component / upgrade: section not written yet — defaults, NO quarantine.
+                    WriteDefaultSection(doc, owner);         // e.g. doc[owner.SectionName] = defaults
+                    repaired = true;
+                    break;
+
+                case SectionState.Unbindable:
+                    // Present but cannot bind to SettingsType => genuinely corrupt section.
+                    File.Copy(path, path + ".bad" + Extension(owner.Format), overwrite: true);
+                    WriteDefaultSection(doc, owner);
+                    repaired = true;
+                    break;
+            }
         }
 
         if (repaired) { WriteAtomic(path, doc, component.Format); }
         return path;
     }
 
-    // … TryParse / TryBindSection / WriteDefaultSection / WriteDefaults(merges all sections) / WriteAtomic
+    // … TryParse / InspectSection (Absent|Valid|Unbindable) / WriteDefaultSection /
+    //   WriteDefaults(merges all sections) / WriteAtomic
 }
 ```
 
 > The earlier draft's `EnsureValidConfigFile(IComponentConfig)` validated with a single `SettingsType`
 > and, on failure, moved the whole file aside and rewrote defaults — which would **delete every other
-> component's section in the same file**. Validation and repair are per-section; the whole-file
-> quarantine is the fallback only when the document itself cannot be parsed. Wire the real bodies to
-> `System.Text.Json` (JSON) and `YamlDotNet 18.1.0` (YAML) before shipping — no `NotImplementedException`
-> stubs.
+> component's section in the same file**, and would also treat a **newly added** component (section
+> legitimately absent) as corruption. Validation and repair are per-section, and only a
+> *present-but-unbindable* section is quarantined; the whole-file quarantine is the fallback only when
+> the document itself cannot be parsed. Wire the real bodies to `System.Text.Json` (JSON) and
+> `YamlDotNet 18.1.0` (YAML) before shipping — no `NotImplementedException` stubs.
 
 ### 3.2.4 Load → add files to `IConfiguration`, then bind to `IOptions`
 
@@ -269,21 +287,39 @@ the `IServiceCollection` (do not build a provider) and bind by reflection:
 ```csharp
 // Enumerate BEFORE building the host — inspect descriptors, never resolve.
 // (Under 3.2.9(a) this includes module-declared configs, because they are registered at host level.)
-var configs = builder.Services
+var descriptors = builder.Services
     .Where(d => d.ServiceType == typeof(IComponentConfig))
-    .Select(d => d.ImplementationInstance as IComponentConfig)
-    .Where(c => c is not null)
-    .Cast<IComponentConfig>()
     .ToList();
+
+static IComponentConfig? ToConfig(ServiceDescriptor d) => d switch
+{
+    { ImplementationInstance: IComponentConfig c } => c,                       // registered as an instance
+    { ImplementationType: { } t } => (IComponentConfig)Activator.CreateInstance(t)!,  // materialise a copy
+    _ => null,   // AddSingleton<IComponentConfig>(sp => …) — cannot be read before Build()
+};
+
+var resolved = descriptors.Select(ToConfig).ToList();
+
+// Count the nulls directly — `descriptors.Count - resolved.Count` is always 0 because the nulls
+// stay in the list (this is the bug the earlier draft had: the check could never fire).
+if (resolved.Any(c => c is null))
+{
+    throw new InvalidOperationException(
+        "IComponentConfigs must be registered as instances or types (see 3.2.9), not factories — " +
+        "they must be readable before the host is built.");
+}
+
+var configs = resolved.Select(c => c!).ToList();   // no nulls past this point
 
 var root = new ConfigRoot(builder.Configuration["config-root"]!);
 var lifecycle = new ConfigLifecycleManager(root);
 
-// Group by distinct relative path: one file may carry several components' sections (3.2.8).
-foreach (var group in configs.GroupBy(c => c.RelativePath, StringComparer.OrdinalIgnoreCase))
+// Group by (RelativePath, Format): one file may carry several components' sections (3.2.8), but a
+// .json and a .yaml path with the same stem are different files and must not be merged.
+foreach (var group in configs.GroupBy(c => (c.RelativePath, c.Format)))
 {
     var owners = group.ToList();
-    var path = lifecycle.EnsureValidConfigFile(owners);     // per-section validate/repair
+    var path = lifecycle.EnsureValidConfigFile(owners);     // per-section inspect/repair (absent ≠ corrupt)
     builder.Configuration.AddJsonFile(path, optional: false, reloadOnChange: owners.Any(o => o.ReloadOnChange));
     foreach (var component in owners)
     {
@@ -378,14 +414,28 @@ returns each config's embedded JSON-schema text so the UI can render a form.
    metadata instead of the legacy `JsonConfig` embedded-resource lookup. Decide whether schemas are
    hand-authored (as today) or generated from the settings POCO (e.g. `JsonSchemaExporter`, .NET 9+)
    — the generated route removes the embedded-resource plumbing but changes schema fidelity.
-3. **Write-back and reload.** Browser edits must land in the file the host watches:
-   - write via the same `ConfigLifecycleManager` (atomic replace: temp file + `File.Move(overwrite)`),
-   - with `reloadOnChange: true` the file watcher then raises `IOptionsMonitor.OnChange`, and the
-     `SettingsHub` re-broadcasts `SettingsUpdated` — replacing the `Task.Run` fan-out,
-   - never rewrite the file on the raw `Task.Run` path (unobserved exceptions; 3.1.3).
-   The hub write path therefore becomes: `UpdateSettings` → merge (step 1) → atomic write → file
-   watcher → `IOptionsMonitor` → push. This is the concrete answer to "how do UI edits get written
-   back."
+3. **Write-back, locking, and reload.** Browser edits must land in the file the host watches:
+   - **Write lock (defined here — 3.2.9 refers to this).** A hub update is a **read-modify-write**:
+     read the file, merge, write it back. Two concurrent updates (two browser sessions, or a hub
+     update racing the lifecycle manager) would lose one another's changes. Guard **every** write to a
+     config file — hub edits and lifecycle repairs alike — with a lock keyed by the resolved absolute
+     path:
+     - in-process: a `ConcurrentDictionary<string, SemaphoreSlim>` (one `SemaphoreSlim(1,1)` per path);
+     - cross-process (two instances on one root, or a tool editing the file): an OS file lock on a
+       sibling `{path}.lock` opened `FileShare.None`, or the same per-instance lock discipline as 5.2.
+     Hold the lock for the whole read-merge-write, not just the write.
+   - **Validate before writing.** After merging, re-validate the merged document against
+     `SettingsType` and reject the update if it does not bind — this is exactly how "type mismatch
+     rejects the whole update, no partial apply" (item 1) is enforced. Do not write a document you
+     cannot re-read.
+   - Write via the same `ConfigLifecycleManager` (atomic replace: temp file + `File.Move(overwrite)`),
+     while holding the lock above.
+   - With `reloadOnChange: true` the file watcher then raises `IOptionsMonitor.OnChange`, and the
+     `SettingsHub` re-broadcasts `SettingsUpdated` — replacing the `Task.Run` fan-out.
+   - Never rewrite the file on the raw `Task.Run` path (unobserved exceptions; 3.1.3).
+   The hub write path therefore becomes: `UpdateSettings` → acquire lock → read → merge → validate →
+   atomic write → release → file watcher → `IOptionsMonitor` → push. This is the concrete answer to
+   "how do UI edits get written back."
 4. **Whitelist of UI-editable components.** The hub must only accept writes for components that opt
    in — never for arbitrary keys. Today `SettingsHub.UpdateSettings` only touches
    `UserSettingsStore`, so dev config is implicitly safe; a unified metadata type loses that
@@ -404,10 +454,11 @@ sections rather than being merged.
 
 Decide the behavior explicitly. Recommendation: keep the file single and let **`SectionName` be the
 merge boundary** — N components may share one file, each owning its own top-level section; the
-lifecycle manager creates/repairs the file **once per distinct relative path** (deduplicate by
-resolved absolute path before writing), and each component binds its own section. If two components
-declare the *same* `(RelativePath, SectionName)`, that is a conflict: fail fast at startup with a
-clear message rather than last-writer-wins. If instead you intend same-relative-path to mean
+lifecycle manager creates/repairs the file **once per distinct `(RelativePath, Format)`** (deduplicate
+by resolved absolute path before writing), and each component binds its own section. **`Format` is part
+of the identity**: `user/settings` as JSON and `user/settings` as YAML are different files and must
+never be merged. If two components declare the *same* `(RelativePath, Format, SectionName)`, that is a
+conflict: fail fast at startup with a clear message rather than last-writer-wins. If instead you intend same-relative-path to mean
 "merge these POCOs into one section," specify the merge precedence (registration order) — but the
 section-per-component model is simpler and matches the Options pattern.
 
@@ -424,13 +475,39 @@ module's `InitAsync` — *after* the host is built and after `IConfiguration` al
 
 Without a defined bridge, config for module-owned settings simply does not work. Pick one of these:
 
+> **Timing:** whichever you pick, this runs in the **compose phase** (Level 1.2.1) — before
+> `builder.Build()`. That is the only moment at which the scan, the config registration, and the
+> `IConfiguration` file list can be assembled together.
+
 **(a) Host-tier declaration (recommended, simplest).** All `IComponentConfig`s are registered into the
-**host** collection before build — extend the assembly scan (`AddModulesAndPlugins`) to register
-`IComponentConfig` implementations alongside `IModule`/`IComponent`/`IPlugin`, exactly as it does
-today for those. Module `ConfigureServices` may *consume* options but must not add new
-`IComponentConfig`. Result: one `IConfiguration`, one lifecycle pass, all files created up front.
-Document this as a rule ("component config is declared at host level") — it is the least surprising
-and avoids two configuration graphs.
+**host** collection before build — extend the assembly scan (`AddModulesAndPlugins`) to find
+`IComponentConfig` implementations alongside `IModule`/`IComponent`/`IPlugin`. Module
+`ConfigureServices` may *consume* options but must not add new `IComponentConfig`. Result: one
+`IConfiguration`, one lifecycle pass, all files created up front. Document this as a rule ("component
+config is declared at host level") — it is the least surprising and avoids two configuration graphs.
+
+**Register configs as *instances*, not as implementation types.** The existing scan does
+`AddSingleton(typeof(TType), implType)`, which leaves `ImplementationInstance` **null** — and 3.2.4(b)
+enumerates `d.ImplementationInstance`. So a scan-registered `IComponentConfig` would be silently
+skipped. For configs the scan must **instantiate at scan time** and register the instance:
+
+```csharp
+// In the scan, for IComponentConfig only: materialise now so descriptors carry ImplementationInstance.
+services.AddSingleton(typeof(IComponentConfig), Activator.CreateInstance(type)!);
+```
+
+That is safe because `IComponentConfig` is a stateless metadata object (a parameterless ctor is the
+contract), and the reflection cost is already accepted — scanning is not AOT-safe anyway (2.2.E).
+The typed `AddComponentConfig<TSettings>` helper (3.2.4(a)) cannot be called by the scan (the settings
+type is only known at runtime), so scan-discovered configs use the 3.2.4(b) reflection binding path.
+Both paths must produce a descriptor whose `ImplementationInstance` is set.
+
+> **One caveat, and it is why "stateless" is a rule and not a nicety.** For a *type*-registered
+> config, 3.2.4(b)'s `Activator.CreateInstance` materialises a **second instance** — the one the scan
+> reads is not the one DI later builds. That is harmless only while configs carry no mutable state and
+> no constructor dependencies (they must have a parameterless ctor anyway). If a config ever needs
+> either, register the **instance** (`services.AddSingleton<IComponentConfig>(cfg)`) so exactly one
+> object exists, and keep constructor injection out of `IComponentConfig`.
 
 **(b) Module-tier configuration (needed only if module-local settings are a real requirement).** Each
 module builds its own configuration alongside its own provider, from the same root:
@@ -456,6 +533,12 @@ protected override Task OnStartHostAsync(CancellationToken ct)
     return Task.CompletedTask;
 }
 ```
+
+The module then runs the **same 3.2.4 sequence against its own collection** — enumerate the
+`IComponentConfig`s it added, run the lifecycle manager over their files, `AddJsonFile(...)`, bind
+`IOptions<T>` into *its* provider. It also needs its own `ConfigLifecycleManager` (3.2.3) so a module
+file is created/repaired on module start; the shared write lock (3.2.7) keeps that safe against a
+concurrent host write.
 
 **Whatever you choose, state the three consequences explicitly:**
 
@@ -533,15 +616,21 @@ lower-cased), which the journal already flags as fragile. Add an explicit migrat
       `ConfigLifecycleManager`, `ConfigFileFormat` compile with real (non-throwing) serializers.
 - [ ] Config root + write path designed **before** hosting (Phase 1), not retrofitted.
 - [ ] Missing file → created with defaults in the configured format.
-- [ ] Corrupt file → renamed to `.bad.{ext}` → regenerated.
+- [ ] Corrupt file → renamed to `.bad.{ext}` → regenerated **per section**; an **absent** section gets
+      defaults with no quarantine (absent ≠ corrupt).
+- [ ] Configs are registered as **instances** (or types), not factories, so 3.2.4 can read them
+      pre-`Build()`; factory-registered configs fail fast.
 - [ ] Legacy `dev-config.json`/`user-settings.json` values migrate to per-component files; unmatched
       keys are reported; re-running the migrator is a no-op; a `configVersion` is recorded.
 - [ ] `--config-root` (System.CommandLine `SetAction`/`Options.Add`) + env fallback determine the
       root; components never see the absolute path.
 - [ ] `IOptions<T>` static and `IOptionsMonitor<T>` reload both work against a changed file.
-- [ ] Partial updates preserve `PopulateObject` semantics (documented choice: `JsonNode` merge or
-      full replace) and the schema list is served from the new metadata.
-- [ ] Multiple components sharing one relative path are handled (deduped by path; section-per-component).
+- [ ] Partial updates preserve `PopulateObject` semantics (documented choice: `JsonNode` merge with
+      array-replace / null-no-op, or full replace), are **serialized under a write lock**, and are
+      **validated against `SettingsType` before writing**; the schema list is served from the new
+      metadata; only `UserEditable` components are writable.
+- [ ] Multiple components sharing one relative path are handled — keyed by **`(RelativePath, Format)`**,
+      section-per-component, conflicting `(path, format, section)` fails fast.
 - [ ] Optional YAML extension package (`YamlDotNet`) adds an `AddYamlFile` provider.
 - [ ] Existing store-based consumers still build via the compat `NewtonsoftJson` path.
 - [ ] TypeScript settings client still works against the new write path (see Level 6/10).
