@@ -49,6 +49,24 @@ test/
 - **DI (Level 2):** discovery finds module/component/plugin types after one real load; a bad assembly
   and a bad *type* (`ReflectionTypeLoadException`) are both isolated; registration lifetimes are
   correct; plugin load/unload (collectible ALC).
+- **Scanner regression tests (Phase 0, first commit — these protect the two bugs already fixed in
+  `DependencyInjection/DefaultConfiguration.cs`).** Both fixes are currently untested: the only test
+  file is `ConstantsTests.cs`, so a revert would be silent.
+  - *Harness:* `Constants.ResetForTests()` then `Constants.Initialize(new ConstantsConfig { … })` with
+    `ModulesFolderPath`/`PluginsFolderPath`/`DependenciesFolderName` pointing at a temp tree — no
+    de-static refactor needed, the paths come from the POCO. Build the tree with `Modules/{m}/` holding
+    a real module assembly, plus `Modules/{m}/Dependencies/` holding a throwaway assembly whose types
+    must never be registered.
+  - *Bug 1 — `Dependencies` was scanned.* Assert that no type from the `Dependencies` folder is
+    registered. (The old code compared the **full path** from `Directory.GetDirectories` against the
+    bare name `Dependencies`, so it never matched.) Assert the comparison is leaf-name and
+    case-insensitive (`dependencies`, `DEPENDENCIES` also skipped).
+  - *Bug 2 — a missing `Modules/Plugins` skipped the per-module scan.* **Omit `Modules/Plugins`
+    entirely** and assert the per-module scan still ran (the module's component/plugin types are
+    registered). On the old code the early `return` made this fail.
+  - *Anti-tautology:* both tests must be demonstrated to **fail against the pre-fix implementation**;
+    a test that passes either way is not a regression test. Also assert the happy path (a module in
+    `Modules/{m}` is registered) so the test cannot pass by registering nothing.
 - **Lifecycle (Level 1):** `InitAsync` hook ordering (`OnBeforeInit → ConfigureModule →
   LoadAll → OnStartHost → ... → OnInit → InitComponents → InitPlugins → Complete`), idempotent
   re-init (`OnAlreadyInitialized`), module/component/plugin failure tracking.

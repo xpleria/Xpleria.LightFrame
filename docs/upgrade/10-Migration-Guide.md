@@ -24,8 +24,19 @@ decision.
 
 ## Phase 0 — Foundation & build (Level 0)
 
-**Goal:** reproducible build, current TFMs, no version-pin bug, modern analyzers. No behavior change.
+**Goal:** reproducible build, current TFMs, no version-pin bug, modern analyzers, **and a regression
+test for the two scanner bugs already fixed**. Minimal behavior change.
 
+0. **First commit — the scanner regression test (before any build plumbing).** Both
+   `DefaultConfiguration` fixes are currently unprotected: the only test file is `ConstantsTests.cs`
+   (3 tests, all about `Constants` initialization). The test *is* writable today — `Constants` exposes
+   `ResetForTests()` and `Initialize(ConstantsConfig)`, and `ModulesFolderPath`/`PluginsFolderPath`/
+   `DependenciesFolderName` come from that POCO, so a test can point the scanner at a temp root with no
+   de-static prerequisite. Use a temp layout of `Modules/{m}/Dependencies` with **no** `Modules/Plugins`
+   folder, and assert (a) `Modules/{m}/Dependencies` is **not** scanned and (b) the per-module scan
+   still runs — i.e. the missing `Modules/Plugins` does not short-circuit the loop. A test that passes
+   on the *pre-fix* code is not a regression test; verify it fails against the old leaf-name comparison
+   and the old early `return` (Level 8.C has the full spec).
 1. Add `Directory.Packages.props`, `Directory.Build.props`, `Directory.Build.targets`,
    `global.json` (SDK `10.0.400`) at the repo root; port existing properties/versions.
 2. **Set `TargetFrameworks` = `net8.0;net10.0`** for libraries, `net10.0` for tests.
@@ -37,12 +48,26 @@ decision.
    Sonar 10.35.0 (keep NetAnalyzers 10.0.400). Remove the `SA1210` `NoWarn`.
 5. Move Release pack/symbol targets out of `common.prod.props` into
    `Directory.Build.props`/`.targets`; delete the `build/` folder and the `src`/`test`
-   `Directory.build.*` shims.
-6. **Gate:** `dotnet build /t:Rebuild` clean on net8+net10, Release warnings-as-errors.
+   `Directory.build.*` shims — **but only after the root `Directory.Build.props` covers what they
+   did.** The test project's test packages (xunit, `Microsoft.NET.Test.Sdk`, coverlet) reach it solely
+   through `test/Directory.build.props` importing `build/common.test.props`; removing the shim without
+   a replacement leaves the test project with no test framework. Two defects to fix while you are in
+   there, neither of which the plan previously mentioned:
+   - The file is **`test/Directory.build.props`** (lowercase `b`). MSBuild's implicit search looks for
+     `Directory.Build.props`; this only resolves because Windows is case-insensitive. **CI is Linux**
+     (`bitbucket-pipelines.yml` → `mcr.microsoft.com/dotnet/core/sdk:3.1`), so the import is not
+     guaranteed there. Rename to `Directory.Build.props` (and note that CI file is itself stale: a 3.1
+     SDK cannot build `net8.0;net10.0`, and it invokes `jb inspectcode` on a `.sln` while the repo has
+     `.slnx`).
+   - `common.test.props` sets `IsTestProject` only when the project name ends `.UnitTest`, but this
+     project is `Xpleria.LightFrame.Tests` — rename the project or widen the condition.
+6. **Gate:** `dotnet build /t:Rebuild` clean on net8+net10, Release warnings-as-errors, **and
+   `dotnet test` green including the new scanner test** (baseline today: 3 tests pass).
 
-> Phase 0 is otherwise kept as written. The only required fix is the **per-TFM CPM conditions**
-> (Level 0.3) — the earlier draft's snippet carried an unconditional `net10.0` group while the text
-> said to condition per TFM.
+> Phase 0 is otherwise kept as written, plus the items above. The per-TFM CPM conditions (Level 0.3)
+> stay as the required build fix — the earlier draft's snippet carried an unconditional `net10.0` group
+> while the text said to condition per TFM. New in round 9: the scanner regression test (item 0), the
+> test-props shim hazards (item 5), and the `dotnet test` gate (item 6).
 
 ---
 

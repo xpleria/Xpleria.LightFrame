@@ -115,5 +115,20 @@ This will make onboarding significantly easier.
   plan: the `Dependencies` folder exclusion compared a **full path** to a folder name (so it never
   excluded anything) — now compares the leaf name; and an early `return` in the `Modules` branch
   skipped the per-module `ScanRegistrations<IModule>` pass entirely.
-- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — revised through three review rounds; not yet
+- [ ] **Neither scanner fix has a regression test.** The only test file is `ConstantsTests.cs` (3 tests,
+  all about `Constants` initialization); `dotnet test` passes 3/3 today. Both tests are writable now —
+  `Constants.ResetForTests()` + `Constants.Initialize(ConstantsConfig)` point `ModulesFolderPath` at a
+  temp tree, so no de-static prerequisite. Scheduled as **Phase 0 item 0** (first commit), spec in
+  Level 8.C, cross-referenced from Level 2.3 step 1 and the Level 2.4 checklist.
+- [ ] `ScanRegistrations` still swallows failures: a bare `catch { /* ignore bad assemblies */ }` per
+  DLL, plus a single `GetTypes()` call that drops *every* valid type on `ReflectionTypeLoadException`.
+  Logging is required in the Level 2 rewrite (2.2.A / 2.3 step 3); the base-directory scan also still
+  reflects over every `*.dll` in `AppContext.BaseDirectory` (2.1.1 #3–#4).
+- [ ] Test-infra defects found while checking the above (recorded in Phase 0 item 5): the import chain
+  is `test/Directory.build.props` → `build/common.test.props`; the filename's lowercase `b` only works
+  because Windows is case-insensitive, so it is fragile on the Linux CI
+  (`bitbucket-pipelines.yml` is on a `dotnet/core/sdk:3.1` image — too stale to build `net8.0;net10.0`,
+  and it invokes `jb inspectcode` on a `.sln` while the repo has `.slnx`). `IsTestProject` is only set
+  for project names ending `.UnitTest`, but this project is `Xpleria.LightFrame.Tests`.
+- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — revised through eight review rounds; not yet
   implemented. Start at Phase 0.5 (design decisions), which gates Phase 1.

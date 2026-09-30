@@ -58,6 +58,24 @@ rewrite, so the docs and behavior agree:
    deployment with modules but no `Modules/Plugins` folder never discovers per-module
    modules/components/plugins. Fix: guard the `PluginsFolderPath` scan without returning —
    `if (Directory.Exists(Constants.PluginsFolderPath)) { ScanRegistrations<IPlugin>(...); }`.
+3. **A bare `catch { /* ignore bad assemblies */ }` around each DLL swallows every failure.** The
+   scan currently hides load errors, missing dependencies, `BadImageFormatException`, and the
+   `ReflectionTypeLoadException` of point 4 — a module can silently not register and the only symptom is
+   a missing type at resolution time. Log the assembly path and the reason at **warning**, and keep
+   going. Note this is the *same* premise as 2.2.A: handling failures per assembly is right, handling
+   them *silently* is not.
+4. **`GetTypes()` drops every valid type in the assembly, and the base-directory scan makes that
+   expensive.** One `ReflectionTypeLoadException` discards all the good types from that DLL because
+   `GetTypes()` throws before any type is used — fix by filtering `e.Types` (2.2.A). Separately,
+   step 1 above loads **every `*.dll` in `AppContext.BaseDirectory`** (framework and dependency
+   assemblies included) and calls `GetTypes()` on each. That is existing behavior, not a plan error,
+   but the **shared-assembly rule from 2.2.C** must be applied to the scan too, not only to the
+   module load context: the same "defer `Abstractions`/`Microsoft.Extensions.*` to the default context"
+   decision cuts the failure surface here as well. Today nothing filters, so every framework assembly
+   gets loaded and reflected over.
+
+These two fixes are **untested** — the only test file is `ConstantsTests.cs` (Level 8.C specifies the
+regression tests, and Phase 0 commits them first).
 
 **Assembly resolution** — `ServiceFactory.RunAsync`, `Topshelf.ServiceFactory.Run`, and
 `CloudService.RunAsync` all hook `AppDomain.CurrentDomain.AssemblyResolve +=
@@ -300,12 +318,16 @@ controller — proving the rule is enforced rather than assumed.
 ## 2.3 Migration steps
 
 1. **Apply the 2.1.1 scanner fixes now** (leaf-name `Dependencies` comparison; no early `return`
-   before the per-module scan) — they are one-line changes and independent of the rewrite.
+   before the per-module scan) — they are one-line changes and independent of the rewrite. **Commit the
+   Level 8.C scanner regression tests in the same commit** (Phase 0, item 0): these are the only two
+   fixes in the codebase with no coverage, and confirm both tests fail against the pre-fix code.
 2. Add **Scrutor 7.0.0** to `Directory.Packages.props`. (**No `System.Reflection.MetadataLoadContext`**
    — see 2.2.A; it is dropped.)
 3. Rewrite `ScanRegistrations<TType>` to load each assembly once, tolerate `ReflectionTypeLoadException`
    via `e.Types.Where(t => t != null)`, keep the real `typeof(TType).IsAssignableFrom` check, and use
    `services.Scan(...)` to populate registrations. Log — do not silently swallow — skipped assemblies.
+   **Apply the 2.2.C shared-assembly rule to the base-directory scan as well** (2.1.1 #4): do not
+   `GetTypes()` over framework/`Microsoft.Extensions.*` assemblies.
 4. Remove the `AppDomain.CurrentDomain.AssemblyResolve` hooks from `ServiceFactory.RunAsync`,
    `Topshelf.ServiceFactory.Run`, `CloudService.RunAsync`; replace with scoped `ModuleLoadContext`
    resolving (2.2.C) or delegate-based discovery.
@@ -326,6 +348,11 @@ controller — proving the rule is enforced rather than assumed.
 - [ ] No `Assembly.LoadFrom`/`Assembly.LoadFile`/`AppDomain.AssemblyResolve` in production paths.
 - [ ] Discovery loads each assembly once and survives `ReflectionTypeLoadException` per type;
       skipped assemblies are logged, not silently swallowed.
+- [ ] The base-directory scan **filters by the 2.2.C shared-assembly rule** instead of reflecting over
+      every `*.dll` in `AppContext.BaseDirectory` (2.1.1 #4).
+- [ ] **Scanner regression tests are in** (Level 8.C, Phase 0 item 0): `Modules/{m}/Dependencies` is not
+      scanned, and a missing `Modules/Plugins` does not skip the per-module scan; both verified to fail
+      against the pre-fix code.
 - [ ] **Per-module DI isolation is preserved** — each module still gets its own `ServiceProvider`.
 - [ ] Container ownership for the web layer is decided and documented (2.2.D): which container serves
       controllers/hubs, and that module-scoped-only services are unavailable to them (with an explicit
