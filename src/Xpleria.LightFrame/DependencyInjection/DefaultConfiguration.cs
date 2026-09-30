@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Reflection;
 
 /// <summary>
 /// A class that contains methods for default configurations.
@@ -73,10 +74,21 @@ public static class DefaultConfiguration
     /// <param name="services">The service registry.</param>
     public static void AddModulesAndPlugins(IServiceCollection services)
     {
+        AddModulesAndPlugins(services, DefaultAssemblySource.Instance);
+    }
+
+    /// <summary>
+    /// Scans and adds modules and plugins to the service registry, resolving assemblies through
+    /// the given <see cref="IAssemblySource"/>.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    /// <param name="assemblySource">The source used to load each discovered assembly.</param>
+    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource)
+    {
         // 1. Base directory
-        ScanRegistrations<IModule>(services, AppContext.BaseDirectory);
-        ScanRegistrations<IPlugin>(services, AppContext.BaseDirectory);
-        ScanRegistrations<IComponent>(services, AppContext.BaseDirectory);
+        ScanRegistrations<IModule>(services, AppContext.BaseDirectory, assemblySource);
+        ScanRegistrations<IPlugin>(services, AppContext.BaseDirectory, assemblySource);
+        ScanRegistrations<IComponent>(services, AppContext.BaseDirectory, assemblySource);
 
         // 2. Modules & Modules/Plugins
         if (!Directory.Exists(Constants.ModulesFolderPath))
@@ -84,14 +96,14 @@ public static class DefaultConfiguration
             return;
         }
 
-        ScanRegistrations<IModule>(services, Constants.ModulesFolderPath);
-        ScanRegistrations<IComponent>(services, Constants.ModulesFolderPath);
+        ScanRegistrations<IModule>(services, Constants.ModulesFolderPath, assemblySource);
+        ScanRegistrations<IComponent>(services, Constants.ModulesFolderPath, assemblySource);
 
         // Do not return early here: a missing Modules/Plugins folder must not skip the
         // per-module scan below.
         if (Directory.Exists(Constants.PluginsFolderPath))
         {
-            ScanRegistrations<IPlugin>(services, Constants.PluginsFolderPath);
+            ScanRegistrations<IPlugin>(services, Constants.PluginsFolderPath, assemblySource);
         }
 
         // 3. Modules/{module_name} & Modules/{module_name}/{plugin_name}
@@ -99,8 +111,8 @@ public static class DefaultConfiguration
         var moduleFolders = Directory.GetDirectories(Constants.ModulesFolderPath); // Modules/{**module_name}
         foreach (var moduleFolder in moduleFolders)
         {
-            ScanRegistrations<IModule>(services, moduleFolder);
-            ScanRegistrations<IComponent>(services, moduleFolder);
+            ScanRegistrations<IModule>(services, moduleFolder, assemblySource);
+            ScanRegistrations<IComponent>(services, moduleFolder, assemblySource);
 
             // Compare the leaf folder name: GetDirectories returns full paths, so comparing the
             // full path to the bare "Dependencies" name never matched and the folder was scanned.
@@ -108,12 +120,12 @@ public static class DefaultConfiguration
                 .Where(f => !Path.GetFileName(f).Equals(Constants.DependenciesFolderName, StringComparison.OrdinalIgnoreCase));
             foreach (var pluginFolder in pluginFolders)
             {
-                ScanRegistrations<IPlugin>(services, pluginFolder);
+                ScanRegistrations<IPlugin>(services, pluginFolder, assemblySource);
             }
         }
     }
 
-    private static void ScanRegistrations<TType>(IServiceCollection services, string folder)
+    private static void ScanRegistrations<TType>(IServiceCollection services, string folder, IAssemblySource assemblySource)
         where TType : class
     {
         if (!Directory.Exists(folder))
@@ -127,7 +139,7 @@ public static class DefaultConfiguration
             {
                 try
                 {
-                    var assembly = Assembly.LoadFrom(dll);
+                    var assembly = assemblySource.LoadFrom(dll);
                     foreach (var type in assembly.GetTypes().Where(t => typeof(TType).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract))
                     {
                         services.AddSingleton(typeof(TType), type);
