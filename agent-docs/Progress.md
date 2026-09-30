@@ -1,0 +1,160 @@
+# Phase progress
+
+Log of what has actually landed, with the verification evidence. The plan lives in
+[Phase-Plan.md](Phase-Plan.md); the detailed spec it defers to is `docs/upgrade/00–10`. The
+project's own progress log is `docs/internal/journal.md` — this file is the phase-level view.
+
+Status: **P0 complete and gated. P1 not started.**
+
+---
+
+## P0 — Build & test harness · ✅ complete
+
+**Constraint honoured: no runtime behaviour changed.** The only production-code change in the whole
+phase is the additive `IAssemblySource` seam. `Constants` is still a `static class` and
+`BaseApplication`'s ctor is untouched — both verified by grep at the end of the phase.
+
+### Commits
+
+| Commit | Contents |
+|---|---|
+| `bab74c6` | Item 0a — `IAssemblySource` seam (behaviour-preserving) |
+| `89cd860` | Item 0b/0c — scanner regression tests, shown failing against reverted logic |
+| `b05332a` | Items 1–5 — CPM, TFMs, analyzers, test harness, shim removal |
+| `75dd25e` | Item 6 — CI pipeline replacement |
+
+### Gate (verified from a fully clean tree — all `obj`/`bin` removed)
+
+| Check | Result |
+|---|---|
+| `dotnet build -c Release -t:Rebuild` (whole solution, examples included) | **0 errors, 0 warnings** |
+| All 6 `examples/*` projects compile | ✅ (verified by their `bin/Release/net8.0` output) |
+| `dotnet test -c Release` | **8/8 passed** (baseline was 3) |
+| `dotnet test --coverage` | ✅ produces a `.coverage` report |
+| `dotnet pack` | exactly the 9 shipping packages + `.symbols.nupkg` |
+| Plain `dotnet build` creates no packages | ✅ `outputs/packages` stays empty |
+
+### Item 0 — the scanner regression tests
+
+The two `DefaultConfiguration` fixes were already in the repo with no test protecting them: the only
+test file was `ConstantsTests.cs` (3 tests), so reverting either fix was silent.
+
+Ordering was forced, as the plan predicted: the tests need an observable seam, and the pre-fix code
+has none. So the seam landed first, behaviour-preserving.
+
+**The tests assert on the set of paths the scan offers to `IAssemblySource`**, not on registrations.
+That is what both bugs are actually about (which folders get walked), it is immune to assembly
+identity caching, and it needs no fixture assemblies. Probe `IModule`/`IComponent`/`IPlugin` types
+live in the test assembly; the fake source serves them only for paths under the temp root, so any
+registration can only have come from the tree under test.
+
+**Demonstrated failing** against reverted logic — each bug has its own test:
+
+| Test | Bug it pins |
+|---|---|
+| `DoesNotScanDependenciesFolder` | Bug 1: the leaf-name comparison (also proves case-insensitivity via a lower-cased `dependencies` folder) |
+| `MissingPluginsFolder_StillScansModuleFolders` | Bug 2: the early `return` when `Modules/Plugins` is absent |
+| `StillScansNonDependenciesSiblingFolder` | anti-tautology for bug 1 — the fix must not skip *every* module subfolder |
+| `RegistersTypesFromScannedFolder` | anti-tautology overall — an attempted path yields a real registration, so a scanner registering nothing cannot pass |
+| `ScansBaseDirectory` | the base-directory scan, which Phase 3's shared-assembly filter will change |
+
+**One test defect found and fixed during this work.** In the first version, the bug-1 test *passed*
+against the buggy code — because bug 2's early return fired first in that layout, so the per-module
+loop never ran and `Dependencies` was never scanned for the wrong reason. The three bug-1-sensitive
+layouts now create `Modules/Plugins` so the two bugs cannot mask each other. This is exactly the
+kind of false pass the plan's anti-tautology rule exists to catch.
+
+`ConstantsTests` was moved into a new `ConstantsCollection` (`DisableParallelization = true`):
+both classes mutate the static `Constants`, and xUnit parallelizes by collection.
+
+### Items 1–5 — build system
+
+- **CPM** via root `Directory.Packages.props`; `build/` and the `src`/`test` `Directory.build.*`
+  shims deleted. The lowercase-`b` shim only resolved on case-insensitive filesystems, so CI on
+  Linux was fragile.
+- **TFMs**: `net8.0;net10.0` for libraries, `net10.0` for tests — replacing five TFMs, two of them
+  long-EOL.
+- **Version-pin bug fixed.** `Microsoft.Extensions.*` and the SignalR package are pinned per TFM in
+  CPM. Proven in `project.assets.json`: net10.0 now resolves `10.0.12` where the old
+  `MicrosoftFrameworkPkgVer` switch gave it `8.0.0`.
+- **Analyzers**: StyleCop beta (unmaintained 2021) replaced with Meziantou 3.0.290, Rosynator
+  5.0.0, Sonar 10.35.0.4138; NetAnalyzers 10.0.400 kept; the `SA1210` `NoWarn` workaround dropped.
+
+### Item 6 — CI
+
+The old pipeline could not run at all: `dotnet/core/sdk:3.1` cannot parse `.slnx` or build
+`net8.0;net10.0`, and the lint step called `jb inspectcode HelloProject.sln` on a solution that does
+not exist. It now builds and tests the whole solution on the SDK 10 image — examples included, so a
+broken example fails the build. Every command was run locally before being written into the file.
+Packaging is an explicit `dotnet pack` step on tags, so a build gate has no publishing side effects.
+The ReSharper step is dropped rather than repaired: the analyzers now run in-build.
+
+---
+
+## Decisions taken, and why
+
+These are judgement calls, not instructions from the plan. Flagging them so they can be overridden.
+
+**1. The 556 analyzer warnings are demoted, not fixed.** The new analyzers report pre-existing debt
+across the whole codebase. Fixing it is a refactor, which "no behaviour change" excludes — and
+Release treats warnings as errors, so leaving them would fail the gate. The 41 firing rules are
+listed explicitly in `Directory.Build.targets` (where `NoWarn` actually takes effect) so each stays
+a visible to-do and can be ratcheted back as the later phases rewrite the code they flag. That code
+is largely what Phase 2 (hosting), Phase 3 (DI) and Phase 4 (config) replace anyway.
+
+**2. Examples stay inside CPM.** The plan's `examples/Directory.Build.props` opt-out is honoured —
+that file exists and does not import the root props, so examples keep their own `net8.0`, no
+analyzers, no warnings-as-errors. But the implied `Directory.Packages.props` shadow is **not**,
+because it was tried and reverted: with CPM off, NuGet resolves the lowest version satisfying each
+edge and drags in `Newtonsoft.Json 3.5.8`, `TopShelf 2.1.0.85` and `log4net 1.2.10` (all .NET
+Framework), failing restore with NU1107. `CentralPackageTransitivePinningEnabled` is left off for the
+same reason. CPM costs the examples nothing today — they carry no `PackageReference`.
+
+**3. The ReSharper lint step is dropped, not repaired.** The analyzer set now runs in-build, so a
+separate inspector would duplicate it.
+
+---
+
+## Corrections to the plan
+
+The plan's Level 0 baseline was wrong three times. All verified against the live NuGet feed.
+
+| Plan said | Actually | Consequence |
+|---|---|---|
+| `Newtonsoft.Json 13.0.1` | must be **≥ 13.0.3** | SignalR requires 13.0.3; 13.0.1 fails restore with a downgrade error |
+| `SonarAnalyzer.CSharp 10.35.0` | **10.35.0.4138** | `10.35.0` is not a published build |
+| `Microsoft.Testing.Extensions.CodeCoverage 18.10.1` | **18.11.0** | 18.10.1 is not published |
+
+**One design assumption did not survive contact with the SDK.** xunit.v3 4.0.1 resolves to
+`xunit.v3.mtp-v2` (Microsoft.Testing.Platform), and **MTP is mutually exclusive with VSTest on the
+.NET 10 SDK** — referencing both fails the build outright. So `Microsoft.NET.Test.Sdk`,
+`xunit.runner.visualstudio` and the `coverlet.*` collectors are all gone, not by preference. The
+test project is `OutputType=Exe` with `xunit.v3` + the MTP coverage extension.
+
+---
+
+## ⚠️ Gotcha that will bite again
+
+**Run `dotnet test` WITHOUT `--nologo`.** `--nologo` is a VSTest-only option. Under MTP it is
+forwarded verbatim to the test app, which rejects it and exits 5 *before discovering any tests* —
+reported misleadingly as a bare `Test run summary: Zero tests ran` with no explanation
+(dotnet/sdk#55309). It cost a detour during P0. Documented in `test/Directory.Build.props` and
+`bitbucket-pipelines.yml`.
+
+Two smaller ones, both now encoded in the files themselves: `--` is illegal inside an XML comment, so
+a CLI flag in a props comment silently invalidates the file (the error looks like a NuGet network
+fault); and `NoWarn` as an *item* in `.props` is ignored by csc — it must be a *property* in
+`.targets`.
+
+---
+
+## Where P1 starts
+
+P1 (the resolution seam) needs no design-gate phase first, unlike the old plan's Phase 0.5. It
+introduces `ILightFramePaths` — one writer for config root, instance name, modules/plugins/
+dependencies folders — sourced from `IConfiguration`, plus `IApplicationContext.Root`, with
+`Constants` still working as a shim. `IApplicationSource` (P0) is unrelated and lands in P3.
+
+P1 is where the 41 demoted analyzer rules start to matter: the code they flag includes the
+`Environment.GetCommandLineArgs()` reads and `Environment.CurrentDirectory` path building that P1
+replaces.
