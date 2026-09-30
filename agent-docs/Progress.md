@@ -70,8 +70,9 @@ both classes mutate the static `Constants`, and xUnit parallelizes by collection
 ### Items 1–5 — build system
 
 - **CPM** via root `Directory.Packages.props`; `build/` and the `src`/`test` `Directory.build.*`
-  shims deleted. The lowercase-`b` shim only resolved on case-insensitive filesystems, so CI on
-  Linux was fragile.
+  shims removed. The lowercase-`b` shim only resolved on case-insensitive filesystems, so CI on
+  Linux was fragile. (Correction: the `test` shim's *content* was rewritten in `b05332a` but the
+  file itself survived under its old lowercase name until `729eee0` — see the review section below.)
 - **TFMs**: `net8.0;net10.0` for libraries, `net10.0` for tests — replacing five TFMs, two of them
   long-EOL.
 - **Version-pin bug fixed.** `Microsoft.Extensions.*` and the SignalR package are pinned per TFM in
@@ -152,15 +153,27 @@ fault); and `NoWarn` as an *item* in `.props` is ignored by csc — it must be a
 file's *content* does not change its *name*, so the git index kept the old casing and only Windows
 hid it. On the Linux CI image MSBuild would not auto-import it, walk up to the root props, and
 silently turn the test project into a `net8.0;net10.0` library with no `xunit.v3` and no
-`OutputType=Exe` — the exact fragility the phase claimed to remove. Fixed with `git mv -f`;
-verified by cloning to a fresh directory and confirming the checkout contains
-`Directory.Build.props`. **Lesson: renaming a props file means `git mv`, and the check is a fresh
-clone, not `ls` — on a case-insensitive filesystem `ls` cannot tell you the index is wrong.**
+`OutputType=Exe` — the exact fragility the phase claimed to remove. Fixed with `git mv -f`, verified by cloning to a
+fresh directory and confirming the checkout contains `Directory.Build.props`.
+
+**Lesson: renaming a props file means `git mv`, and the check is `git ls-files` — on a
+case-insensitive filesystem neither `ls` nor a Windows build can tell you the index is wrong.** A
+fresh clone confirms *which name* is in the index; it does not demonstrate the Linux failure,
+because a Windows checkout resolves either spelling to the same file. Reproducing that needs a
+case-sensitive filesystem (or a Linux CI run), which is why the finding rests on the index entry
+plus Microsoft's documented case-sensitivity — not on a local build result.
 
 **2. `SymbolPackageFormat` was misspelled as `SymbolsPackageFormat`.** The property does not exist,
 so NuGet used its default and emitted `.symbols.nupkg`; `snupkg` was never produced despite being
 declared. Caught by comparing the declared value against the actual pack output. Now emits 9
 `.snupkg`.
+
+**The typo pre-dates P0.** `git show b05332a~1:build/common.prod.props` shows the deleted legacy
+props file carried the same plural spelling, so the repo has never actually produced a `.snupkg`.
+P0 carried the typo forward rather than introducing it. `docs/upgrade/00-Foundation.md` and
+`09-Packaging.md` both specified it too — corrected, since P7 would otherwise reintroduce the bug
+from the spec. (`09-Packaging.md` also contained the correct singular form further down, so the
+spec contradicted itself.)
 
 ---
 

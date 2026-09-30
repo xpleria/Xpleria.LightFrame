@@ -158,7 +158,7 @@ This will make onboarding significantly easier.
     a separate inspector duplicates them.
   - Examples are `IsPackable=false`: `dotnet pack` on the solution was otherwise emitting
     `Xpleria.ExampleApp.1.0.0.nupkg` and friends. `dotnet pack` now produces exactly the 9
-    shipping packages plus their `.symbols.nupkg`.
+    shipping packages plus a `.snupkg` for each.
   - Examples are deliberately outside the root `Directory.Build.props` (own `net8.0`, no
     analyzers, no warnings-as-errors) but deliberately **inside** CPM: with CPM off, NuGet
     resolves the lowest satisfying transitive and drags in Newtonsoft 3.5.8 / TopShelf 2.1.0.85

@@ -388,5 +388,7 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 .idea/
-*.sln.imlTestResults/
+*.sln.iml
+TestResults/
 test-reports/
+outputs/

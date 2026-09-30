@@ -6,7 +6,7 @@
 
 - `Version=0.1.3`, `Deterministic=true`
 - Library-only: `IsPackable`, `PublishRepositoryUrl`, `IncludeSymbols`,
-  `SymbolsPackageFormat=snupkg`, `GeneratePackageOnBuild` (Release+Library)
+  `SymbolPackageFormat=snupkg`, `GeneratePackageOnBuild` (Release+Library)
 - `DeletePackage`/`CopyPackage` targets drop built `.nupkg`s into `outputs\packages`.
 
 Weaknesses:

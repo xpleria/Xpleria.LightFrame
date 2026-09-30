@@ -29,7 +29,7 @@ by hand in `build/` files that each project imports through thin `src/` / `test/
 - `<TargetFrameworks>net6.0;net7.0;net8.0;net9.0;net10.0</TargetFrameworks>`
 - `OutputType=Library`, `Version=0.1.3`
 - `Deterministic=true`, `EnableNETAnalyzers=true`, `GenerateDocumentationFile=true`
-- Library-only: `IsPackable`, `PublishRepositoryUrl`, `IncludeSymbols` + `SymbolsPackageFormat=snupkg`
+- Library-only: `IsPackable`, `PublishRepositoryUrl`, `IncludeSymbols` + `SymbolPackageFormat=snupkg`
 - Release+Library: `GeneratePackageOnBuild`; then `DeletePackage` + `CopyPackage` targets push
   builds into `outputs\packages`.
 
