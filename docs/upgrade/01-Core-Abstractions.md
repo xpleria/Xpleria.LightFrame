@@ -331,6 +331,67 @@ orchestration step (`IApplication.LoadAsync`), which is what walks its modules.
 
 ---
 
+### 1.2.3 The `ElementConfig` family — classification (Level 10 shim/break lists)
+
+`IElementConfig ElementConfig` is the config surface on `IElement`, and it is the one place where the
+config story and the element contract overlap. Four things need a decision, and none of them currently
+appear in Level 10's shimmed/broken lists:
+
+| Item | What it actually is | Where it lives | Classification |
+|------|--------------------|----------------|----------------|
+| `IElementConfig` | Interface: a dev-config + user-settings *pair* (`IJsonConfig DevConfig`, `IJsonConfig UserSettings`). | `Xpleria.LightFrame.Abstractions` (`Config/IElementConfig.cs`) | **Broken deliberately** — the pair splits into **two** `IComponentConfig` registrations (Level 3.2.9). |
+| `ComponentConfig<TDevConfig, TUserSettings> : IElementConfig` | Generic pair holder, `where T : IJsonConfig, new()`. | Core package (``Config/ComponentConfig`2.cs``) | **Broken deliberately** — replaced by two `IComponentConfig`s. |
+| `JsonConfig : IJsonConfig` | **Abstract, Newtonsoft-based** base class (schema loading, `JsonConvert` serialize/deserialize/populate, `ConfigUpdated` fan-out). | Core package (`Config/JsonConfig.cs`) | **Broken deliberately** — shimming it means keeping Newtonsoft compat machinery, which Level 10 explicitly refuses. |
+| `ElementConfig` | **Not a type** — it is the `IElement.ElementConfig` *property* (`BaseElement` defaults it to `new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>()`). | Abstractions (`IElement.cs`, `BaseElement.cs`) | **Dropped in the target** (the target element contract has no `ElementConfig`). This is the break; there is no shim. |
+
+**Recommended default — the owner may override.** All four are **broken deliberately**, for one
+consistent reason: `JsonConfig` is Newtonsoft-based and Level 10 already says not to keep Newtonsoft
+compat machinery "just in case", so shimming any of this contradicts that policy. Examples get the
+minimal edit under the **Examples policy** (Level 10).
+
+**Before / after — derived from the real consumer** (`ExampleSelfHostModule` + `ExampleDevConfig`,
+both verified in the repo):
+
+```csharp
+// BEFORE (today) — one pair object on the element, Newtonsoft-based config class.
+public class ExampleSelfHostModule(IServiceProvider sp, ILogger<ExampleSelfHostModule> logger)
+    : SelfHostModule<IComponent, IExamplePlugin>("Example Self Host Module", sp, logger)
+{
+    public override IElementConfig ElementConfig { get; protected set; }
+        = new ComponentConfig<ExampleDevConfig, EmptyJsonConfig>();
+}
+
+public class ExampleDevConfig : JsonConfig          // Newtonsoft
+{
+    public string AnotherParameter { get; set; } = "another value";
+    public string ConfigParameter { get; } = "some-value";   // get-only: not bindable
+}
+
+// AFTER (target) — the pair becomes two host-level IComponentConfig registrations (3.2.9).
+// Dev config is not user-editable; user settings are exposed to the settings hub.
+public sealed class ExampleDevConfig : IComponentConfig
+{
+    public bool UserEditable => false;
+    public string AnotherParameter { get; set; } = "another value";
+    public string ConfigParameter { get; init; } = "some-value";   // settable/init to bind
+}
+
+public sealed class ExampleUserSettings : IComponentConfig
+{
+    public bool UserEditable => true;
+    // …the few settings users may change…
+}
+
+// The module no longer overrides ElementConfig; the configs are registered at host level and the
+// 3.2.9 bridge makes them visible to the pre-Build() descriptor scan.
+```
+
+Note the incidental fix the migration forces: `ConfigParameter { get; }` is get-only and therefore
+**not bindable** — the target needs `{ get; init; }` (or `set`). Worth calling out in the Phase 3
+changelog so it does not look like gratuitous churn.
+
+---
+
 ## 1.3 Migration steps
 
 1. Move `ComponentType`/`HostingEnvironmentType`/`NotificationType` enums unchanged into the
@@ -349,6 +410,11 @@ orchestration step (`IApplication.LoadAsync`), which is what walks its modules.
    `InitAsync`, with a **single-flight cached `Task`** (not an `IsLoaded` bool) and **no retry on
    failure**. Add the matching `IApplication.LoadAsync` orchestration. Do this **before** the
    model-(1) switch so Phases 1–4 exercise it with unchanged behavior.
+7. Record the **`ElementConfig` family classification** (1.2.3) in Level 10's shimmed/broken lists —
+   `IElementConfig`, `ComponentConfig<,>` and `JsonConfig` are **broken deliberately**, and the
+   `IElement.ElementConfig` property is **dropped**. Include the before/after snippet from
+   `ExampleSelfHostModule`/`ExampleDevConfig` in the Phase 3 notes (the examples are the only real
+   consumer of these APIs — see the Examples policy).
 
 ---
 

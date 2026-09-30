@@ -52,11 +52,42 @@ test/
 - **Scanner regression tests (Phase 0, first commit — these protect the two bugs already fixed in
   `DependencyInjection/DefaultConfiguration.cs`).** Both fixes are currently untested: the only test
   file is `ConstantsTests.cs`, so a revert would be silent.
+  - *Ordering — the seam comes first.* The preferred approach below needs an **injectable assembly
+    source**, which is a change to the code under test, and the pre-fix code has no seam. So the test
+    cannot be written before the seam exists. Sequence: **(1)** a behavior-preserving commit that adds
+    the seam (no logic change), **(2)** the tests, shown **failing** against the buggy logic — the two
+    fixes already exist in the repo, so demonstrate the failure by temporarily reverting them (e.g.
+    `git stash`), **(3)** re-apply the fixes; the tests pass.
   - *Harness:* `Constants.ResetForTests()` then `Constants.Initialize(new ConstantsConfig { … })` with
-    `ModulesFolderPath`/`PluginsFolderPath`/`DependenciesFolderName` pointing at a temp tree — no
-    de-static refactor needed, the paths come from the POCO. Build the tree with `Modules/{m}/` holding
-    a real module assembly, plus `Modules/{m}/Dependencies/` holding a throwaway assembly whose types
-    must never be registered.
+    `ModulesFolderPath`/`PluginsFolderPath`/`DependenciesFolderName` pointing at a temp tree. There is
+    **no `Constants` de-static prerequisite** — the paths come from the POCO — **but the seam is the
+    prerequisite** (see the ordering above).
+  - *Harness — real directories, fake assemblies.* The scan still enumerates the **real** file system,
+    so the temp tree must contain **empty placeholder `*.dll` files** where the scan looks. The fake
+    source never opens them; they exist only so `Directory.GetFiles(folder, "*.dll")` yields the
+    expected paths.
+  - *Fixtures — a copied assembly is **not** a distinct fixture.* `Assembly.LoadFrom` returns the
+    already-loaded assembly for the same identity, so copying one fixture DLL into several folders
+    gives you one `Assembly`. *(**Verified** on net10.0 during this review: the second `LoadFrom`
+    returned the **same instance** and reported the *first* path in `.Location`; the probe is not
+    checked into the repo, so this is not reproducible from the repo alone.)* A buggy scan therefore
+    still "sees" the type and the test passes. Two workable approaches:
+    - **Preferred: a loader seam.** The bugs are about *which folders are scanned*, so make the
+      assembly source injectable (`Func<string, Assembly>` / an `IAssemblySource`) and assert the **set
+      of paths the scan attempts**, with a fake source that returns a canned assembly. No fixtures at
+      all, immune to identity caching, and it is the same seam the Level 2 rewrite needs
+      (`ModuleLoadContext`/`AssemblyDependencyResolver`). It also lets the base-directory filter from
+      2.1.1 #4 be tested directly, which no real-assembly test can do cheaply.
+    - **If you want end-to-end registration assertions**, give each folder **its own assembly
+      identity**: separate tiny fixture projects (each with a distinct `AssemblyName`), or emit them
+      with `PersistedAssemblyBuilder` (net9+; the test TFM is net10.0). Never one DLL copied to
+      several paths. **Fixture projects and data live under `test/`, never `examples/` — see 8.F.**
+  - *Isolation — `Constants` is global mutable static.* The test mutates `Constants` via
+    `ResetForTests()`/`Initialize`, and `ConstantsTests` already does the same. xUnit parallelizes by
+    **collection** (class), so two classes touching `Constants` race and flake. Put the scanner tests
+    and `ConstantsTests` in **one `[Collection("Constants")]`** (a `[CollectionDefinition]` with
+    `DisableParallelization = true` if you want it enforced), and treat that collection as the
+    documented home for every test that touches `Constants` until Phase 3 removes the need.
   - *Bug 1 — `Dependencies` was scanned.* Assert that no type from the `Dependencies` folder is
     registered. (The old code compared the **full path** from `Directory.GetDirectories` against the
     bare name `Dependencies`, so it never matched.) Assert the comparison is leaf-name and
@@ -99,6 +130,34 @@ test/
 Keep serializable config fixtures under `test/` (not raw inline strings) so `user-settings.json`
 / `dev-config.json` round-trip tests and the `.bad` quarantine test share one source of truth.
 
+### F. Fixture placement — under `test/`, never under `examples/`
+
+Everything whose purpose is to *assert* behavior lives under `test/`: fixture projects
+(`test/Fixtures/…`), config fixtures, and the legacy-store data for 3.3.0. Fixture projects should be
+`ProjectReference`d by the test project (or built as part of the solution) so CI builds them and they
+cannot rot — being built by CI does **not** mean they belong in `examples/`.
+
+`examples/` is not a fixture home, and here that is not just tidiness:
+
+- **The legacy store is deliberately wrong** — assembly-qualified-name keys and the old layout. Sitting
+  under `examples/` it reads as a bug, and someone will "fix" it, destroying the migration test's
+  premise. A fixture is allowed to be intentionally stale; an example is not.
+- **The scanner fixtures are deliberately broken assemblies** for the failure-isolation tests
+  (2.2.A / 8.C). A build that must stay green for readers cannot host them.
+- Examples are human-facing samples that CI builds as shipping-quality code (Phase 0 CI). Fixtures are
+  inputs to tests. Two different contracts; do not mix them in one directory.
+
+**The scenarios once proposed as "new examples" are fixtures, not examples.** The upgrade is **not**
+adding example projects (see the Examples policy in Level 10). Each of these is a **test fixture under
+`test/`**, placed per the rule above:
+
+- two components sharing one relative path (→ 3.2.8 merge-key case);
+- a `UserEditable` component vs a non-editable one (→ the settings-hub write whitelist);
+- a corrupt section (→ 3.2.3 per-section quarantine);
+- a plugin with a private dependency version (→ 2.2.C load-context resolution);
+- a plugin web-path conflict (→ the 6.2.0 conflict policy);
+- a disabled plugin whose route answers 404 (→ the gating middleware).
+
 ---
 
 ## 8.3 Migration steps
@@ -109,7 +168,13 @@ Keep serializable config fixtures under `test/` (not raw inline strings) so `use
 3. Wire coverage into the build: `coverlet.msbuild` + `ReportGenerator` (fix the dup), enforce a
    threshold on the core packages (e.g. `Xpleria.LightFrame` + `.Config` ≥ 75% line) — gate Release.
 4. Add `WebApplicationFactory` + Testcontainers integration project; ensure it runs in CI.
-5. Keep the `.UnitTest` name convention (it also gates `IsTestProject` in the props).
+5. Keep the `.UnitTest` name convention — but the reason is **not** `IsTestProject`. **Verified during
+   this review:** `Microsoft.NET.Test.Sdk` sets `<IsTestProject>true</IsTestProject>` unconditionally in
+   its own props, and `test/Xpleria.LightFrame.Tests` already reports `IsTestProject=true` today
+   (`dotnet msbuild -getProperty:IsTestProject`) despite not ending `.UnitTest`. So the props condition
+   is **dead code** and renaming is **cosmetic** — do not do it as a fix (Phase 0 item 5).
+6. Put fixture projects and fixture data under `test/`, never `examples/` (8.F), and make sure CI builds
+   them (Phase 0 item 6) so they cannot rot.
 
 ---
 
@@ -123,3 +188,11 @@ Keep serializable config fixtures under `test/` (not raw inline strings) so `use
 - [ ] `WebApplicationFactory` verifies hubs + SPA fallback; `/health` returns Healthy (Level 7).
 - [ ] Testcontainers integration runs against a real container in CI.
 - [ ] Coverage threshold enforced; ReportGenerator dup removed.
+- [ ] **Examples policy honored:** the examples compile with the smallest possible edit; no behavior
+      verification, no new examples, examples remain **outside** the umbrella (Level 10).
+- [ ] **Examples are built by CI.** `dotnet build Xpleria.LightFrame.slnx` fails when an example breaks.
+- [ ] **`ElementConfig` family classified** — `IElementConfig`, `ComponentConfig<,>`, `JsonConfig` and
+      the `IElement.ElementConfig` property each have a recorded shim/break decision (Level 1 §1.2.3 /
+      Level 3.3.1 step 9).
+- [ ] **Scanner test ordering respected:** seam commit first, then tests shown failing against the buggy
+      logic, then the fixes (8.C); the temp tree carries empty placeholder `*.dll` files.

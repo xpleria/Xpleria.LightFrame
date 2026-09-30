@@ -327,7 +327,11 @@ controller — proving the rule is enforced rather than assumed.
    via `e.Types.Where(t => t != null)`, keep the real `typeof(TType).IsAssignableFrom` check, and use
    `services.Scan(...)` to populate registrations. Log — do not silently swallow — skipped assemblies.
    **Apply the 2.2.C shared-assembly rule to the base-directory scan as well** (2.1.1 #4): do not
-   `GetTypes()` over framework/`Microsoft.Extensions.*` assemblies.
+   `GetTypes()` over framework/`Microsoft.Extensions.*` assemblies. Take the assembly source as an
+   **injectable seam** (`Func<string, Assembly>`/`IAssemblySource`) so folder selection is testable
+   without fixture assemblies (Level 8.C). **The seam is a behavior-preserving commit of its own, made
+   *before* the tests** — the tests must then be shown failing against the buggy logic (temporarily
+   revert the two fixes) and passing once the fixes are back (8.C / Phase 0 item 0).
 4. Remove the `AppDomain.CurrentDomain.AssemblyResolve` hooks from `ServiceFactory.RunAsync`,
    `Topshelf.ServiceFactory.Run`, `CloudService.RunAsync`; replace with scoped `ModuleLoadContext`
    resolving (2.2.C) or delegate-based discovery.
@@ -352,7 +356,20 @@ controller — proving the rule is enforced rather than assumed.
       every `*.dll` in `AppContext.BaseDirectory` (2.1.1 #4).
 - [ ] **Scanner regression tests are in** (Level 8.C, Phase 0 item 0): `Modules/{m}/Dependencies` is not
       scanned, and a missing `Modules/Plugins` does not skip the per-module scan; both verified to fail
-      against the pre-fix code.
+      against the pre-fix code. Folder selection is asserted through the **loader seam** (no copied
+      fixture assemblies). The `LoadFrom` identity behaviour the seam avoids is **verified** on net10.0
+      during this review (identical instance, first path reported in `.Location`; the probe is not
+      checked into the repo). The tests share one
+      `[Collection]` with `ConstantsTests` because all of them mutate the static `Constants`.
+- [ ] **Scanner test ordering respected (Phase 0 item 0):** the injectable assembly source landed as a
+      behavior-preserving commit **before** the tests; the tests were shown failing with the two fixes
+      temporarily reverted; the temp tree carries empty placeholder `*.dll` files.
+- [ ] **Examples policy honored** (Level 10): examples compile with the smallest edit and stay **outside**
+      the shared build umbrella; a broken example fails the solution build the CI pipeline runs.
+- [ ] **`ElementConfig` family classified** — `IElementConfig`, `ComponentConfig<,>`, `JsonConfig` and
+      `IElement.ElementConfig` each carry a recorded shim/break decision (Level 1 §1.2.3 / Level 3.3.1
+      step 9), with the
+      `ComponentConfig<TDev,TUser>` → two-`IComponentConfig` before/after snippet.
 - [ ] **Per-module DI isolation is preserved** — each module still gets its own `ServiceProvider`.
 - [ ] Container ownership for the web layer is decided and documented (2.2.D): which container serves
       controllers/hubs, and that module-scoped-only services are unavailable to them (with an explicit

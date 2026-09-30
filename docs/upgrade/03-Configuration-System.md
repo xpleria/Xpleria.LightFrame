@@ -571,6 +571,25 @@ lower-cased), which the journal already flags as fragile. Add an explicit migrat
 1. **Ship a one-time migrator** that, on first run under the new system, reads the legacy
    `ConfigStore` (`dev-config.json` + `user-settings.json`) and writes each entry into the new
    per-component file at `RootPath/{RelativePath}`, mapping by the component's settings type.
+   **The legacy shape it must read** (verified in the repo): a `list` object keyed by
+   **assembly-qualified name**, whose values are re-materialised through `JsonConfigConverter`
+   (`ConfigStore.List` is `IDictionary<string, IJsonConfig>` with
+   `[JsonProperty(ItemConverterType = typeof(JsonConfigConverter))]`, and the converter derives the CLR
+   type from the reader *path* — `list['…']`):
+
+   ```json
+   {
+     "list": {
+       "xpleria.Example.Module.SelfHost.Config.ExampleDevConfig, Xpleria.Example.Module.SelfHost, Version=0.1.2.0, Culture=neutral, PublicKeyToken=null": {
+         "anotherParameter": "another value",
+         "configParameter": "some-value"
+       }
+     }
+   }
+   ```
+
+   That key is the fragility the migrator exists to remove: the version segment changes on every
+   release.
 2. **Match keys robustly.** The legacy key is the assembly-qualified name; assembly *version* and
    *culture* change across upgrades, so match on **`FullName` first**, then on the
    assembly-simple-name + type-name prefix (the same two-step the current `GetJsonConfig` attempts) —
@@ -582,7 +601,25 @@ lower-cased), which the journal already flags as fragile. Add an explicit migrat
    file) and gate future migrations on it. Without this, the "same type renamed later" problem
    simply reappears in the new layout.
 5. **Test it** (Level 8): a fixture legacy store → assert each component file is created with the
-   expected values, unmatched keys are reported, and re-running is a no-op.
+   expected values, unmatched keys are reported, and re-running is a no-op. **The fixture lives under
+   `test/` (Level 8.F), not `examples/`** — it is intentionally stale data, and an `examples/` home
+   invites someone to "fix" it. **The checked-in example stores cover nothing:** every
+   `examples/**/Config/*.json` is `{ "list": {} }`. The only non-empty one found is *generated output*
+   under `examples/App/Xpleria.ExampleApp/bin/Debug/net8.0/Config/debug/dev-config.json` — i.e. written
+   at runtime by the app, not a fixture. The migrator fixture must therefore be built from the real
+   shape above.
+6. **Decide what happens to the `Config/{instance}` layout, including the `default` folder.**
+   *(Correcting a misreading of the examples.)* `Config/default/*.json` in the Cloud example is **not a
+   "defaults" layer** — it is the **instance folder**: `BaseApplication.ConfigFolderPath` is
+   `ConfigFolderBasePath / ConfigFolderName / InstanceFolderName`, `ConfigFolderName` defaults to
+   `"Config"`, and when no `--instance` is passed `Constants.GetInstance` returns `"default"`. (The App
+   example passes `--instance=debug` in `launchSettings.json`, which is exactly why its output lands in
+   `Config/debug/`.) So:
+   - The **sibling** `Config/dev-config.json` and `Config/user-settings.json` (directly under `Config/`)
+     are **never read** by the app — dead duplicates sitting in the config root.
+   - The new layout keeps a per-instance concept, so decide explicitly whether "default" remains the
+     instance name or becomes a genuine fallback layer, and state how the migrator treats a store it
+     finds in the un-namespaced location (ignore it, or migrate it into the `default` instance).
 
 ### 3.3.1 Ordered steps
 
@@ -607,6 +644,19 @@ lower-cased), which the journal already flags as fragile. Add an explicit migrat
    values carry over to the per-component files.
 8. **Web integration** later reads settings via `IOptionsMonitor` instead of the store (see
    Level 6 `SettingsHub`).
+9. **Classify the `ElementConfig` family from the config side** — the mirror of Level 1.2.3.
+   Recommended default (**owner may override**): all **broken deliberately**.
+   - `IElementConfig` — the dev/user **pair** (`IJsonConfig DevConfig` / `IJsonConfig UserSettings`):
+     **broken**. The pair becomes **two** `IComponentConfig` registrations (3.2.9); a component with no
+     user-editable settings registers its dev config as `UserEditable => false`, and the settings-hub
+     whitelist keeps it out of UI writes.
+   - `ComponentConfig<TDevConfig, TUserSettings>` — **broken**; same split.
+   - `JsonConfig` — **broken**: it is Newtonsoft-based, and Level 10 refuses to carry Newtonsoft compat
+     machinery. Its `GetJsonConfig` AQN-keyed lookup is precisely what the 3.3.0 migrator replaces.
+   - `IElement.ElementConfig` — **dropped**; the target element contract has no config property.
+   The checked-in consumers are the **examples** (`ExampleSelfHostModule` overrides `ElementConfig` with
+   `ComponentConfig<ExampleDevConfig, EmptyJsonConfig>`, and `ExampleDevConfig : JsonConfig`). Under the
+   **Examples policy** they get the minimal compiling edit; the before/after snippet is in Level 1.2.3.
 
 ---
 

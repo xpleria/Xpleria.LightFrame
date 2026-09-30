@@ -22,26 +22,84 @@ decision.
 
 ---
 
+## Examples policy
+
+**Owner decision — this supersedes the earlier idea of *writing new examples* as part of the upgrade,
+and it supersedes the round-11 note that put `examples/` under the shared build umbrella.**
+
+- **Goal is compilation only.** Every phase's exit gate includes:
+  `dotnet build Xpleria.LightFrame.slnx` succeeds **including all `examples/*` projects**. A broken
+  example fails the build.
+- **Smallest change that compiles.** No behavior verification, no running the examples, no new
+  features, no adoption of new idioms, no analyzer or style cleanup, no new example projects.
+- **Record each edit.** Each phase's changelog lists which example files were touched and why — one
+  line each.
+- **Shimmed items** (kept compiling, `[Obsolete]`) require no example edit. **Broken-deliberately
+  items** (see the compatibility list below) require the minimal edit — and that edit must also appear
+  as a **before/after snippet** in the migration notes, because the examples are the only real
+  consumers of these APIs.
+- **Examples stay *outside* the shared build umbrella.** They keep their own `net8.0` TFM and get no
+  analyzers and no warnings-as-errors. Bump an example's TFM only if needed to build. (Rationale: the
+  old examples use APIs the plan changes, and applying warnings-as-errors and multi-TFM to them is
+  scope creep — the policy is "examples build, nothing more".)
+- **Expected impact — predictive, to be confirmed while executing, not fact:**
+  - *Phase 1 (hosting):* `examples/App` — `Program.cs` calls `ServiceFactory.RunConsoleApplication()`
+    and the project references `Xpleria.LightFrame.Topshelf`. *(Existence verified in the repo;
+    whether it needs an edit is not.)*
+  - *Phase 3 (config):* `ExampleSelfHostModule` overrides `IElementConfig ElementConfig` with
+    `new ComponentConfig<ExampleDevConfig, EmptyJsonConfig>()`, and `ExampleDevConfig : JsonConfig`.
+    *(Verified in the repo.)*
+  - *Phases 5/6 (web):* `ExampleSelfHostModule` and `ExampleCloudModule` both override
+    `ConfigureSettings(IWebSettings)`. *(Verified in the repo.)* The plan keeps that hook, so likely
+    no edit.
+
+---
+
 ## Phase 0 — Foundation & build (Level 0)
 
 **Goal:** reproducible build, current TFMs, no version-pin bug, modern analyzers, **and a regression
 test for the two scanner bugs already fixed**. Minimal behavior change.
 
-0. **First commit — the scanner regression test (before any build plumbing).** Both
+0. **First commit — the scanner regression test, and the ordering it forces.** Both
    `DefaultConfiguration` fixes are currently unprotected: the only test file is `ConstantsTests.cs`
-   (3 tests, all about `Constants` initialization). The test *is* writable today — `Constants` exposes
-   `ResetForTests()` and `Initialize(ConstantsConfig)`, and `ModulesFolderPath`/`PluginsFolderPath`/
-   `DependenciesFolderName` come from that POCO, so a test can point the scanner at a temp root with no
-   de-static prerequisite. Use a temp layout of `Modules/{m}/Dependencies` with **no** `Modules/Plugins`
-   folder, and assert (a) `Modules/{m}/Dependencies` is **not** scanned and (b) the per-module scan
-   still runs — i.e. the missing `Modules/Plugins` does not short-circuit the loop. A test that passes
-   on the *pre-fix* code is not a regression test; verify it fails against the old leaf-name comparison
-   and the old early `return` (Level 8.C has the full spec).
+   (3 tests, all about `Constants` initialization). But the preferred 8.C approach needs an
+   **injectable assembly source** (`Func<string, Assembly>` / `IAssemblySource`), which is a change to
+   the code under test — and the pre-fix code has no seam. So "write the test and watch it fail" cannot
+   literally come first. The required order is:
+   1. **Behavior-preserving commit:** introduce the seam. No logic change.
+   2. **Tests:** written and shown **failing** against the buggy logic. The two fixes already exist in
+      the repo, so this means temporarily reverting them (e.g. `git stash`) to demonstrate the failure.
+   3. **Fix pass:** re-apply the fixes; the tests now pass.
+
+   Use a temp layout of `Modules/{m}/Dependencies` with **no** `Modules/Plugins` folder, and assert
+   (a) `Modules/{m}/Dependencies` is **not** scanned and (b) the per-module scan still runs — i.e. the
+   missing `Modules/Plugins` does not short-circuit the loop. There is **no `Constants` de-static
+   prerequisite** (the paths come from the POCO) — **the seam is the prerequisite**. (Level 8.C has the
+   full spec, including two traps: the scan still enumerates the **real** file system, so the temp tree
+   needs **empty placeholder `*.dll` files** (the fake source never opens them); and **do not** copy one
+   fixture DLL into several folders — `Assembly.LoadFrom` **returns the already-loaded assembly for the
+   same identity** (verified on net10.0 during this review: the second `LoadFrom` returned the same
+   instance and reported the *first* path in `.Location`; the probe is not checked into the repo), so a
+   buggy scan still sees
+   the type. Put these tests and `ConstantsTests` in **one xUnit `[Collection]`**, since both mutate the
+   static `Constants` and xUnit parallelizes by class.)
 1. Add `Directory.Packages.props`, `Directory.Build.props`, `Directory.Build.targets`,
    `global.json` (SDK `10.0.400`) at the repo root; port existing properties/versions.
+   - **`examples/` must be exempted deliberately, not by accident.** A root file applies to every
+     subdirectory — including `examples/` — so follow the Examples policy and add an
+     **`examples/Directory.Build.props`** that does **not** import the parent (MSBuild uses the nearest
+     file) and sets `ManagePackageVersionsCentrally` to `false`. Otherwise the root props would
+     override the examples' TFMs and apply analyzers, and central package management would reject any
+     example `PackageReference` that carries a `Version`.
+   - One-line check before enabling CPM: **audit each `examples/*.csproj` for
+     `PackageReference Version=`**.
 2. **Set `TargetFrameworks` = `net8.0;net10.0`** for libraries, `net10.0` for tests.
    **Decision:** drop net6/net7/net9 (all EOL or will be by Nov 2026). net8 stays for compat until
-   it leaves support; net10 (active LTS) is primary.
+   it leaves support; net10 (active LTS) is primary. **Current reality to change:** `common.prod.props`
+   sets `net6.0;net7.0;net8.0;net9.0;net10.0` for every `src` library (five TFMs, two of them long EOL),
+   and `common.props` maps net9/net10 to `MicrosoftFrameworkPkgVer=8.0.0` — that mapping is the
+   version-pin bug in item 3. `examples/*` set their own `net8.0` in the csproj — **intentionally
+   outside the props chain (see the Examples policy)**.
 3. **Fix the version-pin bug:** stop mapping net9/net10 → `MicrosoftFrameworkPkgVer=8.0.0`. Pin
    `Microsoft.Extensions.*` per TFM (net8 → 8.0.x, net10 → 10.0.12) via CPM conditions.
 4. Replace `StyleCop.Analyzers 1.2.0-beta.556` with Meziantou 3.0.290 + Roslynator 5.0.0 +
@@ -60,14 +118,39 @@ test for the two scanner bugs already fixed**. Minimal behavior change.
      SDK cannot build `net8.0;net10.0`, and it invokes `jb inspectcode` on a `.sln` while the repo has
      `.slnx`).
    - `common.test.props` sets `IsTestProject` only when the project name ends `.UnitTest`, but this
-     project is `Xpleria.LightFrame.Tests` — rename the project or widen the condition.
-6. **Gate:** `dotnet build /t:Rebuild` clean on net8+net10, Release warnings-as-errors, **and
-   `dotnet test` green including the new scanner test** (baseline today: 3 tests pass).
+     project is `Xpleria.LightFrame.Tests`. **Resolved during this review — this is dead code, not a
+     defect:** `Microsoft.NET.Test.Sdk` sets `<IsTestProject>true</IsTestProject>` unconditionally in its
+     own props, and the project already reports `IsTestProject=true` today. The rename would be
+     **cosmetic**; skip it, or drop the redundant condition from the props.
+6. **Replace the CI pipeline so the whole solution — examples included — is built and tested.**
+   `bitbucket-pipelines.yml` currently cannot run at all: `mcr.microsoft.com/dotnet/core/sdk:3.1` is
+   too old for `.slnx` **and** for `net8.0;net10.0`, and the lint step invokes
+   `jb inspectcode ${SOLUTION_NAME}.sln` while the repo has `Xpleria.LightFrame.slnx`. Requirements:
+   - Build and test the **solution**, not a hand-picked project list. `Xpleria.LightFrame.slnx` already
+     contains all six `examples/*` projects, so a solution build is what stops examples rotting — **a
+     broken example must fail the build**.
+   - **Examples are exempt from the umbrella — deliberately.** They stay outside it (own `net8.0` TFM,
+     no analyzers, no warnings-as-errors) per the **Examples policy**; item 1 adds the
+     `examples/Directory.Build.props` that keeps the root props from leaking in. The requirement here is
+     only that the **solution build covers them**, so a broken example fails the build.
+   - **Stop packing on every build.** `common.prod.props` sets `GeneratePackageOnBuild=true` for Release
+     library builds, so a plain `dotnet build -c Release` produces `.nupkg`s and copies them to
+     `outputs/packages` (via `$(SolutionDir)`). Move packaging to an explicit `dotnet pack` step; a build
+     gate should not have publishing side effects.
+   - `dotnet test` must run the scanner tests (item 0) and fail the build on failure.
+   - **Drop the empty `/examples/Console/` solution folder** — no new example is being added (Examples
+     policy).
+7. **Gate:** `dotnet build /t:Rebuild` clean on net8+net10 **including all `examples/*` projects**;
+   Release **warnings-as-errors for `src/` and `test/` only** (examples are exempt — Examples policy);
+   **and `dotnet test` green including the new scanner test** (baseline today: 3 tests pass).
 
 > Phase 0 is otherwise kept as written, plus the items above. The per-TFM CPM conditions (Level 0.3)
 > stay as the required build fix — the earlier draft's snippet carried an unconditional `net10.0` group
-> while the text said to condition per TFM. New in round 9: the scanner regression test (item 0), the
-> test-props shim hazards (item 5), and the `dotnet test` gate (item 6).
+> while the text said to condition per TFM. New since round 9: the scanner regression test and its
+> seam-first ordering (item 0), the test-props shim hazards (item 5), the CI pipeline replacement that
+> builds examples (item 6), the `dotnet test` gate (item 7), and — **round 12** — the **Examples
+> policy** (examples compile, nothing more, outside the umbrella), which reverses round 11's "examples
+> under the root props umbrella" and adds the `examples/Directory.Build.props` exemption to item 1.
 
 ---
 
@@ -302,9 +385,14 @@ carrying a shim layer. State the policy per surface instead:
 - **Broken deliberately (documented in the changelog):** `IModule.CommandLineOptions`,
   `SelfHostModule.ConfigureHost(IWebHostBuilder)` (it mutates the builder before `Build()`, when no
   module instance exists under host-owned serving — Level 5.2.1; replacement: a pre-`Build()`
-  application/entry-level hook or an assembly-level registration), and anything
+  application/entry-level hook or an assembly-level registration), **the `ElementConfig` family**
+  (`IElementConfig`, `ComponentConfig<TDevConfig,TUserSettings>`, `JsonConfig`, and the
+  `IElement.ElementConfig` property — classification and before/after snippet in Level 1.2.3, chosen
+  because `JsonConfig` is Newtonsoft-based and the next sentence forbids exactly that), and anything
   else whose shim would be larger than the migration. Do not keep `NewtonsoftJson` compat machinery
   "just in case" unless a real consumer needs it; if none do, drop it rather than shipping it.
+  Each broken item needs its minimal **example** edit recorded and shown as before/after, since the
+  examples are the only real consumers (see the Examples policy).
 - **Added (additive, no break — *provided the defaults ship*):** `ILoadableElement.IsLoaded` /
   `LoadAsync` on `IModule` and `IApplication` **with default implementations** (Level 1.2.2), the
   application-level `LoadAsync` orchestration step, and the deferred-options hooks that replace the
@@ -323,8 +411,19 @@ carrying a shim layer. State the policy per surface instead:
 
 ## Final verification checklist
 
-- [ ] net8.0 + net10.0 build green, Release `TreatWarningsAsErrors`, analyzers clean, no version-pin bug
-      (per-TFM CPM conditions in place).
+- [ ] net8.0 + net10.0 build green, Release `TreatWarningsAsErrors` **for `src/`+`test/` (examples
+      exempt)**, analyzers clean, no version-pin bug (per-TFM CPM conditions in place).
+- [ ] **Examples policy honored:** `dotnet build Xpleria.LightFrame.slnx` succeeds **including all
+      `examples/*` projects**; each example was changed only as far as compilation required; each edit
+      is recorded in a phase changelog with a before/after snippet for broken-deliberately items.
+- [ ] **Examples stay OUTSIDE the shared build umbrella** (own `net8.0` TFM, no analyzers, no
+      warnings-as-errors) with an `examples/Directory.Build.props` that does not import the root.
+- [ ] **`ElementConfig` family classified** — `IElementConfig`, `ComponentConfig<,>` and `JsonConfig`
+      are broken deliberately and `IElement.ElementConfig` is dropped (Level 1.2.3), recorded in the
+      shim/break lists above.
+- [ ] **Scanner test ordering respected:** the injectable assembly source landed as a
+      behavior-preserving commit first, then the tests were shown failing against the buggy logic, then
+      the fixes (Phase 0 item 0 / Level 8.C).
 - [ ] Config root + write path decided **before** hosting (Phase 0.5); the four initialization moments
       (compose before `Build()`, load + pipeline after, async start in `StartAsync`) named in Levels 1/5;
       the web-specific decisions taken at the **Phase 5.0** gate.
