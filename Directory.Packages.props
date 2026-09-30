@@ -1,0 +1,67 @@
+<Project>
+
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+
+		<!--
+			CentralPackageTransitivePinningEnabled is deliberately NOT set.
+
+			With it on, CPM demands a central version for EVERY transitive dependency, including
+			the .NET Framework ones the examples drag in through Topshelf (Newtonsoft.Json 3.5.8,
+			TopShelf 2.1.0.85, log4net 1.2.10). Restore then fails with NU1107 version conflicts.
+			Leaving it off lets NuGet resolve those transitives normally.
+
+			The transitive-pinning benefit is not needed here: every DIRECT reference in src/ and
+		test/ has an explicit PackageVersion, which is what CPM actually enforces.
+		-->
+	</PropertyGroup>
+
+	<!--
+		Microsoft.Extensions.* MUST be versioned per TFM: one flat version cannot serve both
+		net8.0 and net10.0. The old build/common.props switch (MicrosoftFrameworkPkgVer) mapped
+		net9.0 AND net10.0 to 8.0.0, so every net10 build resolved 8.0.x packages. These
+		conditional groups replace it with one version per TFM.
+
+		Per-package net8 patch numbers differ; most Microsoft.Extensions.* stop at 8.0.0/8.0.1.
+	-->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" Version="8.0.11" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.12" />
+		<PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" Version="10.0.12" />
+	</ItemGroup>
+
+	<!-- TFM-independent dependencies. -->
+	<ItemGroup>
+		<PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
+		<PackageVersion Include="Mono.Options" Version="6.12.0.148" />
+		<PackageVersion Include="Topshelf" Version="4.3.0" />
+		<PackageVersion Include="NLog.Extensions.Logging" Version="6.0.0" />
+	</ItemGroup>
+
+	<!-- Analyzers. PrivateAssets is applied where they are referenced. -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.400" />
+		<PackageVersion Include="Meziantou.Analyzer" Version="3.0.290" />
+		<PackageVersion Include="Roslynator.Analyzers" Version="5.0.0" />
+		<PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
+	</ItemGroup>
+
+	<!-- Test-only packages. -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+		<PackageVersion Include="xunit.v3" Version="4.0.1" />
+		<!--
+			Coverage under Microsoft.Testing.Platform. The old coverlet.* packages are VSTest
+			collectors and are not used here; the MTP code-coverage extension is the supported
+			path and is what the dotnet test coverage switch drives.
+		-->
+		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.11.0" />
+	</ItemGroup>
+
+</Project>

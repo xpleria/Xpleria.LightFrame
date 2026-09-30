@@ -1,0 +1,70 @@
+<Project>
+
+	<PropertyGroup>
+		<Authors>Neil Patrao</Authors>
+		<Company>Xpleria.com</Company>
+		<Copyright>Neil Patrao (c) 2024</Copyright>
+		<LangVersion>14.0</LangVersion>
+
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+
+		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+		<Deterministic>true</Deterministic>
+		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+	</PropertyGroup>
+
+	<!--
+		Libraries multi-target net8.0 (compatibility LTS) and net10.0 (active LTS, primary target).
+		test/Directory.Build.props overrides this to net10.0 only.
+
+		net8.0 is a TEMPORARY compat TFM: it leaves support in Nov 2026, which lands before the
+		upgrade phases finish, and doubles inner builds until it is dropped.
+	-->
+	<PropertyGroup>
+		<TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+		<OutputType>Library</OutputType>
+
+		<IsPackable>true</IsPackable>
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolsPackageFormat>snupkg</SymbolsPackageFormat>
+		<AllowedPackageExtensionsInPackageBuildOutputFolder>$(AllowedPackageExtensionsInPackageBuildOutputFolder);.pdb</AllowedPackageExtensionsInPackageBuildOutputFolder>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+		<DebugType>full</DebugType>
+		<DebugSymbols>true</DebugSymbols>
+	</PropertyGroup>
+
+	<!--
+		Release treats warnings as errors. This covers src/ and test/; examples/ never imports
+		this file, so they are outside it by construction (Examples policy, docs/upgrade/10).
+	-->
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+	</PropertyGroup>
+
+	<!--
+		Analyzers. NetAnalyzers is kept and aligned to the SDK; the unmaintained
+		StyleCop.Analyzers 1.2.0-beta.556 is replaced by maintained analyzers.
+	-->
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" />
+		<PackageReference Include="Meziantou.Analyzer">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="Roslynator.Analyzers">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<PackageReference Include="SonarAnalyzer.CSharp">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+	</ItemGroup>
+
+</Project>

@@ -1,15 +1,12 @@
 <Solution>
-  <Folder Name="/build/">
-    <File Path="build/common.prod.props" />
-    <File Path="build/common.props" />
-    <File Path="build/common.test.props" />
-    <File Path="build/stylecop.json" />
-  </Folder>
   <Folder Name="/docs/" />
   <Folder Name="/docs/internal/">
     <File Path="docs/internal/journal.md" />
   </Folder>
-  <Folder Name="/examples/" />
+  <Folder Name="/examples/Build/">
+    <File Path="examples/Directory.Build.props" />
+    <File Path="examples/Directory.Packages.props" />
+  </Folder>
   <Folder Name="/examples/App/">
     <Project Path="examples/App/Xpleria.ExampleApp/Xpleria.ExampleApp.csproj" />
   </Folder>
@@ -20,7 +17,6 @@
   <Folder Name="/examples/Common/">
     <Project Path="examples/Common/Xpleria.Example.Module.Abstractions/Xpleria.Example.Module.Abstractions.csproj" />
   </Folder>
-  <Folder Name="/examples/Console/" />
   <Folder Name="/examples/SelfHost/">
     <Project Path="examples/SelfHost/Xpleria.Example.Module.SelfHost/Xpleria.Example.Module.SelfHost.csproj" />
   </Folder>
@@ -32,12 +28,13 @@
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
   </Folder>
   <Folder Name="/src/">
-    <File Path="src/Directory.build.props" />
-    <File Path="src/Directory.build.targets" />
     <Project Path="src/Xpleria.LightFrame.Abstractions/Xpleria.LightFrame.Abstractions.csproj" />
     <Project Path="src/Xpleria.LightFrame.Cloud/Xpleria.LightFrame.Cloud.csproj" />
     <Project Path="src/Xpleria.LightFrame.NLog/Xpleria.LightFrame.NLog.csproj" Id="245c462d-0e51-4e5e-837c-ee6204ccee5a" />
@@ -48,9 +45,8 @@
     <Project Path="src/Xpleria.LightFrame.Web/Xpleria.LightFrame.Web.csproj" />
     <Project Path="src/Xpleria.LightFrame/Xpleria.LightFrame.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <File Path="test/Directory.build.props" />
-    <File Path="test/Directory.build.targets" />
+  <Folder Name="/test/">
+    <File Path="test/Directory.Build.props" />
     <Project Path="test/Xpleria.LightFrame.Tests/Xpleria.LightFrame.Tests.csproj" />
   </Folder>
 </Solution>

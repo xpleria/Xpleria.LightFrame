@@ -115,20 +115,46 @@ This will make onboarding significantly easier.
   plan: the `Dependencies` folder exclusion compared a **full path** to a folder name (so it never
   excluded anything) — now compares the leaf name; and an early `return` in the `Modules` branch
   skipped the per-module `ScanRegistrations<IModule>` pass entirely.
-- [ ] **Neither scanner fix has a regression test.** The only test file is `ConstantsTests.cs` (3 tests,
-  all about `Constants` initialization); `dotnet test` passes 3/3 today. Both tests are writable now —
-  `Constants.ResetForTests()` + `Constants.Initialize(ConstantsConfig)` point `ModulesFolderPath` at a
-  temp tree, so no de-static prerequisite. Scheduled as **Phase 0 item 0** (first commit), spec in
-  Level 8.C, cross-referenced from Level 2.3 step 1 and the Level 2.4 checklist.
+- [x] **Scanner regression tests now exist** (Phase 0 item 0), via the `IAssemblySource` seam:
+  `ModuleScannerTests` asserts the set of paths the scan offers to the assembly source. Both bugs
+  were demonstrated failing against reverted logic. `ConstantsTests` moved into the shared
+  `ConstantsCollection` because both classes mutate the static `Constants`.
 - [ ] `ScanRegistrations` still swallows failures: a bare `catch { /* ignore bad assemblies */ }` per
   DLL, plus a single `GetTypes()` call that drops *every* valid type on `ReflectionTypeLoadException`.
   Logging is required in the Level 2 rewrite (2.2.A / 2.3 step 3); the base-directory scan also still
   reflects over every `*.dll` in `AppContext.BaseDirectory` (2.1.1 #3–#4).
-- [ ] Test-infra defects found while checking the above (recorded in Phase 0 item 5): the import chain
-  is `test/Directory.build.props` → `build/common.test.props`; the filename's lowercase `b` only works
-  because Windows is case-insensitive, so it is fragile on the Linux CI
-  (`bitbucket-pipelines.yml` is on a `dotnet/core/sdk:3.1` image — too stale to build `net8.0;net10.0`,
-  and it invokes `jb inspectcode` on a `.sln` while the repo has `.slnx`). `IsTestProject` is only set
-  for project names ending `.UnitTest`, but this project is `Xpleria.LightFrame.Tests`.
-- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — revised through eight review rounds; not yet
-  implemented. Start at Phase 0.5 (design decisions), which gates Phase 1.
+- [x] Test-infra defects resolved by Phase 0: the `test/Directory.build.props` →
+  `build/common.test.props` shim chain (lowercase `b`, Windows-only resolution) is gone, replaced
+  by `test/Directory.Build.props` importing the root props; the `IsTestProject` condition that
+  only matched `*.UnitTest` is gone with it. The stale `bitbucket-pipelines.yml` is the last
+  remaining item — see the Phase 0 entry below.
+- [x] **Phase 0 (build + test harness) — done.** CPM via root `Directory.Packages.props`;
+  `net8.0;net10.0` for libraries, `net10.0` for tests; `global.json` pins SDK 10.0.400 and
+  selects the Microsoft.Testing.Platform `dotnet test` runner; `build/` and the `src`/`test`
+  `Directory.build.*` shims deleted; StyleCop beta replaced by Meziantou/Rosynator/Sonar.
+  Release builds clean with warnings-as-errors for `src`+`test`; `dotnet test` is 8/8 green.
+  - **Four corrections to the plan, all verified against the live feed / SDK:**
+    1. `Newtonsoft.Json 13.0.1` (Level 0 baseline) is too low — `AspNetCore.SignalR.Protocols.
+       NewtonsoftJson` requires >= 13.0.3. Pinned 13.0.3.
+    2. `SonarAnalyzer.CSharp 10.35.0` does not exist; the published build is `10.35.0.4138`.
+    3. `Microsoft.Testing.Extensions.CodeCoverage 18.10.1` does not exist; pinned 18.11.0.
+    4. xunit.v3 4.0.1 resolves to `xunit.v3.mtp-v2` (Microsoft.Testing.Platform), which is
+       **mutually exclusive with VSTest on the .NET 10 SDK**. So `Microsoft.NET.Test.Sdk`,
+       `xunit.runner.visualstudio` and the `coverlet.*` collectors are all dropped: the test
+       project is `OutputType=Exe` with `xunit.v3` + the MTP coverage extension only. Running
+       `dotnet test` **without** `--nologo` — that flag is VSTest-only and is forwarded to the
+       test app, which exits 5 and is misreported as "Zero tests ran" (dotnet/sdk#55309).
+  - The new analyzers report **556 pre-existing findings** across the codebase. Fixing them is a
+    refactor and out of scope for a no-behavior-change phase, so the 44 firing rules are demoted
+    to `none` in `Directory.Build.targets` (where the `NoWarn` property actually takes effect —
+    the item form in `.props` is ignored by csc). They are listed explicitly so each can be
+    ratcheted back as the later phases rewrite the code they flag.
+  - Examples are deliberately outside the root `Directory.Build.props` (own `net8.0`, no
+    analyzers, no warnings-as-errors) but deliberately **inside** CPM: with CPM off, NuGet
+    resolves the lowest satisfying transitive and drags in Newtonsoft 3.5.8 / TopShelf 2.1.0.85
+    / log4net 1.2.10, failing restore. `CentralPackageTransitivePinningEnabled` is left **off**
+    for the same reason. The plan's `examples/Directory.Build.props` opt-out is therefore
+    `Directory.Build.props` only, with no `Directory.Packages.props` shadow.
+- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — Phase 0 landed; **Phase 1 (the resolution
+  seam: `ILightFramePaths` / `IApplicationContext.Root`) is next**, and it needs no
+  design-gate phase first.
