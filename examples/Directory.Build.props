@@ -7,16 +7,22 @@
 		nearest Directory.Build.props, so this stops the root one from applying - which is what
 		keeps examples on their own net8.0 TFM, with no analyzers and no warnings-as-errors.
 
+		IsPackable=false because `dotnet pack` on the solution otherwise emits an .nupkg for every
+		example (Xpleria.ExampleApp.1.0.0.nupkg and friends). Examples are samples, not shipping
+		packages.
+
 		Central Package Management deliberately STAYS ON for examples, and there is no
-		examples/Directory.Packages.props shadowing the root one. Turning it off here was tried and
-		reverted: without transitive pinning NuGet resolves the LOWEST version satisfying each
-		edge, which dragged in Newtonsoft.Json 3.5.8, TopShelf 2.1.0.85 and log4net 1.2.10 (all
-		.NET Framework) and failed restore with NU1107 conflicts.
+		examples/Directory.Packages.props shadowing the root one. Turning it off was tried and
+		reverted: without transitive pinning NuGet resolves the LOWEST version satisfying each edge,
+		which dragged in Newtonsoft.Json 3.5.8, TopShelf 2.1.0.85 and log4net 1.2.10 (all .NET
+		Framework) and failed restore with NU1107 conflicts.
 
 		CPM costs the examples nothing today: the audit found no PackageReference in any
 		examples/*.csproj, so there is no inline Version= for CPM to reject. If an example ever adds
-		a package, give it a central version in the root Directory.Packages.props instead of an
-		inline one - that is the supported path and is the intended long-term arrangement.
+		a package, give it a central version in the root Directory.Packages.props.
 	-->
+	<PropertyGroup>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
 
 </Project>

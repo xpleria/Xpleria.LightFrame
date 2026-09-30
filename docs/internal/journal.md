@@ -149,6 +149,16 @@ This will make onboarding significantly easier.
     to `none` in `Directory.Build.targets` (where the `NoWarn` property actually takes effect —
     the item form in `.props` is ignored by csc). They are listed explicitly so each can be
     ratcheted back as the later phases rewrite the code they flag.
+  - `bitbucket-pipelines.yml` replaced. The old one could not run at all: `dotnet/core/sdk:3.1`
+    cannot parse `.slnx` or build `net8.0;net10.0`, and the lint step called
+    `jb inspectcode HelloProject.sln` on a solution that does not exist. It now builds and tests
+    the whole solution (examples included, so a broken example fails the build) on the SDK 10
+    image, and packaging is an explicit `dotnet pack` step on tags instead of a build side effect.
+    The ReSharper lint step is dropped rather than repaired — the analyzers now run in-build, so
+    a separate inspector duplicates them.
+  - Examples are `IsPackable=false`: `dotnet pack` on the solution was otherwise emitting
+    `Xpleria.ExampleApp.1.0.0.nupkg` and friends. `dotnet pack` now produces exactly the 9
+    shipping packages plus their `.symbols.nupkg`.
   - Examples are deliberately outside the root `Directory.Build.props` (own `net8.0`, no
     analyzers, no warnings-as-errors) but deliberately **inside** CPM: with CPM off, NuGet
     resolves the lowest satisfying transitive and drags in Newtonsoft 3.5.8 / TopShelf 2.1.0.85

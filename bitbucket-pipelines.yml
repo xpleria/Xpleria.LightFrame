@@ -1,35 +1,67 @@
-#  Template .NET Core build
+#  .NET build, test and package.
+#
+#  Builds the WHOLE solution, examples included, so a broken example fails the build. The
+#  .slnx already lists every examples/* project, so a solution build is what keeps them from
+#  rotting. Examples are deliberately outside the root Directory.Build.props (own net8.0 TFM,
+#  no analyzers, no warnings-as-errors) per the Examples policy, but they are still COMPILED.
+#
+#  Packaging is an explicit step, not a build side effect: GeneratePackageOnBuild is gone, so a
+#  build gate no longer produces .nupkg files or copies them to outputs/packages.
 
-#  This template allows you to validate your .NET Core package.
-#  The workflow allows running tests and code linting on the default branch.
+image: mcr.microsoft.com/dotnet/sdk:10.0
 
-# To run your pipeline on a Windows machine, create a self-hosted Windows runner.
-# For instructions on setting up a Windows runner, see https://support.atlassian.com/bitbucket-cloud/docs/set-up-runners-for-windows/
+definitions:
+  caches:
+    dotnetcore: ~/.nuget/packages
 
-image: mcr.microsoft.com/dotnet/core/sdk:3.1
+  steps:
+    - step: &build-and-test
+        name: Build and test
+        caches:
+          - dotnetcore
+        script:
+          - dotnet restore Xpleria.LightFrame.slnx
+          # Release: TreatWarningsAsErrors is on for src/ and test/.
+          - dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Release
+          # No --nologo: it is a VSTest-only option and is forwarded verbatim to the test app
+          # under Microsoft.Testing.Platform, which then exits 5 before discovering any tests
+          # (dotnet/sdk#55309). The result is a misleading "Zero tests ran".
+          - >
+            dotnet test Xpleria.LightFrame.slnx
+            --no-build
+            --configuration Release
+            --coverage
+            --results-directory ./test-reports/build_${BITBUCKET_BUILD_NUMBER}
+        artifacts:
+          - test-reports/**
+
+    - step: &pack
+        name: Pack
+        caches:
+          - dotnetcore
+        script:
+          - >
+            dotnet pack Xpleria.LightFrame.slnx
+            --configuration Release
+            --output ./outputs/packages
+        artifacts:
+          - outputs/packages/**
 
 pipelines:
   default:
     - parallel:
-        - step:
-            name: Build and Test
-            caches:
-              - dotnetcore
-            script:
-              - REPORTS_PATH=./test-reports/build_${BITBUCKET_BUILD_NUMBER}
-              - dotnet restore
-              - dotnet build --no-restore --configuration Release
-              - dotnet test --no-build --configuration Release --test-adapter-path:. --logger:"junit;LogFilePath=$REPORTS_PATH/junit.xml"
-        - step:
-            name: Lint the code
-            caches:
-              - dotnetcore
-            script:
-              - export SOLUTION_NAME=HelloProject
-              - export REPORTS_PATH=linter-reports
-              - dotnet new tool-manifest
-              - dotnet tool install JetBrains.ReSharper.GlobalTools
-              - dotnet tool restore
-              - dotnet jb inspectcode ${SOLUTION_NAME}.sln --output="${REPORTS_PATH}/jb-${BITBUCKET_BUILD_NUMBER}.xml"
-            artifacts:
-              - linter-reports/**
+        - step: *build-and-test
+
+  branches:
+    master:
+      - parallel:
+          - step: *build-and-test
+    main:
+      - parallel:
+          - step: *build-and-test
+
+  tags:
+    '*.*.*':
+      - parallel:
+          - step: *build-and-test
+      - step: *pack
