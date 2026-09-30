@@ -30,7 +30,7 @@
 		<IsPackable>true</IsPackable>
 		<PublishRepositoryUrl>true</PublishRepositoryUrl>
 		<IncludeSymbols>true</IncludeSymbols>
-		<SymbolsPackageFormat>snupkg</SymbolsPackageFormat>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<AllowedPackageExtensionsInPackageBuildOutputFolder>$(AllowedPackageExtensionsInPackageBuildOutputFolder);.pdb</AllowedPackageExtensionsInPackageBuildOutputFolder>
 	</PropertyGroup>
 

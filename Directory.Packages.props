@@ -54,7 +54,6 @@
 
 	<!-- Test-only packages. -->
 	<ItemGroup>
-		<PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
 		<PackageVersion Include="xunit.v3" Version="4.0.1" />
 		<!--
 			Coverage under Microsoft.Testing.Platform. The old coverlet.* packages are VSTest

@@ -31,7 +31,7 @@ phase is the additive `IAssemblySource` seam. `Constants` is still a `static cla
 | All 6 `examples/*` projects compile | ✅ (verified by their `bin/Release/net8.0` output) |
 | `dotnet test -c Release` | **8/8 passed** (baseline was 3) |
 | `dotnet test --coverage` | ✅ produces a `.coverage` report |
-| `dotnet pack` | exactly the 9 shipping packages + `.symbols.nupkg` |
+| `dotnet pack` | exactly the 9 shipping packages + a `.snupkg` each |
 | Plain `dotnet build` creates no packages | ✅ `outputs/packages` stays empty |
 
 ### Item 0 — the scanner regression tests
@@ -52,11 +52,11 @@ registration can only have come from the tree under test.
 
 | Test | Bug it pins |
 |---|---|
-| `DoesNotScanDependenciesFolder` | Bug 1: the leaf-name comparison (also proves case-insensitivity via a lower-cased `dependencies` folder) |
-| `MissingPluginsFolder_StillScansModuleFolders` | Bug 2: the early `return` when `Modules/Plugins` is absent |
-| `StillScansNonDependenciesSiblingFolder` | anti-tautology for bug 1 — the fix must not skip *every* module subfolder |
-| `RegistersTypesFromScannedFolder` | anti-tautology overall — an attempted path yields a real registration, so a scanner registering nothing cannot pass |
-| `ScansBaseDirectory` | the base-directory scan, which Phase 3's shared-assembly filter will change |
+| `AddModulesAndPlugins_DoesNotScanDependenciesFolder` | Bug 1: the leaf-name comparison (also proves case-insensitivity via a lower-cased `dependencies` folder) |
+| `AddModulesAndPlugins_MissingPluginsFolder_StillScansModuleFolders` | Bug 2: the early `return` when `Modules/Plugins` is absent |
+| `AddModulesAndPlugins_StillScansNonDependenciesSiblingFolder` | anti-tautology for bug 1 — the fix must not skip *every* module subfolder |
+| `AddModulesAndPlugins_RegistersTypesFromScannedFolder` | anti-tautology overall — an attempted path yields a real registration, so a scanner registering nothing cannot pass |
+| `AddModulesAndPlugins_ScansBaseDirectory` | the base-directory scan, which Phase 3's shared-assembly filter will change |
 
 **One test defect found and fixed during this work.** In the first version, the bug-1 test *passed*
 against the buggy code — because bug 2's early return fired first in that layout, so the per-module
@@ -97,7 +97,7 @@ These are judgement calls, not instructions from the plan. Flagging them so they
 
 **1. The 556 analyzer warnings are demoted, not fixed.** The new analyzers report pre-existing debt
 across the whole codebase. Fixing it is a refactor, which "no behaviour change" excludes — and
-Release treats warnings as errors, so leaving them would fail the gate. The 41 firing rules are
+Release treats warnings as errors, so leaving them would fail the gate. The 44 firing rules are
 listed explicitly in `Directory.Build.targets` (where `NoWarn` actually takes effect) so each stays
 a visible to-do and can be ratcheted back as the later phases rewrite the code they flag. That code
 is largely what Phase 2 (hosting), Phase 3 (DI) and Phase 4 (config) replace anyway.
@@ -146,6 +146,22 @@ a CLI flag in a props comment silently invalidates the file (the error looks lik
 fault); and `NoWarn` as an *item* in `.props` is ignored by csc — it must be a *property* in
 `.targets`.
 
+### Defects found in review, after the phase was committed
+
+**1. `test/Directory.build.props` was still tracked with a lowercase `b` (blocking).** Rewriting a
+file's *content* does not change its *name*, so the git index kept the old casing and only Windows
+hid it. On the Linux CI image MSBuild would not auto-import it, walk up to the root props, and
+silently turn the test project into a `net8.0;net10.0` library with no `xunit.v3` and no
+`OutputType=Exe` — the exact fragility the phase claimed to remove. Fixed with `git mv -f`;
+verified by cloning to a fresh directory and confirming the checkout contains
+`Directory.Build.props`. **Lesson: renaming a props file means `git mv`, and the check is a fresh
+clone, not `ls` — on a case-insensitive filesystem `ls` cannot tell you the index is wrong.**
+
+**2. `SymbolPackageFormat` was misspelled as `SymbolsPackageFormat`.** The property does not exist,
+so NuGet used its default and emitted `.symbols.nupkg`; `snupkg` was never produced despite being
+declared. Caught by comparing the declared value against the actual pack output. Now emits 9
+`.snupkg`.
+
 ---
 
 ## Where P1 starts
@@ -155,6 +171,6 @@ introduces `ILightFramePaths` — one writer for config root, instance name, mod
 dependencies folders — sourced from `IConfiguration`, plus `IApplicationContext.Root`, with
 `Constants` still working as a shim. `IApplicationSource` (P0) is unrelated and lands in P3.
 
-P1 is where the 41 demoted analyzer rules start to matter: the code they flag includes the
+P1 is where the 44 demoted analyzer rules start to matter: the code they flag includes the
 `Environment.GetCommandLineArgs()` reads and `Environment.CurrentDirectory` path building that P1
 replaces.
