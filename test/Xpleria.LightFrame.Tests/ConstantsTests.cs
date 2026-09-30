@@ -14,6 +14,12 @@ using Xunit;
 /// <summary>
 /// Tests for the <see cref="Constants"/> class to ensure initialization behavior.
 /// </summary>
+/// <remarks>
+/// Mutates the static <see cref="Constants"/> state, so it shares the
+/// <see cref="ConstantsCollection"/> with <see cref="ModuleScannerTests"/>; xUnit parallelizes by
+/// collection and the two would otherwise race.
+/// </remarks>
+[Collection(ConstantsCollection.Name)]
 public class ConstantsTests
 {
     /// <summary>
