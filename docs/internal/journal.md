@@ -144,11 +144,14 @@ This will make onboarding significantly easier.
        project is `OutputType=Exe` with `xunit.v3` + the MTP coverage extension only. Running
        `dotnet test` **without** `--nologo` — that flag is VSTest-only and is forwarded to the
        test app, which exits 5 and is misreported as "Zero tests ran" (dotnet/sdk#55309).
-  - The new analyzers report **556 pre-existing findings** across the codebase. Fixing them is a
-    refactor and out of scope for a no-behavior-change phase, so the 44 firing rules are demoted
-    to `none` in `Directory.Build.targets` (where the `NoWarn` property actually takes effect —
-    the item form in `.props` is ignored by csc). They are listed explicitly so each can be
-    ratcheted back as the later phases rewrite the code they flag.
+  - The new analyzers reported **~556 pre-existing findings** at the Phase 0 baseline. Fixing them
+    is a refactor outside the no-behavior-change phase. `Directory.Build.targets` now leaves seven
+    correctness/security-adjacent rules visible via `WarningsNotAsErrors` (`MA0009`, `MA0134`,
+    `S1699`, `S2139`, `S3881`, `S4036`, `S6444`): Release prints warnings but keeps its gate.
+    The remaining 37 style rules are in `NoWarn` and do not print; their explicit IDs are the
+    inventory. Exit: Phase 2 for MA0134/S1699/S3881 (hosting/DI/lifetimes), Phase 3 for
+    MA0009/S6444 (configuration/input), Phase 4 for S2139 (logging), Phase 5 for S4036
+    (web/process launching) and the suppressed style rules. Remove exemptions when each group is fixed.
   - `bitbucket-pipelines.yml` replaced. The old one could not run at all: `dotnet/core/sdk:3.1`
     cannot parse `.slnx` or build `net8.0;net10.0`, and the lint step called
     `jb inspectcode HelloProject.sln` on a solution that does not exist. It now builds and tests

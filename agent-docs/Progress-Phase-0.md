@@ -96,12 +96,14 @@ The ReSharper step is dropped rather than repaired: the analyzers now run in-bui
 
 These are judgement calls, not instructions from the plan. Flagging them so they can be overridden.
 
-**1. The 556 analyzer warnings are demoted, not fixed.** The new analyzers report pre-existing debt
-across the whole codebase. Fixing it is a refactor, which "no behaviour change" excludes — and
-Release treats warnings as errors, so leaving them would fail the gate. The 44 firing rules are
-listed explicitly in `Directory.Build.targets` (where `NoWarn` actually takes effect) so each stays
-a visible to-do and can be ratcheted back as the later phases rewrite the code they flag. That code
-is largely what Phase 2 (hosting), Phase 3 (DI) and Phase 4 (config) replace anyway.
+**1. The ~556 pre-existing analyzer findings are tracked, not fixed in Phase 0.** Fixing them
+would be a behavior-changing refactor. In `Directory.Build.targets`, seven correctness/security-
+adjacent rules (`MA0009`, `MA0134`, `S1699`, `S2139`, `S3881`, `S4036`, `S6444`) use
+`WarningsNotAsErrors`: they print in Release without failing the gate. The other 37 rules stay
+in `NoWarn` as a style-debt inventory; suppressed diagnostics do **not** print. Exit: review
+MA0134/S1699/S3881 in Phase 2 (hosting/DI/lifetimes), MA0009/S6444 in Phase 3
+(configuration/input), S2139 in Phase 4 (logging), S4036 in Phase 5 (web/process launching),
+and remove the remaining style suppressions in Phase 5. Remove exemptions only after their findings are fixed.
 
 **2. Examples stay inside CPM.** The plan's `examples/Directory.Build.props` opt-out is honoured —
 that file exists and does not import the root props, so examples keep their own `net8.0`, no

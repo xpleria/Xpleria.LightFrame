@@ -5,7 +5,6 @@
   </Folder>
   <Folder Name="/examples/Build/">
     <File Path="examples/Directory.Build.props" />
-    <File Path="examples/Directory.Packages.props" />
   </Folder>
   <Folder Name="/examples/App/">
     <Project Path="examples/App/Xpleria.ExampleApp/Xpleria.ExampleApp.csproj" />

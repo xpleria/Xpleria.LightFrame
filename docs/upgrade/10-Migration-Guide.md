@@ -104,6 +104,12 @@ test for the two scanner bugs already fixed**. Minimal behavior change.
    `Microsoft.Extensions.*` per TFM (net8 → 8.0.x, net10 → 10.0.12) via CPM conditions.
 4. Replace `StyleCop.Analyzers 1.2.0-beta.556` with Meziantou 3.0.290 + Roslynator 5.0.0 +
    Sonar 10.35.0 (keep NetAnalyzers 10.0.400). Remove the `SA1210` `NoWarn`.
+   **Phase 0 implementation note:** ~556 baseline findings led to seven correctness/security-
+   adjacent IDs in `WarningsNotAsErrors` (`MA0009`, `MA0134`, `S1699`, `S2139`, `S3881`,
+   `S4036`, `S6444`): they print in Release but do not fail it. The other 37 style IDs stay
+   in `NoWarn` and do not print. Exit: Phase 2 for MA0134/S1699/S3881 (hosting/DI/lifetimes),
+   Phase 3 for MA0009/S6444 (configuration/input), Phase 4 for S2139 (logging), and
+   Phase 5 for S4036 (web/process launching) and the suppressed style rules. Remove exemptions when findings are resolved.
 5. Move Release pack/symbol targets out of `common.prod.props` into
    `Directory.Build.props`/`.targets`; delete the `build/` folder and the `src`/`test`
    `Directory.build.*` shims — **but only after the root `Directory.Build.props` covers what they
@@ -140,9 +146,10 @@ test for the two scanner bugs already fixed**. Minimal behavior change.
    - `dotnet test` must run the scanner tests (item 0) and fail the build on failure.
    - **Drop the empty `/examples/Console/` solution folder** — no new example is being added (Examples
      policy).
-7. **Gate:** `dotnet build /t:Rebuild` clean on net8+net10 **including all `examples/*` projects**;
-   Release **warnings-as-errors for `src/` and `test/` only** (examples are exempt — Examples policy);
-   **and `dotnet test` green including the new scanner test** (baseline today: 3 tests pass).
+7. **Gate:** `dotnet build /t:Rebuild` succeeds on net8+net10 **including all `examples/*` projects**;
+   Release **warnings-as-errors for `src/` and `test/` only**, except the seven visible
+   `WarningsNotAsErrors` rules (examples are exempt — Examples policy); **and `dotnet test` green
+   including the new scanner test** (baseline today: 3 tests pass).
 
 > Phase 0 is otherwise kept as written, plus the items above. The per-TFM CPM conditions (Level 0.3)
 > stay as the required build fix — the earlier draft's snippet carried an unconditional `net10.0` group
@@ -412,7 +419,9 @@ carrying a shim layer. State the policy per surface instead:
 ## Final verification checklist
 
 - [ ] net8.0 + net10.0 build green, Release `TreatWarningsAsErrors` **for `src/`+`test/` (examples
-      exempt)**, analyzers clean, no version-pin bug (per-TFM CPM conditions in place).
+      exempt)**, with the seven visible `WarningsNotAsErrors` exceptions resolved and removed
+      and the 37 style `NoWarn` exemptions cleaned up by their exit phases; no version-pin bug
+      (per-TFM CPM conditions in place).
 - [ ] **Examples policy honored:** `dotnet build Xpleria.LightFrame.slnx` succeeds **including all
       `examples/*` projects**; each example was changed only as far as compilation required; each edit
       is recorded in a phase changelog with a before/after snippet for broken-deliberately items.

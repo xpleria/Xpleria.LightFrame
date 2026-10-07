@@ -259,6 +259,14 @@ NetAnalyzers` (10.0.400, aligned to the SDK) and add modern, maintained analyzer
 Mark analyzer + codegen packages `<PrivateAssets>all</PrivateAssets>` so they don't leak into
 consumers or the package graph. Remove the `SA1210` `NoWarn` workaround once StyleCop is gone.
 
+**Phase 0 implementation note:** the replacement analyzers exposed ~556 pre-existing findings.
+`Directory.Build.targets` keeps seven correctness/security-adjacent rule IDs visible with
+`WarningsNotAsErrors` (`MA0009`, `MA0134`, `S1699`, `S2139`, `S3881`, `S4036`, `S6444`), so
+Release prints them but does not fail. Exit: Phase 2 for MA0134/S1699/S3881, Phase 3 for
+MA0009/S6444, Phase 4 for S2139, Phase 5 for S4036 (web/process launching). The other
+37 style rule IDs are suppressed in `NoWarn` (they do not print); exit Phase 5 after style cleanup. The old `SA1210` exemption
+remains removed.
+
 ---
 
 ## 0.6 Verification checklist (Level 0)
@@ -270,6 +278,7 @@ consumers or the package graph. Remove the `SA1210` `NoWarn` workaround once Sty
 - [ ] No explicit `<Import>` and no `Version=` in any `.csproj`.
 - [ ] `global.json` pins SDK `10.0.400`; `dotnet build /t:Rebuild` clean.
 - [ ] StyleCop beta removed; Meziantou/Roslynator/Sonar + NetAnalyzers active in Release
-      `TreatWarningsAsErrors`.
+      `TreatWarningsAsErrors`, except the seven visible `WarningsNotAsErrors` rules;
+      style-only rules listed in `NoWarn` do not print (exit phases above).
 - [ ] Strong: `Deterministic=true`, XML docs generated, SourceLink (`PublishRepositoryUrl`,
       `IncludeSymbols`, `snupkg`) verified on the produced package (see Level 9).

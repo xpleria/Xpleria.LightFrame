@@ -1,21 +1,26 @@
 <Project>
 
 	<!--
-		The new analyzer set (Meziantou / Roslynator / Sonar, replacing the unmaintained StyleCop
-		beta) reports ~556 pre-existing findings across the codebase. Phase 0 changes no runtime
-		behavior, so fixing them is out of scope here: Release treats warnings as errors, and
-		rewriting the sources to satisfy the rules would be a refactor, not a build change.
+	The new analyzer set (Meziantou / Roslynator / Sonar, replacing the unmaintained StyleCop
+	beta) reported ~556 pre-existing findings at the Phase 0 baseline. Fixing them would be a
+	behavior-changing refactor; Release treats warnings as errors by default.
 
-		The rules are demoted to `none` so the analyzers can be adopted without breaking the gate.
-		They are listed explicitly rather than switched off wholesale, so each stays a visible
-		to-do that can be ratcheted back to warning/error as the later phases rewrite the code these
-		rules flag (Phase 2 hosting, Phase 3 DI, Phase 4 configuration).
+	Correctness/security-adjacent findings remain visible as warnings but do not fail the
+	Release gate. Exit: MA0134 and S1699 in Phase 2 (hosting/DI); S3881 in Phase 2
+	(lifetimes); MA0009 and S6444 in Phase 3 (configuration/input handling); S4036 in
+	Phase 5 (web/process launching) and S2139 in Phase 4 (logging/observability).
+	Remove each exemption as its findings are fixed.
 
-		These live in .targets, not .props: the csc task reads NoWarn as a property, and the
-		item-to-property conversion that feeds it happens after props are evaluated.
+	The remaining style-only findings are suppressed to avoid build noise. Exit: revisit
+	these NoWarn IDs in Phase 5 (web stack) and remove each suppression after cleanup.
+	Unlike warnings, suppressed diagnostics do not print; this list is the debt inventory.
+
+	These live in .targets, not .props: the csc task reads NoWarn as a property, and the
+	item-to-property conversion that feeds it happens after props are evaluated.
 	-->
 	<PropertyGroup>
-		<NoWarn>$(NoWarn);MA0002;MA0004;MA0006;MA0009;MA0011;MA0014;MA0017;MA0026;MA0051;MA0056;MA0074;MA0134;MA0144;RCS1102;S1066;S1075;S108;S1118;S112;S1135;S1144;S1481;S1699;S1854;S1905;S1939;S1994;S2139;S2219;S2325;S2326;S3246;S3267;S3442;S3881;S4036;S4136;S6444;S6580;S6672;S6678;S6966;S8949;S927</NoWarn>
+	<WarningsNotAsErrors>$(WarningsNotAsErrors);MA0009;MA0134;S1699;S2139;S3881;S4036;S6444</WarningsNotAsErrors>
+	<NoWarn>$(NoWarn);MA0002;MA0004;MA0006;MA0011;MA0014;MA0017;MA0026;MA0051;MA0056;MA0074;MA0144;RCS1102;S1066;S1075;S108;S1118;S112;S1135;S1144;S1481;S1854;S1905;S1939;S1994;S2219;S2325;S2326;S3246;S3267;S3442;S4136;S6580;S6672;S6678;S6966;S8949;S927</NoWarn>
 	</PropertyGroup>
 
 </Project>
