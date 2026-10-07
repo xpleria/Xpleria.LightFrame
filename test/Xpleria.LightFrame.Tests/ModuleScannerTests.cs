@@ -7,8 +7,10 @@
 namespace Xpleria.LightFrame.Tests;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Config;
@@ -68,6 +70,7 @@ public sealed class ModuleScannerTests : IDisposable
 
         // Act
         var services = new ServiceCollection();
+        this.ConfigureLightFramePaths(services, modulesRoot);
         DefaultConfiguration.AddModulesAndPlugins(services, source);
 
         // Assert: the dependency assembly was never offered to the assembly source.
@@ -100,6 +103,7 @@ public sealed class ModuleScannerTests : IDisposable
 
         // Act
         var services = new ServiceCollection();
+        this.ConfigureLightFramePaths(services, modulesRoot);
         DefaultConfiguration.AddModulesAndPlugins(services, source);
 
         // Assert
@@ -131,6 +135,7 @@ public sealed class ModuleScannerTests : IDisposable
 
         // Act
         var services = new ServiceCollection();
+        this.ConfigureLightFramePaths(services, modulesRoot);
         DefaultConfiguration.AddModulesAndPlugins(services, source);
 
         // Assert: both the module folder and its plugin subfolder were scanned.
@@ -165,6 +170,7 @@ public sealed class ModuleScannerTests : IDisposable
         var services = new ServiceCollection();
 
         // Act
+        this.ConfigureLightFramePaths(services, modulesRoot);
         DefaultConfiguration.AddModulesAndPlugins(services, source);
 
         // Assert
@@ -196,6 +202,7 @@ public sealed class ModuleScannerTests : IDisposable
 
         // Act
         var services = new ServiceCollection();
+        this.ConfigureLightFramePaths(services, Path.Combine(this.root, "DoesNotExist"));
         DefaultConfiguration.AddModulesAndPlugins(services, source);
 
         // Assert
@@ -297,5 +304,24 @@ public sealed class ModuleScannerTests : IDisposable
         }
 
         this.disposed = true;
+    }
+
+    /// <summary>
+    /// Configures the LightFrame paths service for testing.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="modulesRoot">The modules root path.</param>
+    private void ConfigureLightFramePaths(IServiceCollection services, string modulesRoot)
+    {
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LightFrame:ModulesFolderPath"] = modulesRoot,
+                ["LightFrame:PluginsFolderPath"] = Path.Combine(modulesRoot, "Plugins"),
+                ["LightFrame:DependenciesFolderName"] = "Dependencies",
+            }!)
+            .Build();
+
+        DefaultConfiguration.AddLightFramePaths(services, configuration);
     }
 }

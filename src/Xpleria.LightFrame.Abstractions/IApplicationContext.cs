@@ -54,13 +54,18 @@ public interface IApplicationContext
     string Instance { get; }
 
     /// <summary>
-    /// Gets the name of the instance folder.
-    /// </summary>
-    string InstanceFolderName { get; }
+        /// Gets the name of the instance folder.
+        /// </summary>
+        string InstanceFolderName { get; }
 
-    /// <summary>
-    /// Gets the application's IServiceProvider.
-    /// </summary>
+        /// <summary>
+        /// Gets the resolution seam for all framework paths (config root, instance, modules, plugins, dependencies).
+        /// </summary>
+        ILightFramePaths Root { get; }
+
+        /// <summary>
+        /// Gets the application's IServiceProvider.
+        /// </summary>
     IServiceProvider ServiceProvider { get; }
 
     /// <summary>

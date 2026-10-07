@@ -53,21 +53,18 @@ public static class ServiceFactory
     }
 
     /// <summary>
-    /// Starts the service. This call is blocking.
-    /// </summary>
-    /// <typeparam name="TService">The type of the service.</typeparam>
-    /// <param name="serviceInfo">The service information.</param>
-    /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
-    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
-    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-        where TService : class, IService, new()
-    {
-        // Ensure framework constants are initialized early and deterministically
-        Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
-
-        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
+        /// Starts the service. This call is blocking.
+        /// </summary>
+        /// <typeparam name="TService">The type of the service.</typeparam>
+        /// <param name="serviceInfo">The service information.</param>
+        /// <param name="configureServices">The action that configures the services.</param>
+        /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
+        /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+        /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+        public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+            where TService : class, IService, new()
+        {
+            AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
         var type = typeof(ServiceFactory);
         var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);

@@ -50,8 +50,14 @@ public class ConstantsConfig
     public string ModulesFolderPath { get; set; } = "Modules";
 
     /// <summary>
-    /// Gets or sets the path to the the plugins folder "Modules/Plugins".
-    /// </summary>
-    [JsonProperty("pluginsFolderPath")]
-    public string PluginsFolderPath { get; set; } = System.IO.Path.Combine("Modules", "Plugins");
-}
+        /// Gets or sets the path to the the plugins folder "Modules/Plugins".
+        /// </summary>
+        [JsonProperty("pluginsFolderPath")]
+        public string PluginsFolderPath { get; set; } = System.IO.Path.Combine("Modules", "Plugins");
+
+        /// <summary>
+        /// Gets or sets the application instance name.
+        /// </summary>
+        [JsonProperty("instance")]
+        public string Instance { get; set; } = "default";
+    }

@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame.SelfHost;
 using System;
 using System.IO;
 using System.Net;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Hosting;
@@ -64,10 +65,19 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     }
 
     /// <inheritdoc/>
-    protected override async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
-    {
-        var configFolderPath = Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, Constants.GetInstanceFolder(Environment.GetCommandLineArgs()));
-        var configFilePath = Path.Combine(configFolderPath, Constants.ApplicationDevConfigFileName);
+        protected override async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
+        {
+            // Build configuration to get paths
+            var configuration = new ConfigurationBuilder()
+                .SetBasePath(AppContext.BaseDirectory)
+                .AddJsonFile("appsettings.json", optional: true)
+                .AddEnvironmentVariables("LightFrame_")
+                .AddCommandLine(Environment.GetCommandLineArgs())
+                .Build();
+
+            var paths = new LightFramePaths(configuration);
+            var configFolderPath = paths.ConfigFolderPath;
+            var configFilePath = Path.Combine(configFolderPath, paths.ApplicationDevConfigFileName);
         try
         {
             this.devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath);

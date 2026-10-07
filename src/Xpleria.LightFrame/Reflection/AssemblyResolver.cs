@@ -6,11 +6,13 @@
 
 namespace Xpleria.LightFrame.Reflection;
 
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using Xpleria.LightFrame;
 using Xpleria.LightFrame.Logging;
 
 /// <summary>
@@ -18,6 +20,11 @@ using Xpleria.LightFrame.Logging;
 /// </summary>
 public static class AssemblyResolver
 {
+    /// <summary>
+    /// Gets or sets the framework paths for assembly resolution. Should be set during application startup.
+    /// </summary>
+    public static ILightFramePaths? Paths { get; set; }
+
     /// <summary>
     /// Resolves module and plugin assemblies and their dependencies.
     /// </summary>
@@ -39,6 +46,8 @@ public static class AssemblyResolver
         var type = typeof(AssemblyResolver);
         var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
+        var paths = Paths ?? new LightFramePaths(new ConfigurationBuilder().Build());
+
         foreach (var file in GetFiles(AppContext.BaseDirectory))
         {
             if (file.EndsWith($"{Path.DirectorySeparatorChar}{fileName}"))
@@ -51,19 +60,19 @@ public static class AssemblyResolver
         {
             return Assembly.LoadFile(Path.Combine(AppContext.BaseDirectory, fileName));
         }
-        else if (File.Exists(Path.Combine(Constants.ModulesFolderPath, fileName)))
+        else if (File.Exists(Path.Combine(paths.ModulesFolderPath, fileName)))
         {
-            return Assembly.LoadFile(Path.Combine(Constants.ModulesFolderPath, fileName));
+            return Assembly.LoadFile(Path.Combine(paths.ModulesFolderPath, fileName));
         }
-        else if (File.Exists(Path.Combine(Constants.ModulesFolderPath, Constants.DependenciesFolderName, fileName)))
+        else if (File.Exists(Path.Combine(paths.ModulesFolderPath, paths.DependenciesFolderName, fileName)))
         {
-            return Assembly.LoadFile(Path.Combine(Constants.ModulesFolderPath, Constants.DependenciesFolderName, fileName));
+            return Assembly.LoadFile(Path.Combine(paths.ModulesFolderPath, paths.DependenciesFolderName, fileName));
         }
         else if (!fileName.StartsWith("System", StringComparison.InvariantCulture))
         {
             try
             {
-                var files = Directory.Exists(Constants.ModulesFolderPath) ? Directory.GetFiles(Constants.ModulesFolderPath, fileName, SearchOption.AllDirectories) : [];
+                var files = Directory.Exists(paths.ModulesFolderPath) ? Directory.GetFiles(paths.ModulesFolderPath, fileName, SearchOption.AllDirectories) : [];
                 if (files.Length != 0)
                 {
                     foreach (var file in files)
@@ -91,7 +100,7 @@ public static class AssemblyResolver
                     {
                         if (AssemblyName.GetAssemblyName(file).FullName == args.Name)
                         {
-                            var destination = Path.Combine(Constants.ModulesFolderPath, Constants.DependenciesFolderName, fileName);
+                            var destination = Path.Combine(paths.ModulesFolderPath, paths.DependenciesFolderName, fileName);
                             File.Copy(file, destination);
                             return Assembly.LoadFile(destination);
                         }

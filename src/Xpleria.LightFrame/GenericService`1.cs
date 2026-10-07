@@ -10,11 +10,13 @@ using System;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -195,48 +197,62 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <summary>
-    /// Initializes the application.
-    /// </summary>
-    /// <param name="applicationStartupConfig">The startup config of the application.</param>
-    /// <param name="configureServices">The action that configures the services.</param>
-    /// <returns>Returns the IServiceProvider for the application.</returns>
-    protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
-    {
-        var services = new ServiceCollection();
-
-        ConfigureServices(services);
-
-        var provider = services.BuildServiceProvider();
-        this.Application = provider.GetRequiredService<TApplication>();
-        await this.Application.InitAsync().ConfigureAwait(false);
-        return provider;
-
-        void ConfigureServices(IServiceCollection services)
+        /// Initializes the application.
+        /// </summary>
+        /// <param name="applicationStartupConfig">The startup config of the application.</param>
+        /// <param name="configureServices">The action that configures the services.</param>
+        /// <returns>Returns the IServiceProvider for the application.</returns>
+        protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
         {
-            this.ConfigureBaseServices(services);
-            configureServices?.Invoke(services);
+            var services = new ServiceCollection();
+
+            ConfigureServices(services);
+
+            var provider = services.BuildServiceProvider();
+        
+            // Set AssemblyResolver paths for assembly resolution
+            var paths = provider.GetRequiredService<ILightFramePaths>();
+            AssemblyResolver.Paths = paths;
+
+            this.Application = provider.GetRequiredService<TApplication>();
+            await this.Application.InitAsync().ConfigureAwait(false);
+            return provider;
+
+            void ConfigureServices(IServiceCollection services)
+            {
+                this.ConfigureBaseServices(services);
+                configureServices?.Invoke(services);
+            }
         }
-    }
 
     /// <summary>
-    /// Add the application, modules &amp; plugins and logging to the service collection.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    protected void ConfigureBaseServices(IServiceCollection services)
-    {
-        try
+        /// Add the application, modules & plugins and logging to the service collection.
+        /// </summary>
+        /// <param name="services">The service collection.</param>
+        protected void ConfigureBaseServices(IServiceCollection services)
         {
-            if (this.applicationStartupConfig is not null)
+            try
             {
-                services.AddSingleton(this.applicationStartupConfig);
-            }
+                if (this.applicationStartupConfig is not null)
+                {
+                    services.AddSingleton(this.applicationStartupConfig);
+                }
 
-            DefaultConfiguration.AddApplication<TApplication>(services);
-            DefaultConfiguration.AddConsoleHelp(services);
-            DefaultConfiguration.AddModulesAndPlugins(services);
-            this.AddLogging(services);
-        }
-        catch (Exception e)
+                // Build configuration for ILightFramePaths
+                var configuration = new ConfigurationBuilder()
+                    .SetBasePath(AppContext.BaseDirectory)
+                    .AddJsonFile("appsettings.json", optional: true)
+                    .AddEnvironmentVariables("LightFrame_")
+                    .AddCommandLine(Environment.GetCommandLineArgs())
+                    .Build();
+
+                DefaultConfiguration.AddApplication<TApplication>(services);
+                DefaultConfiguration.AddConsoleHelp(services);
+                DefaultConfiguration.AddLightFramePaths(services, configuration);
+                DefaultConfiguration.AddModulesAndPlugins(services);
+                this.AddLogging(services);
+            }
+            catch (Exception e)
         {
             this.Logger.LogError("Startup failed due to an exception.");
             if (this.Logger.IsEnabled(LogLevel.Error))

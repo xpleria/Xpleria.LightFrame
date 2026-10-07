@@ -53,7 +53,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public CancellationToken CancellationToken { get; } = applicationStartupConfig.CancellationToken;
 
     /// <inheritdoc/>
-    public string ConfigFolderPath => Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, this.InstanceFolderName);
+    public ILightFramePaths Root => this.ServiceProvider.GetRequiredService<ILightFramePaths>();
+
+    /// <inheritdoc/>
+    public string ConfigFolderPath => this.Root.ConfigFolderPath;
 
     /// <inheritdoc/>
     public IConfigStore? DevConfigStore { get; private set; }
@@ -65,7 +68,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public string Instance { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
-    public string InstanceFolderName => Constants.GetInstanceFolder(Environment.GetCommandLineArgs());
+    public string InstanceFolderName => this.Root.InstanceFolderName;
 
     /// <inheritdoc/>
     public IServiceProvider ServiceProvider { get; } = serviceProvider;
@@ -375,9 +378,9 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <returns>A task that completes once the configuration has been initialized.</returns>
     protected async Task InitConfigAsync()
     {
-        if (Constants.ApplicationDevConfigFileName == Constants.ApplicationUserSettingsFileName)
+        if (this.Root.ApplicationDevConfigFileName == this.Root.ApplicationUserSettingsFileName)
         {
-            throw new ApplicationException($"Dev Config and User Settings file have the same names: {Constants.ApplicationDevConfigFileName}");
+            throw new ApplicationException($"Dev Config and User Settings file have the same names: {this.Root.ApplicationDevConfigFileName}");
         }
 
         await this.InitDevConfigAsync().ConfigureAwait(false);
@@ -407,7 +410,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         Directory.CreateDirectory(this.ConfigFolderPath);
 
-        var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
+        var configFilePath = Path.Combine(this.ConfigFolderPath, this.Root.ApplicationDevConfigFileName);
         if (!File.Exists(configFilePath))
         {
             if (this.Logger.IsEnabled(LogLevel.Trace))
@@ -485,7 +488,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         Directory.CreateDirectory(this.ConfigFolderPath);
 
-        var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName);
+        var configFilePath = Path.Combine(this.ConfigFolderPath, this.Root.ApplicationUserSettingsFileName);
         if (!File.Exists(configFilePath))
         {
             if (this.Logger.IsEnabled(LogLevel.Trace))
@@ -758,7 +761,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             });
         }
 
-        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
+        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, this.Root.ApplicationDevConfigFileName), this.DevConfigStore);
     }
 
     private void PrintHelp()
@@ -893,6 +896,6 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             });
         }
 
-        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
+        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, this.Root.ApplicationUserSettingsFileName), this.UserSettingsStore);
     }
 }

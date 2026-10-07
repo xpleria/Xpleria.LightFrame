@@ -34,20 +34,19 @@ public static class ServiceFactory
         where TService : class, IService, new() => RunAsync<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess).GetAwaiter().GetResult();
 
     /// <summary>
-    /// Starts the service asynchronously and waits until it stops.
-    /// </summary>
-    /// <typeparam name="TService">The type of the service.</typeparam>
-    /// <param name="serviceInfo">The service information.</param>
-    /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
-    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
-    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    /// <returns>A task that completes when the service stops.</returns>
-    public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-        where TService : class, IService, new()
-    {
-        Constants.Initialize(ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs()));
-        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
+        /// Starts the service asynchronously and waits until it stops.
+        /// </summary>
+        /// <typeparam name="TService">The type of the service.</typeparam>
+        /// <param name="serviceInfo">The service information.</param>
+        /// <param name="configureServices">The action that configures the services.</param>
+        /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
+        /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+        /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+        /// <returns>A task that completes when the service stops.</returns>
+        public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+            where TService : class, IService, new()
+        {
+            AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
         var startup = new ServiceStartupCoordinator();
         if (!startup.EnsureSingleInstance(singleInstanceProcess))
