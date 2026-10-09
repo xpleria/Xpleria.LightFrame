@@ -37,7 +37,9 @@ public sealed class AssemblyLoadContextTests : IDisposable
 
     /// <summary>
     /// Tests that a base-directory assembly loads into the default load context, exactly as the
-    /// pre-P3 scanner did (the loaded instance is the running assembly itself).
+    /// pre-P3 scanner did: the returned instance IS the running assembly. A collectible-context
+    /// load of the same file would be a second instance at the same location, which a location
+    /// comparison cannot tell apart — the identity check can.
     /// </summary>
     [Fact]
     public void LoadFrom_BaseDirectory_LoadsIntoDefaultContext()
@@ -46,7 +48,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
 
         var assembly = DefaultAssemblySource.Instance.LoadFrom(location);
 
-        Assert.Equal(location, assembly.Location, ignoreCase: true);
+        Assert.Same(typeof(AssemblyLoadContextTests).Assembly, assembly);
     }
 
     /// <summary>

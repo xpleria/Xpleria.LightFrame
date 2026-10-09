@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.CommandLine;
+using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
@@ -161,17 +162,17 @@ public static class DefaultConfiguration
     /// <summary>
     /// The element kinds scanned in the base directory, in registration order.
     /// </summary>
-    private static readonly Type[] BaseDirectoryElementKinds = [typeof(IModule), typeof(IPlugin), typeof(IComponent)];
+    private static readonly Type[] BaseDirectoryElementKinds = [typeof(IModule), typeof(IPlugin), typeof(IComponent), typeof(IComponentConfig)];
 
     /// <summary>
     /// The element kinds scanned in a modules folder, in registration order.
     /// </summary>
-    private static readonly Type[] ModuleElementKinds = [typeof(IModule), typeof(IComponent)];
+    private static readonly Type[] ModuleElementKinds = [typeof(IModule), typeof(IComponent), typeof(IComponentConfig)];
 
     /// <summary>
     /// The element kinds scanned in a plugins folder.
     /// </summary>
-    private static readonly Type[] PluginElementKinds = [typeof(IPlugin)];
+    private static readonly Type[] PluginElementKinds = [typeof(IPlugin), typeof(IComponentConfig)];
 
     /// <summary>
     /// Scans and adds modules and plugins to the service registry, resolving assemblies through
@@ -268,6 +269,14 @@ public static class DefaultConfiguration
 
             foreach (var serviceType in serviceTypes)
             {
+                // Component configs are registered as instances, not implementation types: the
+                // compose pass reads them off the descriptors before the host is built.
+                if (serviceType == typeof(IComponentConfig))
+                {
+                    ScanComponentConfigs(services, assembly, logger);
+                    continue;
+                }
+
                 // Scrutor populates the registrations. The real runtime assignability check
                 // (typeof(TType).IsAssignableFrom) is AssignableTo; per-type load failures are
                 // isolated inside Scrutor's type enumeration, which keeps the types it could
@@ -278,6 +287,56 @@ public static class DefaultConfiguration
                     .As(serviceType)
                     .WithSingletonLifetime());
             }
+        }
+    }
+
+    /// <summary>
+    /// Registers the <see cref="IComponentConfig"/> implementations of an assembly as
+    /// <b>instances</b> — the compose pass reads them before the host is built, and exactly one
+    /// object exists per config (they are stateless metadata with a parameterless constructor;
+    /// a type without one is skipped with a warning).
+    /// </summary>
+    private static void ScanComponentConfigs(IServiceCollection services, Assembly assembly, ILogger logger)
+    {
+        foreach (var type in GetLoadableTypes(assembly))
+        {
+            if (!type.IsClass || type.IsAbstract || !typeof(IComponentConfig).IsAssignableFrom(type))
+            {
+                continue;
+            }
+
+            try
+            {
+                services.AddSingleton(typeof(IComponentConfig), Activator.CreateInstance(type)!);
+            }
+            catch (Exception e) when (e is MissingMemberException or TargetInvocationException)
+            {
+                logger.LogWarning(
+                    e,
+                    "Skipped component config {type}: component configs must be stateless metadata with a parameterless constructor. {message}",
+                    type.FullName,
+                    e.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The loadable types of an assembly, isolating per-type load failures: the types that loaded
+    /// are kept, the ones that did not are dropped, and the failure never escapes the scan.
+    /// </summary>
+    private static Type[] GetLoadableTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            return [.. ex.Types.Where(static t => t is not null).Select(static t => t!)];
+        }
+        catch
+        {
+            return [];
         }
     }
 }

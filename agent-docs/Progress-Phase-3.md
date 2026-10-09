@@ -1,6 +1,12 @@
 # Progress — Phase 3: Module lifecycle & DI discovery
 
-> Status: **P3 complete and gated. P4 not started.**
+> Status: **P3 complete and gated. P4 (configuration system) complete — see Progress-Phase-4.md.**
+>
+> **Correction (recorded in P4):** the P3 commit shipped two defects the P3 gate could not catch —
+> the `DefaultAssemblySource` base-directory comparison never matched (a trailing-separator
+> mismatch sent every base-directory dll into a collectible context; runtime breakage on net8) and
+> Scrutor 7.0.0's nuspec floors M.E.DI.Abstractions/DependencyModel at 10.0.0 (poisons net8
+> graphs). Both fixed in the P4 commit; details in Progress-Phase-4.md §Defects.
 
 Source plan: `agent-docs/Phase-Plan.md` §Phase 3, `docs/upgrade/02-Dependency-Injection.md`
 (§2.1.1 scanner bugs — landed in P0; §2.2.A–E target state; §2.3 migration steps; §2.4 checklist),

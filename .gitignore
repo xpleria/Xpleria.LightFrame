@@ -392,3 +392,4 @@ FodyWeavers.xsd
 TestResults/
 test-reports/
 outputs/
+examples/App/Xpleria.ExampleApp/Config/

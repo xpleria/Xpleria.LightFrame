@@ -33,7 +33,10 @@
 		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="8.0.0" />
 		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="8.0.0" />
 		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
 		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="8.0.2" />
+		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
 		<PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" Version="8.0.11" />
 	</ItemGroup>
 
@@ -46,16 +49,26 @@
 		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.12" />
 		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.12" />
 		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.12" />
 		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.12" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.12" />
+		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.12" />
 		<PackageVersion Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" Version="10.0.12" />
 	</ItemGroup>
 
 	<!-- TFM-independent dependencies. -->
 	<ItemGroup>
-		<!-- Targets net8.0, so one version serves both TFMs. Convention-based registration for
+		<!-- 6.1.0, NOT 7.0.0: Scrutor 7.0.0's nuspec floors Microsoft.Extensions.DependencyInjection
+		     .Abstractions and Microsoft.Extensions.DependencyModel at 10.0.0 for every TFM, which
+		     poisons every net8 consumer (one 10.0.0.0 assembly next to the 8.0.30 shared
+		     frameworks; JIT binds for 8.0.0.0 references fail and surface as bogus
+		     MissingMethodException — found by the P4 example-app smoke run). 6.1.0 floors
+		     8.0.1/8.0.2 and has the exact semantics the scanner relies on (GetLoadableTypes
+		     per-type isolation, AddClasses(publicOnly:), IsBasedOn -> IsAssignableFrom), so one
+		     net8.0 package serves both TFMs. Convention-based registration for
 		     module/plugin/component discovery; it populates the registrations, the per-module
 		     provider stays LightFrame's. -->
-		<PackageVersion Include="Scrutor" Version="7.0.0" />
+		<PackageVersion Include="Scrutor" Version="6.1.0" />
 		<PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
 		<PackageVersion Include="Mono.Options" Version="6.12.0.148" />
 		<PackageVersion Include="Topshelf" Version="4.3.0" />

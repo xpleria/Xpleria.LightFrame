@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
   </ItemGroup>
 

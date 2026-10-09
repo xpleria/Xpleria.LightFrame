@@ -31,11 +31,17 @@ public sealed class DefaultAssemblySource : IAssemblySource
     public Assembly LoadFrom(string assemblyPath)
     {
         var fullPath = Path.GetFullPath(assemblyPath);
-        var directory = Path.GetDirectoryName(fullPath);
+        var directory = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(fullPath) ?? string.Empty);
 
         // Base-directory assemblies are the application's own; load them into the default
-        // context, which is the behaviour assembly scanning has always had there.
-        if (string.Equals(directory, AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase))
+        // context, which is the behaviour assembly scanning has always had there. The separator
+        // must be trimmed on BOTH sides: AppContext.BaseDirectory ends with a directory
+        // separator and GetDirectoryName's result does not — without trimming, the comparison
+        // never matched and every base-directory assembly loaded into a collectible
+        // ModuleLoadContext, where the framework's non-contract assemblies (Web, SelfHost, ...)
+        // existed a second time and cross-context JIT signature matching failed with a bogus
+        // MissingMethodException.
+        if (string.Equals(directory, Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase))
         {
             return Assembly.LoadFrom(assemblyPath);
         }
@@ -44,7 +50,7 @@ public sealed class DefaultAssemblySource : IAssemblySource
         // assemblies share one context, so their references to each other resolve inside it and
         // their dependencies probe the module's own Dependencies folder.
         var context = this.contextsByDirectory.GetOrAdd(
-            directory!,
+            directory,
             static d => new ModuleLoadContext(d));
         return context.LoadFromAssemblyPath(fullPath);
     }

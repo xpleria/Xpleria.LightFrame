@@ -1,0 +1,144 @@
+# Progress — Phase 4: Configuration system
+
+> Status: **P4 complete and gated. P5 not started.**
+
+Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/upgrade/03-Configuration-System.md`
+(§3.2 target state, §3.2.4 load→bind, §3.2.7 write path, §3.2.8 shared paths, §3.2.9 the bridge,
+§3.3.0 migration), `docs/upgrade/01-Core-Abstractions.md` §1.2.3 (`ElementConfig` classification).
+
+## What lands (forward contracts per the phase-plan line)
+
+| Contract | Where |
+|---|---|
+| New `Xpleria.LightFrame.Configuration` package (net8.0;net10.0) — additive, no framework rewrite | new src project |
+| `IConfigRoot`/`ConfigRoot` (host-owned root; `RootPath`) | `Configuration/IConfigRoot.cs`, `ConfigRoot.cs` |
+| `IComponentConfig` + `IComponentConfig<TSettings>` + `ComponentConfig<TSettings>` base | `Configuration/IComponentConfig*.cs` |
+| Per-section repair: Absent ≠ corrupt; Unbindable quarantined + repaired; whole-file quarantine only when the document is unparseable | `Configuration/ConfigLifecycleManager.cs` |
+| `(RelativePath, Format)` file identity — same path in different formats are different files; conflicting `(path, format, section)` fails fast | `Configuration/ComponentConfigBinder.cs` |
+| Write path with `UserEditable`: partial update (objects merge, arrays replace whole, null = no-op, `{}` = no-op), validate-against-`SettingsType`-before-write, per-path write lock, atomic write (temp + move) | `ConfigLifecycleManager` |
+| Legacy store migrator (3.3.0): full-name matching ignoring case/version, defaults under migrated values, unmatched keys reported, `.migrated` rename, idempotent re-run | `Configuration/LegacyConfigMigrator.cs` |
+
+## The bridge (3.2.9(a) — component config is declared at host level)
+
+- The assembly scan now registers `IComponentConfig` implementations in **every** folder it
+  scans, as **instances** (`Activator.CreateInstance` at scan time) so descriptors carry
+  `ImplementationInstance`. A config type without a parameterless constructor is skipped with a
+  warning (stateless-metadata rule).
+- The compose pass (`ComponentConfigBinder.ConfigureComponentConfigs`) runs in
+  `GenericService.InitApplicationAsync` **after** consumer registrations and **before** the single
+  `Build()`: enumerates descriptors (never resolving a provider), fails fast on factory-registered
+  configs and on `(RelativePath, Format, SectionName)` conflicts, groups by `(RelativePath, Format)`,
+  runs the lifecycle pass once per group, adds the file to the host `IConfiguration`
+  (`AddJsonFile`, `optional: false`, `reloadOnChange: owners.Any(ReloadOnChange)`), binds each
+  settings type via the real `Configure(IServiceCollection, IConfiguration)` overload (reflection —
+  the scan is not AOT-safe either), and publishes `IConfigRoot` + `ConfigLifecycleManager`
+  singletons. With no configs registered the whole pass is a no-op — store-based consumers are
+  untouched.
+- Root resolution: `configuration["config-root"]` — command line (`--config-root=x`, via the raw
+  command-line provider), environment (`LightFrame_config-root`), appsettings, or the framework
+  fallback (the legacy `ConfigFolderPath`) passed by the spine.
+
+## Decisions (implementation-level, within the plan's authority)
+
+1. **`AddComponentConfig<TSettings>` registers metadata only** — the doc's helper also wired
+   `BindConfiguration`; here the binding happens once, in the compose pass, so scanned and
+   manually registered configs bind identically and nothing double-binds.
+2. **`UpdateUserSection` enforces `UserEditable` at the framework level**, not only in the hub:
+   the write path is a privilege (3.2.7 #4); the manager rejects non-user-editable owners with a
+   structured error before reading anything. The internal `UpdateSection` (no gate) is for the
+   framework's own migration only.
+3. **Files are written camelCase** (matching the legacy `JsonSettings` convention and the TS
+   client's wire format); binding is case-insensitive, so legacy values merged over defaults bind.
+4. **`ValidateDataAnnotations().ValidateOnStart()` not wired** — the reflection binding path
+   cannot add typed validators; recorded as deferred, not skipped silently.
+5. **YAML is reserved, not stubbed**: `ConfigFileFormat.Yaml` exists but every use fails fast
+   with "reserved for the optional Xpleria.LightFrame.Configuration.Yaml package" — no
+   `NotImplementedException` anywhere (3.2.3 note).
+6. **Cross-process write lock deliberately not implemented** — in-process per-path
+   `SemaphoreSlim` only; a second process on the same root is not a supported config-write
+   deployment (3.2.7 wording followed; recorded).
+7. **Legacy-key matching**: one rule — the key's type-name part (before the first comma) equals
+   the settings type's full name, case-insensitively. The legacy first-char-lower-casing and the
+   version/culture tail are ignored by construction, which is exactly what the doc's two-step
+   match achieves; a renamed type never matches and is reported, per 3.3.0 #2.
+8. **Store rename policy**: renamed to `{path}.migrated` only when at least one entry migrated;
+   zero-match and unreadable stores stay in place and are reported — a rollback artifact is never
+   consumed for nothing.
+9. **The legacy store model, `Constants`, `Mono.Options` flags and the `ElementConfig` family
+   are untouched** — the store keeps working alongside (checklist: "existing store-based
+   consumers still build"); the `ElementConfig` family classification is already documented in
+   `01-Core-Abstractions.md` §1.2.3 and its breaking edits land with the phase that removes the
+   old model.
+
+## Gate (verified from a clean tree)
+
+| Check | Result |
+|---|---|
+| `dotnet build -c Release -t:Rebuild` (whole solution incl. examples) | **0 errors; warning counts identical to P3** (S2139 32, S6444 12, S1133 12, MA0009 12, S4036 8 — i.e. 38/TFM; the new package adds zero findings, Release enforces warnings-as-errors on src/) |
+| `dotnet test -c Release` | **60/60 passed** (30 prior + 30 new: 8 lifecycle, 8 write-path, 7 compose-bridge, 6 migrator, 1 scanner-registration) |
+| Example-app smoke run (net8, the full spine: compose → config → scan → module init → web host start) | **Application started, no failures** (previously crashed; see the defects below) |
+
+## Defects found and fixed in this phase (P3 regressions, both from P3's commit `a3082ef`)
+
+1. **`DefaultAssemblySource.LoadFrom` base-directory comparison never matched**
+   (`Reflection/DefaultAssemblySource.cs`). `AppContext.BaseDirectory` ends with a directory
+   separator; `Path.GetDirectoryName(...)` does not — the ordinal comparison failed for every
+   assembly, so **every base-directory dll loaded into a collectible `ModuleLoadContext`** instead
+   of the default context. Non-contract framework assemblies (Web, Web.Abstractions, SelfHost, …)
+   then existed twice — once in the default context, once collectible — and the JIT's
+   cross-context signature match failed with a bogus `MissingMethodException: 'Void
+   WebModule`2.ConfigureSettings(IWebSettings)'` on the example app's first module base call.
+   Found by bisecting the phases with smoke runs (master, P1, P2 run; P3 crashes) and by an
+   assembly-load probe; no assembly bind ever failed, which ruled out the assembly-resolution
+   paths and pointed at type-identity. **Fix**: compare
+   `Path.TrimEndingDirectorySeparator` on both sides. The P3 base-directory test could not catch
+   this — both paths return an instance at the same `Location` — it now asserts `Assert.Same`
+   against the running assembly.
+2. **Scrutor 7.0.0 floors `Microsoft.Extensions.DependencyInjection.Abstractions` and
+   `Microsoft.Extensions.DependencyModel` at 10.0.0 in its nuspec for every TFM**, poisoning every
+   net8 consumer (one 10.0.0.0 assembly next to the 8.0.30 shared frameworks). **Fix**: Scrutor
+   pinned to **6.1.0**, verified to carry the exact semantics the scanner relies on
+   (`GetLoadableTypes` per-type isolation, `AddClasses(publicOnly:)`,
+   `IsBasedOn` → `IsAssignableFrom`) and to floor at 8.0.1/8.0.2. The interim unification of the
+   net8 pins on 10.0.0 was reverted.
+
+## Tests (what the gate exercises)
+
+- `ConfigLifecycleManagerTests` — missing file → defaults; absent section → defaults, no
+  quarantine, other sections preserved; valid section → byte-for-byte untouched; unbindable
+  section → `.bad.json` with the original, section repaired, siblings survive; unparseable file →
+  whole-file quarantine + regeneration; shared file → one file, two sections; YAML → fail-fast;
+  internal `InspectSection` classification.
+- `ConfigUpdateTests` — recursive merge, whole-array replace, null-property no-op, empty-payload
+  no-op, type-mismatch rejects the whole update (file untouched), non-user-editable rejected,
+  malformed payload → structured error, concurrent updates to different keys all persisted (the
+  per-path lock serializes).
+- `ComponentConfigBindingTests` — options bound from the file, root registered, existing file
+  values bind (not defaults), `IOptionsMonitor` tracks a file change under `ReloadOnChange`,
+  factory registration fails fast, conflicting section fails fast, no-configs no-op, fallback
+  root honored.
+- `LegacyConfigMigratorTests` — fixture built from the real legacy shape (the examples' checked-in
+  stores are all empty `{ "list": {} }` and cover nothing, per 3.3.0 #5): matched key merged over
+  defaults (version tail and lower-cased first char ignored), unmatched key reported, unbindable
+  value reported and store kept, re-run no-op, missing store no-op, unreadable store kept and
+  reported.
+- `ModuleScannerTests` — the scan registers a probe component config as an instance, and no
+  `IComponentConfig` descriptor lacks `ImplementationInstance`.
+
+## Not exercised here (recorded honestly)
+
+- The **legacy store rename does not yet carry a `configVersion` stamp** in the migrated files
+  (3.3.0 #4): versioning the new format is a schema decision that belongs with the store-model
+  removal; the marker role is currently filled by the `.migrated` rename itself.
+- **No cross-process lock, no `ValidateOnStart`, no YAML, no schema-source member on
+  `IComponentConfig`** — all deliberate deferrals above.
+- **`Mono.Options` flags not migrated to System.CommandLine** (3.3.1 step 5 offers "or
+  IConfiguration command-line provider" — the raw provider already carries `--config-root`; the
+  `--instance/--constants` flag rebuild is deferred to the CLI/pipeline work).
+- Runtime Windows-service/systemd installs (P2 note) remain unexercised on this machine.
+
+## Where P5 starts
+
+P5 (Web stack · pipeline only) can consume: `IComponentConfig.UserEditable` (the settings hub's
+whitelist), the write path (`UpdateUserSection` → file watcher → `IOptionsMonitor` push — the
+`Task.Run` fan-out replacement), and the host `IConfiguration` now carrying component files.

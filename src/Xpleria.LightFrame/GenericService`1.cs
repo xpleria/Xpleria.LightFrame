@@ -14,6 +14,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
@@ -244,6 +245,16 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         // first, then the caller's registrations — all on the host's one service collection.
         this.ConfigureBaseServices(builder.Services);
         configureServices?.Invoke(builder.Services);
+
+        // Component-config compose pass (Phase 4): the scan registered the IComponentConfig
+        // instances; before the single Build(), their files are ensured/repaired per section,
+        // added to the host configuration, and their settings bound to IOptions<T>. With no
+        // component configs registered this is a no-op. The legacy store model keeps working
+        // alongside it.
+        ComponentConfigBinder.ConfigureComponentConfigs(
+            builder.Configuration,
+            builder.Services,
+            new LightFramePaths(builder.Configuration).ConfigFolderPath);
 
         // The init gate is registered last, so consumer hosted services (registered above via
         // configureServices) start before the application's initialization, by registration order.

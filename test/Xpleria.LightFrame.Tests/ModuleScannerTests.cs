@@ -14,6 +14,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame;
+using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Tests.Fixtures;
@@ -350,6 +351,32 @@ public sealed class ModuleScannerTests : IDisposable
 
         // Assert
         Assert.Contains(services, d => d.ServiceType == typeof(IComponent) && d.ImplementationType == typeof(InternalProbeComponent));
+    }
+
+    /// <summary>
+    /// Tests that component configs register as <b>instances</b> (the Phase 4 compose pass reads
+    /// them off the descriptors before the host is built — an implementation-type registration
+    /// would not carry <c>ImplementationInstance</c>).
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_RegistersComponentConfigsAsInstances()
+    {
+        // Arrange
+        var modulesRoot = this.CreateModulesFolder();
+        this.CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+
+        // Act
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
+
+        // Assert: the probe config is registered as an instance, and every IComponentConfig
+        // descriptor is instance-registered (no factories — they cannot be read pre-Build).
+        Assert.Contains(services, d => d.ServiceType == typeof(IComponentConfig) && d.ImplementationInstance is ProbeComponentConfig);
+        Assert.DoesNotContain(services.Where(d => d.ServiceType == typeof(IComponentConfig)), d => d.ImplementationInstance is null);
     }
 
     /// <inheritdoc/>

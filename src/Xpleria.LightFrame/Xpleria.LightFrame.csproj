@@ -27,6 +27,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\Xpleria.LightFrame.Abstractions\Xpleria.LightFrame.Abstractions.csproj" />
+		<ProjectReference Include="..\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
 	</ItemGroup>
 
 </Project>
