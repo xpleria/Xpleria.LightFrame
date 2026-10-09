@@ -15,11 +15,16 @@
 	these NoWarn IDs in Phase 5 (web stack) and remove each suppression after cleanup.
 	Unlike warnings, suppressed diagnostics do not print; this list is the debt inventory.
 
+	S1133 (deprecate without a removal plan): the Phase 1 deprecations (the Constants shim,
+	the scanner's BuildServiceProvider fallback) are deliberately kept for backward
+	compatibility; their removal lands with the Phase 2 hosting spine. Demoted to warning,
+	not NoWarn'd, so the deprecations stay visible in the gate.
+
 	These live in .targets, not .props: the csc task reads NoWarn as a property, and the
 	item-to-property conversion that feeds it happens after props are evaluated.
 	-->
 	<PropertyGroup>
-	<WarningsNotAsErrors>$(WarningsNotAsErrors);MA0009;MA0134;S1699;S2139;S3881;S4036;S6444</WarningsNotAsErrors>
+	<WarningsNotAsErrors>$(WarningsNotAsErrors);MA0009;MA0134;S1133;S1699;S2139;S3881;S4036;S6444</WarningsNotAsErrors>
 	<NoWarn>$(NoWarn);MA0002;MA0004;MA0006;MA0011;MA0014;MA0017;MA0026;MA0051;MA0056;MA0074;MA0144;RCS1102;S1066;S1075;S108;S1118;S112;S1135;S1144;S1481;S1854;S1905;S1939;S1994;S2219;S2325;S2326;S3246;S3267;S3442;S4136;S6580;S6672;S6678;S6966;S8949;S927</NoWarn>
 	</PropertyGroup>
 

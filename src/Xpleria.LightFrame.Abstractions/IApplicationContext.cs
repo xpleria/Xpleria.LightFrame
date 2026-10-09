@@ -54,18 +54,22 @@ public interface IApplicationContext
     string Instance { get; }
 
     /// <summary>
-        /// Gets the name of the instance folder.
-        /// </summary>
-        string InstanceFolderName { get; }
+    /// Gets the name of the instance folder.
+    /// </summary>
+    string InstanceFolderName { get; }
 
-        /// <summary>
-                /// Gets the resolution seam for all framework paths (config root, instance, modules, plugins, dependencies).
-                /// </summary>
-                ILightFramePaths Root => throw new NotImplementedException("Root must be implemented by the application context.");
+    /// <summary>
+    /// Gets the resolution seam for all framework paths (config root, instance, modules, plugins, dependencies).
+    /// </summary>
+    // Intentional Phase 1 shim: throwing is the design — it forces explicit implementation without
+    // breaking external implementers, until P2 replaces the seam. Do not "implement" here.
+#pragma warning disable MA0025 // Implement the functionality
+    ILightFramePaths Root => throw new NotImplementedException("Root must be implemented by the application context.");
+#pragma warning restore MA0025
 
-        /// <summary>
-        /// Gets the application's IServiceProvider.
-        /// </summary>
+    /// <summary>
+    /// Gets the application's IServiceProvider.
+    /// </summary>
     IServiceProvider ServiceProvider { get; }
 
     /// <summary>

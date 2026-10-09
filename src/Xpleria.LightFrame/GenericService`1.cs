@@ -197,66 +197,73 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <summary>
-        /// Initializes the application.
-        /// </summary>
-        /// <param name="applicationStartupConfig">The startup config of the application.</param>
-        /// <param name="configureServices">The action that configures the services.</param>
-        /// <returns>Returns the IServiceProvider for the application.</returns>
-        protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
+    /// Initializes the application.
+    /// </summary>
+    /// <param name="applicationStartupConfig">The startup config of the application.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <returns>Returns the IServiceProvider for the application.</returns>
+    protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
+    {
+        var services = new ServiceCollection();
+
+        ConfigureServices(services);
+
+        var provider = services.BuildServiceProvider();
+
+        this.Application = provider.GetRequiredService<TApplication>();
+        await this.Application.InitAsync().ConfigureAwait(false);
+        return provider;
+
+        void ConfigureServices(IServiceCollection services)
         {
-            var services = new ServiceCollection();
-
-            ConfigureServices(services);
-
-            var provider = services.BuildServiceProvider();
-        
-            // Set AssemblyResolver paths for assembly resolution
-            var paths = provider.GetRequiredService<ILightFramePaths>();
-            AssemblyResolver.Paths = paths;
-
-            this.Application = provider.GetRequiredService<TApplication>();
-            await this.Application.InitAsync().ConfigureAwait(false);
-            return provider;
-
-            void ConfigureServices(IServiceCollection services)
-            {
-                this.ConfigureBaseServices(services);
-                configureServices?.Invoke(services);
-            }
+            this.ConfigureBaseServices(services);
+            configureServices?.Invoke(services);
         }
+    }
 
     /// <summary>
-        /// Add the application, modules & plugins and logging to the service collection.
-        /// </summary>
-        /// <param name="services">The service collection.</param>
-        protected void ConfigureBaseServices(IServiceCollection services)
+    /// Add the application, modules &amp; plugins and logging to the service collection, building the
+    /// application configuration with <see cref="DefaultConfiguration.BuildConfiguration"/>.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    protected void ConfigureBaseServices(IServiceCollection services)
+    {
+        // Build configuration using the centralized method with switch mappings for
+        // --instance/-i and --constants/-c.
+        var configuration = DefaultConfiguration.BuildConfiguration();
+        this.ConfigureBaseServices(services, configuration);
+    }
+
+    /// <summary>
+    /// Add the application, modules &amp; plugins and logging to the service collection using a
+    /// pre-built configuration, so callers that already built one avoid building it twice.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configuration">The pre-built application configuration.</param>
+    protected void ConfigureBaseServices(IServiceCollection services, IConfiguration configuration)
+    {
+        try
         {
-            try
+            if (this.applicationStartupConfig is not null)
             {
-                if (this.applicationStartupConfig is not null)
-                {
-                    services.AddSingleton(this.applicationStartupConfig);
-                }
-
-                // Build configuration using centralized method with switch mappings for --instance/-i and --constants/-c
-                var configuration = DefaultConfiguration.BuildConfiguration();
-
-                // Register paths first so AssemblyResolver can use them
-                DefaultConfiguration.AddLightFramePaths(services, configuration);
-
-                // Get paths instance for scanner (avoids BuildServiceProvider in scanner)
-                var paths = new LightFramePaths(configuration);
-
-                // Set AssemblyResolver paths early, before scanner runs
-                AssemblyResolver.Paths = paths;
-
-                DefaultConfiguration.AddApplication<TApplication>(services);
-                DefaultConfiguration.AddConsoleHelp(services);
-                // Pass paths to scanner to avoid BuildServiceProvider call
-                DefaultConfiguration.AddModulesAndPlugins(services, DefaultAssemblySource.Instance, paths);
-                this.AddLogging(services);
+                services.AddSingleton(this.applicationStartupConfig);
             }
-            catch (Exception e)
+
+            // Register paths first so AssemblyResolver can use them
+            DefaultConfiguration.AddLightFramePaths(services, configuration);
+
+            // Set AssemblyResolver paths early, before the scanner runs. A dedicated paths
+            // instance (rather than resolving from the provider) keeps the scanner free of
+            // BuildServiceProvider.
+            var paths = new LightFramePaths(configuration);
+            AssemblyResolver.Paths = paths;
+
+            DefaultConfiguration.AddApplication<TApplication>(services);
+            DefaultConfiguration.AddConsoleHelp(services);
+            DefaultConfiguration.AddModulesAndPlugins(services, DefaultAssemblySource.Instance, paths);
+            this.AddLogging(services);
+        }
+        catch (Exception e)
         {
             this.Logger.LogError("Startup failed due to an exception.");
             if (this.Logger.IsEnabled(LogLevel.Error))

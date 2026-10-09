@@ -15,6 +15,14 @@ using Xpleria.LightFrame.Config;
 /// Implementation of <see cref="ILightFramePaths"/> that reads from IConfiguration.
 /// Uses ConstantsConfig as the defaults section name.
 /// </summary>
+/// <remarks>
+/// Every key is read from the <c>LightFrame:</c> section first, then from its unprefixed name.
+/// The unprefixed fallback exists because the environment-variable provider is registered with
+/// the <c>LightFrame_</c> prefix (<c>LightFrame_ModulesFolderPath</c> maps to the unprefixed
+/// <c>ModulesFolderPath</c>) and because the raw command-line fallback
+/// (<c>--ModulesFolderPath=x</c>) also lands on unprefixed keys. All keys share the same
+/// lookup order; no key is special-cased.
+/// </remarks>
 public sealed class LightFramePaths : ILightFramePaths
 {
     private readonly IConfiguration configuration;
@@ -32,36 +40,50 @@ public sealed class LightFramePaths : ILightFramePaths
     }
 
     /// <inheritdoc/>
-    public string ConfigFolderBasePath => this.configuration["LightFrame:ConfigFolderBasePath"] ?? this.defaults.ConfigFolderBasePath;
+    public string ConfigFolderBasePath => this.configuration["LightFrame:ConfigFolderBasePath"] ?? this.configuration["ConfigFolderBasePath"] ?? this.defaults.ConfigFolderBasePath;
 
     /// <inheritdoc/>
-    public string ConfigFolderName => this.configuration["LightFrame:ConfigFolderName"] ?? this.defaults.ConfigFolderName;
+    public string ConfigFolderName => this.configuration["LightFrame:ConfigFolderName"] ?? this.configuration["ConfigFolderName"] ?? this.defaults.ConfigFolderName;
 
     /// <inheritdoc/>
     public string ConfigFolderPath => Path.Combine(this.ConfigFolderBasePath, this.ConfigFolderName, this.InstanceFolderName);
 
     /// <inheritdoc/>
-    public string Instance => string.IsNullOrEmpty(this.configuration["LightFrame:Instance"]) 
-        ? (string.IsNullOrEmpty(this.configuration["Instance"]) 
-            ? (string.IsNullOrEmpty(this.defaults.Instance) ? "default" : this.defaults.Instance)
-            : this.configuration["Instance"])
-        : this.configuration["LightFrame:Instance"];
+    public string Instance
+    {
+        get
+        {
+            var configured = this.configuration["LightFrame:Instance"];
+            if (!string.IsNullOrEmpty(configured))
+            {
+                return configured;
+            }
+
+            var unprefixed = this.configuration["Instance"];
+            if (!string.IsNullOrEmpty(unprefixed))
+            {
+                return unprefixed;
+            }
+
+            return string.IsNullOrEmpty(this.defaults.Instance) ? "default" : this.defaults.Instance;
+        }
+    }
 
     /// <inheritdoc/>
     public string InstanceFolderName => this.configuration["LightFrame:Instance"] ?? this.configuration["Instance"] ?? this.defaults.Instance ?? string.Empty;
 
     /// <inheritdoc/>
-    public string ModulesFolderPath => this.configuration["LightFrame:ModulesFolderPath"] ?? this.defaults.ModulesFolderPath;
+    public string ModulesFolderPath => this.configuration["LightFrame:ModulesFolderPath"] ?? this.configuration["ModulesFolderPath"] ?? this.defaults.ModulesFolderPath;
 
     /// <inheritdoc/>
-    public string PluginsFolderPath => this.configuration["LightFrame:PluginsFolderPath"] ?? this.defaults.PluginsFolderPath;
+    public string PluginsFolderPath => this.configuration["LightFrame:PluginsFolderPath"] ?? this.configuration["PluginsFolderPath"] ?? this.defaults.PluginsFolderPath;
 
     /// <inheritdoc/>
-    public string DependenciesFolderName => this.configuration["LightFrame:DependenciesFolderName"] ?? this.defaults.DependenciesFolderName;
+    public string DependenciesFolderName => this.configuration["LightFrame:DependenciesFolderName"] ?? this.configuration["DependenciesFolderName"] ?? this.defaults.DependenciesFolderName;
 
     /// <inheritdoc/>
-    public string ApplicationDevConfigFileName => this.configuration["LightFrame:ApplicationDevConfigFileName"] ?? this.defaults.ApplicationDevConfigFileName;
+    public string ApplicationDevConfigFileName => this.configuration["LightFrame:ApplicationDevConfigFileName"] ?? this.configuration["ApplicationDevConfigFileName"] ?? this.defaults.ApplicationDevConfigFileName;
 
     /// <inheritdoc/>
-    public string ApplicationUserSettingsFileName => this.configuration["LightFrame:ApplicationUserSettingsFileName"] ?? this.defaults.ApplicationUserSettingsFileName;
+    public string ApplicationUserSettingsFileName => this.configuration["LightFrame:ApplicationUserSettingsFileName"] ?? this.configuration["ApplicationUserSettingsFileName"] ?? this.defaults.ApplicationUserSettingsFileName;
 }

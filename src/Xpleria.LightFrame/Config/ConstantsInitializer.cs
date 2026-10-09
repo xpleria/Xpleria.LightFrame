@@ -7,10 +7,11 @@
 namespace Xpleria.LightFrame.Config;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xpleria.LightFrame.Logging;
 
 /// <summary>
@@ -19,11 +20,68 @@ using Xpleria.LightFrame.Logging;
 public class ConstantsInitializer
 {
     /// <summary>
+    /// Maps a constants-file JSON property name to its <c>LightFrame:</c> configuration key suffix.
+    /// Keys absent from this map are ignored when building configuration.
+    /// </summary>
+    private static readonly Dictionary<string, string> JsonPropertyToConfigKey = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["applicationDevConfigFileName"] = "ApplicationDevConfigFileName",
+        ["applicationUserSettingsFileName"] = "ApplicationUserSettingsFileName",
+        ["configFolderName"] = "ConfigFolderName",
+        ["configFolderBasePath"] = "ConfigFolderBasePath",
+        ["dependenciesFolderName"] = "DependenciesFolderName",
+        ["modulesFolderPath"] = "ModulesFolderPath",
+        ["pluginsFolderPath"] = "PluginsFolderPath",
+        ["instance"] = "Instance",
+    };
+
+    /// <summary>
     /// Loads a ConstantsConfig from the specified file path. Returns null on error (logged).
+    /// Keys not present in the file keep their ConstantsConfig defaults.
     /// </summary>
     /// <param name="path">The path to the constants file.</param>
     /// <returns>The loaded ConstantsConfig or null if an error occurs.</returns>
     public static ConstantsConfig? LoadFromFile(string? path)
+    {
+        var root = LoadJson(path);
+        return root?.ToObject<ConstantsConfig>();
+    }
+
+    /// <summary>
+    /// Loads a constants file and returns only the configuration keys it explicitly sets, mapped
+    /// to their <c>LightFrame:</c> configuration keys. Unlike <see cref="LoadFromFile"/>, keys the
+    /// file omits are absent from the result, so they cannot override other configuration sources
+    /// with ConstantsConfig defaults.
+    /// </summary>
+    /// <param name="path">The path to the constants file.</param>
+    /// <returns>The key/value pairs the file sets, or null if an error occurs.</returns>
+    public static IReadOnlyDictionary<string, string?>? LoadSettingsFromFile(string? path)
+    {
+        var root = LoadJson(path);
+        if (root is null)
+        {
+            return null;
+        }
+
+        var settings = new Dictionary<string, string?>();
+        foreach (var property in root.Properties())
+        {
+            if (JsonPropertyToConfigKey.TryGetValue(property.Name, out var configKey))
+            {
+                settings["LightFrame:" + configKey] = property.Value?.ToString();
+            }
+        }
+
+        return settings;
+    }
+
+    /// <summary>
+    /// Reads and parses a constants file. Returns null (logging the reason) when the path is
+    /// empty, the file is missing, or the JSON is invalid.
+    /// </summary>
+    /// <param name="path">The path to the constants file.</param>
+    /// <returns>The parsed JSON object, or null if an error occurs.</returns>
+    private static JObject? LoadJson(string? path)
     {
         if (string.IsNullOrEmpty(path))
         {
@@ -42,8 +100,7 @@ public class ConstantsInitializer
             }
 
             var json = File.ReadAllText(resolved);
-            var cfg = JsonConvert.DeserializeObject<ConstantsConfig>(json);
-            return cfg;
+            return JObject.Parse(json);
         }
         catch (Exception ex)
         {

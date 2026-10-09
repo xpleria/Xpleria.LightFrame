@@ -15,9 +15,12 @@ using Xpleria.LightFrame.Config;
 /// Defaults live in the POCO. Call <see cref="Initialize(ConstantsConfig?)"/> early from your
 /// application startup (for example, ServiceFactory.Run) to apply values from a constants file.
 ///
-/// Risks: do not rely on implicit static initialization. Initialization must be explicit and is a
-/// one-time operation (first call wins). Initialization swallows file/JSON errors — they are logged.
+/// Obsolete: since Phase 1 the framework no longer reads <c>Constants.*</c> — this class is a
+/// compatibility shim whose values are inert. Configure paths and the instance through the
+/// <c>LightFrame:*</c> configuration keys (see
+/// <c>DefaultConfiguration.BuildConfiguration</c>) and resolve <c>ILightFramePaths</c> instead.
 /// </summary>
+[Obsolete("Constants is a compatibility shim that the framework no longer reads. Configure through the LightFrame:* configuration keys (see DefaultConfiguration.BuildConfiguration) and resolve ILightFramePaths instead.")]
 public static class Constants
 {
 #if NET9_0_OR_GREATER

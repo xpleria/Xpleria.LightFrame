@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------
 // <copyright file="ModuleScannerTests.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
@@ -13,7 +13,6 @@ using System.Linq;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame;
-using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Tests.Fixtures;
 using Xunit;
@@ -25,10 +24,11 @@ using Xunit;
 /// would have been silent.
 /// </summary>
 /// <remarks>
-/// These tests mutate the static <see cref="Constants"/> state, so they share the
-/// <see cref="ConstantsCollection"/> with <see cref="ConstantsTests"/>.
+/// Every test passes <c>ILightFramePaths</c> explicitly — the same production path
+/// <c>GenericService.ConfigureBaseServices</c> uses — and none of them touch the static
+/// <see cref="Constants"/> state. BuildConfiguration and instance-resolution tests live in
+/// <see cref="BuildConfigurationTests"/>.
 /// </remarks>
-[Collection(ConstantsCollection.Name)]
 public sealed class ModuleScannerTests : IDisposable
 {
     private readonly string root;
@@ -66,12 +66,10 @@ public sealed class ModuleScannerTests : IDisposable
         var dependencyDll = this.CreatePlaceholderDll(dependenciesFolder, "Shared.Dependency.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        this.UseTempLayout(modulesRoot);
 
         // Act
         var services = new ServiceCollection();
-        this.ConfigureLightFramePaths(services, modulesRoot);
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert: the dependency assembly was never offered to the assembly source.
         Assert.DoesNotContain(source.AttemptedPaths, p => IsUnder(p, dependenciesFolder));
@@ -99,12 +97,10 @@ public sealed class ModuleScannerTests : IDisposable
         var pluginDll = this.CreatePlaceholderDll(pluginFolder, "Widget.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        this.UseTempLayout(modulesRoot);
 
         // Act
         var services = new ServiceCollection();
-        this.ConfigureLightFramePaths(services, modulesRoot);
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert
         Assert.Contains(pluginDll, source.AttemptedPaths);
@@ -131,12 +127,10 @@ public sealed class ModuleScannerTests : IDisposable
         var widgetDll = this.CreatePlaceholderDll(widgetFolder, "Widget.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        this.UseTempLayout(modulesRoot);
 
         // Act
         var services = new ServiceCollection();
-        this.ConfigureLightFramePaths(services, modulesRoot);
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert: both the module folder and its plugin subfolder were scanned.
         Assert.Contains(alphaDll, source.AttemptedPaths);
@@ -165,13 +159,10 @@ public sealed class ModuleScannerTests : IDisposable
         this.CreatePlaceholderDll(Path.Combine(alphaFolder, "dependencies"), "Shared.Dependency.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        this.UseTempLayout(modulesRoot);
-
-        var services = new ServiceCollection();
 
         // Act
-        this.ConfigureLightFramePaths(services, modulesRoot);
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert
         Assert.Contains(alphaDll, source.AttemptedPaths);
@@ -193,21 +184,41 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange: no Modules folder at all, so only the base-directory scan can run.
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        Constants.ResetForTests();
-        Constants.Initialize(new ConstantsConfig
-        {
-            ModulesFolderPath = Path.Combine(this.root, "DoesNotExist"),
-            PluginsFolderPath = Path.Combine(this.root, "DoesNotExist", "Plugins"),
-        });
 
         // Act
         var services = new ServiceCollection();
-        this.ConfigureLightFramePaths(services, Path.Combine(this.root, "DoesNotExist"));
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(Path.Combine(this.root, "DoesNotExist")));
 
         // Assert
         Assert.NotEmpty(source.AttemptedPaths);
         Assert.Contains(source.AttemptedPaths, p => IsUnder(p, AppContext.BaseDirectory));
+    }
+
+    /// <summary>
+    /// Tests that the obsolete no-paths fallback resolves <c>ILightFramePaths</c> from the DI
+    /// container. Backward-compatibility only — production code passes paths explicitly so the
+    /// scanner never builds a throwaway service provider.
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_WithoutPaths_ResolvesPathsFromServiceProvider()
+    {
+        // Arrange
+        var modulesRoot = this.CreateModulesFolder();
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddLightFramePaths(services, CreateConfiguration(modulesRoot));
+
+        // Act
+#pragma warning disable CS0618 // Type or member is obsolete — this test pins the fallback itself
+        DefaultConfiguration.AddModulesAndPlugins(services, source);
+#pragma warning restore CS0618
+
+        // Assert
+        Assert.Contains(alphaDll, source.AttemptedPaths);
     }
 
     /// <inheritdoc/>
@@ -224,6 +235,34 @@ public sealed class ModuleScannerTests : IDisposable
     }
 
     /// <summary>
+    /// Builds an <see cref="ILightFramePaths"/> from an in-memory configuration pointing at the
+    /// given <c>Modules</c> folder — the way production code creates one, with no static state.
+    /// </summary>
+    /// <param name="modulesRoot">The <c>Modules</c> folder to scan.</param>
+    /// <returns>The paths instance.</returns>
+    private static ILightFramePaths CreatePaths(string modulesRoot)
+    {
+        return new LightFramePaths(CreateConfiguration(modulesRoot));
+    }
+
+    /// <summary>
+    /// Builds the in-memory <c>LightFrame:</c> configuration for the given <c>Modules</c> folder.
+    /// </summary>
+    /// <param name="modulesRoot">The <c>Modules</c> folder to scan.</param>
+    /// <returns>The configuration.</returns>
+    private static IConfiguration CreateConfiguration(string modulesRoot)
+    {
+        return new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LightFrame:ModulesFolderPath"] = modulesRoot,
+                ["LightFrame:PluginsFolderPath"] = Path.Combine(modulesRoot, "Plugins"),
+                ["LightFrame:DependenciesFolderName"] = "Dependencies",
+            })
+            .Build();
+    }
+
+    /// <summary>
     /// Creates the <c>Modules</c> folder under the temp root and returns its path.
     /// </summary>
     /// <returns>The full path of the <c>Modules</c> folder.</returns>
@@ -235,8 +274,8 @@ public sealed class ModuleScannerTests : IDisposable
     /// <summary>
     /// Creates a folder, including any missing parents.
     /// </summary>
-    /// <param name="parent">The parent folder.</param>
-    /// <param name="name">The folder name.</param>
+    /// <param name="parent">The parent folder to create the folder under.</param>
+    /// <param name="name">The name of the folder.</param>
     /// <returns>The full path of the created folder.</returns>
     private string CreateFolder(string parent, string name)
     {
@@ -253,7 +292,7 @@ public sealed class ModuleScannerTests : IDisposable
     /// offered at all. <see cref="RecordingAssemblySource"/> never opens the file.
     /// </remarks>
     /// <param name="folder">The folder to create the file in.</param>
-    /// <param name="fileName">The file name.</param>
+    /// <param name="fileName">The name of the file.</param>
     /// <returns>The full path of the created file.</returns>
     private string CreatePlaceholderDll(string folder, string fileName)
     {
@@ -263,22 +302,7 @@ public sealed class ModuleScannerTests : IDisposable
     }
 
     /// <summary>
-    /// Points the static <see cref="Constants"/> at the temp layout for the duration of a test.
-    /// </summary>
-    /// <param name="modulesRoot">The <c>Modules</c> folder to scan.</param>
-    private void UseTempLayout(string modulesRoot)
-    {
-        Constants.ResetForTests();
-        Constants.Initialize(new ConstantsConfig
-        {
-            ModulesFolderPath = modulesRoot,
-            PluginsFolderPath = Path.Combine(modulesRoot, "Plugins"),
-            DependenciesFolderName = "Dependencies",
-        });
-    }
-
-    /// <summary>
-    /// Removes the temp tree and restores the static <see cref="Constants"/> defaults.
+    /// Removes the temp tree.
     /// </summary>
     /// <param name="disposing">Whether the object is being disposed.</param>
     private void Dispose(bool disposing)
@@ -290,7 +314,6 @@ public sealed class ModuleScannerTests : IDisposable
 
         if (disposing)
         {
-            Constants.ResetForTests();
             try
             {
                 if (Directory.Exists(this.root))
@@ -304,208 +327,5 @@ public sealed class ModuleScannerTests : IDisposable
         }
 
         this.disposed = true;
-    }
-
-    /// <summary>
-    /// Configures the LightFrame paths service for testing.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="modulesRoot">The modules root path.</param>
-    private void ConfigureLightFramePaths(IServiceCollection services, string modulesRoot)
-    {
-        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["LightFrame:ModulesFolderPath"] = modulesRoot,
-                ["LightFrame:PluginsFolderPath"] = Path.Combine(modulesRoot, "Plugins"),
-                ["LightFrame:DependenciesFolderName"] = "Dependencies",
-            }!)
-            .Build();
-
-        DefaultConfiguration.AddLightFramePaths(services, configuration);
-    }
-
-    /// <summary>
-    /// Tests that LightFramePaths returns empty InstanceFolderName when no instance is specified,
-    /// maintaining backward compatibility with the old Constants.GetInstanceFolder behavior.
-    /// </summary>
-    [Fact]
-    public void LightFramePaths_InstanceFolderName_IsEmpty_WhenNoInstanceSpecified()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["LightFrame:ModulesFolderPath"] = "Modules",
-                ["LightFrame:PluginsFolderPath"] = "Modules/Plugins",
-                ["LightFrame:DependenciesFolderName"] = "Dependencies",
-            }!)
-            .Build();
-
-        var paths = new LightFramePaths(configuration);
-
-        Assert.Equal(string.Empty, paths.InstanceFolderName);
-        Assert.Equal("default", paths.Instance); // Instance defaults to "default" for identification
-    }
-
-    /// <summary>
-    /// Tests that LightFramePaths returns the instance name in InstanceFolderName when --instance is specified.
-    /// </summary>
-    [Fact]
-    public void LightFramePaths_InstanceFolderName_ReturnsInstance_WhenInstanceSpecified()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["LightFrame:ModulesFolderPath"] = "Modules",
-                ["LightFrame:PluginsFolderPath"] = "Modules/Plugins",
-                ["LightFrame:DependenciesFolderName"] = "Dependencies",
-                ["LightFrame:Instance"] = "debug",
-            }!)
-            .Build();
-
-        var paths = new LightFramePaths(configuration);
-
-        Assert.Equal("debug", paths.InstanceFolderName);
-        Assert.Equal("debug", paths.Instance);
-    }
-
-    /// <summary>
-    /// Tests that LightFramePaths reads instance from environment variable.
-    /// </summary>
-    [Fact]
-    public void LightFramePaths_InstanceFolderName_ReadsFromEnvironmentVariable()
-    {
-        // Set environment variable before building configuration
-        Environment.SetEnvironmentVariable("LightFrame_Instance", "env-instance");
-        try
-        {
-            var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["LightFrame:ModulesFolderPath"] = "Modules",
-                    ["LightFrame:PluginsFolderPath"] = "Modules/Plugins",
-                    ["LightFrame:DependenciesFolderName"] = "Dependencies",
-                }!)
-                .AddEnvironmentVariables("LightFrame_")
-                .Build();
-
-            var paths = new LightFramePaths(configuration);
-            Assert.Equal("env-instance", paths.InstanceFolderName);
-            Assert.Equal("env-instance", paths.Instance);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("LightFrame_Instance", null);
-        }
-    }
-
-    /// <summary>
-    /// Tests that BuildConfiguration correctly maps --instance command line argument to LightFrame:Instance.
-    /// </summary>
-    [Fact]
-    public void BuildConfiguration_MapsInstanceArgument()
-    {
-        var args = new[] { "app.exe", "--instance=debug" };
-        var configuration = DefaultConfiguration.BuildConfiguration(args);
-
-        Assert.Equal("debug", configuration["LightFrame:Instance"]);
-    }
-
-    /// <summary>
-    /// Tests that BuildConfiguration correctly maps -i command line argument to LightFrame:Instance.
-    /// </summary>
-    [Fact]
-    public void BuildConfiguration_MapsShortInstanceArgument()
-    {
-        var args = new[] { "app.exe", "-i", "debug" };
-        var configuration = DefaultConfiguration.BuildConfiguration(args);
-
-        Assert.Equal("debug", configuration["LightFrame:Instance"]);
-    }
-
-    /// <summary>
-    /// Tests that BuildConfiguration correctly maps --constants command line argument to load constants file.
-    /// </summary>
-    [Fact]
-    public void BuildConfiguration_LoadsConstantsFile()
-    {
-        // Create a temporary constants file
-        var tempDir = Path.Combine(Path.GetTempPath(), "lf-test-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempDir);
-        var constantsFile = Path.Combine(tempDir, "constants.json");
-        File.WriteAllText(constantsFile, "{\"configFolderName\": \"CustomConfig\", \"instance\": \"custom\"}");
-
-        try
-        {
-            var args = new[] { "app.exe", "--constants=" + constantsFile };
-            var configuration = DefaultConfiguration.BuildConfiguration(args);
-
-            Assert.Equal("CustomConfig", configuration["LightFrame:ConfigFolderName"]);
-            Assert.Equal("custom", configuration["LightFrame:Instance"]);
-        }
-        finally
-        {
-            if (Directory.Exists(tempDir))
-            {
-                Directory.Delete(tempDir, recursive: true);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Tests that the bug-1 fix (Dependencies folder exclusion) fails when the leaf-name comparison is reverted.
-    /// This demonstrates the test would catch the regression.
-    /// </summary>
-    [Fact]
-    public void AddModulesAndPlugins_DoesNotScanDependenciesFolder_FailsWithRevertedLogic()
-    {
-        // This test documents the expected failure if the bug-1 fix is reverted.
-        // The actual reverted logic test would require a separate test assembly with the buggy code.
-        // Here we verify the current behavior is correct.
-        var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        var dependenciesFolder = this.CreateFolder(alphaFolder, "dependencies");
-        var dependencyDll = this.CreatePlaceholderDll(dependenciesFolder, "Shared.Dependency.dll");
-
-        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        this.UseTempLayout(modulesRoot);
-
-        var services = new ServiceCollection();
-        this.ConfigureLightFramePaths(services, modulesRoot);
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
-
-        // Current behavior: Dependencies folder is NOT scanned
-        Assert.DoesNotContain(source.AttemptedPaths, p => IsUnder(p, dependenciesFolder));
-        Assert.Equal(0, source.AttemptCountFor(dependencyDll));
-    }
-
-    /// <summary>
-    /// Tests that the bug-2 fix (missing Plugins folder doesn't skip module scan) fails when the early return is reverted.
-    /// This demonstrates the test would catch the regression.
-    /// </summary>
-    [Fact]
-    public void AddModulesAndPlugins_MissingPluginsFolder_StillScansModuleFolders_FailsWithRevertedLogic()
-    {
-        // This test documents the expected failure if the bug-2 fix is reverted.
-        var modulesRoot = this.CreateModulesFolder();
-        Assert.False(Directory.Exists(Path.Combine(modulesRoot, "Plugins")));
-
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        var widgetFolder = this.CreateFolder(alphaFolder, "Widget");
-        var widgetDll = this.CreatePlaceholderDll(widgetFolder, "Widget.dll");
-
-        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-        this.UseTempLayout(modulesRoot);
-
-        var services = new ServiceCollection();
-        this.ConfigureLightFramePaths(services, modulesRoot);
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
-
-        // Current behavior: module folders are still scanned even without Plugins folder
-        Assert.Contains(alphaDll, source.AttemptedPaths);
-        Assert.Contains(widgetDll, source.AttemptedPaths);
     }
 }

@@ -98,9 +98,13 @@ public static class DefaultConfiguration
         {
             opts.Parse(args);
         }
-        catch
+        catch (OptionException ex)
         {
-            // Ignore parse errors; configuration will use defaults
+            // A malformed argument (e.g. "--instance" without a value) must not silently fall back
+            // to the default folder and instance; log it so the operator can see why the argument
+            // was ignored.
+            var logger = LogFactory.GetLogger(typeof(DefaultConfiguration).FullName!);
+            logger.LogError(ex, "Error parsing command line arguments: {message}", ex.Message);
         }
 
         var builder = new ConfigurationBuilder()
@@ -108,27 +112,18 @@ public static class DefaultConfiguration
             .AddJsonFile("appsettings.json", optional: true)
             .AddEnvironmentVariables("LightFrame_");
 
-        // Load constants file if specified
-                if (!string.IsNullOrEmpty(constantsFile))
-                {
-                    var constantsConfig = ConstantsInitializer.LoadFromFile(constantsFile);
-                    if (constantsConfig != null)
-                    {
-                        // Add constants as in-memory configuration with LightFrame: prefix
-                        var constantsDict = new Dictionary<string, string?>
-                        {
-                            ["LightFrame:ApplicationDevConfigFileName"] = constantsConfig.ApplicationDevConfigFileName,
-                            ["LightFrame:ApplicationUserSettingsFileName"] = constantsConfig.ApplicationUserSettingsFileName,
-                            ["LightFrame:ConfigFolderName"] = constantsConfig.ConfigFolderName,
-                            ["LightFrame:ConfigFolderBasePath"] = constantsConfig.ConfigFolderBasePath,
-                            ["LightFrame:DependenciesFolderName"] = constantsConfig.DependenciesFolderName,
-                            ["LightFrame:ModulesFolderPath"] = constantsConfig.ModulesFolderPath,
-                            ["LightFrame:PluginsFolderPath"] = constantsConfig.PluginsFolderPath,
-                            ["LightFrame:Instance"] = constantsConfig.Instance,
-                        };
-                        builder.AddInMemoryCollection(constantsDict);
-                    }
-                }
+        // Load the constants file if specified. Only keys the file actually sets are added, so the
+        // file cannot override environment variables or appsettings.json with ConstantsConfig
+        // defaults for keys it did not mention. It is added after env/appsettings, so a key the
+        // file does set wins over them.
+        if (!string.IsNullOrEmpty(constantsFile))
+        {
+            var constantsSettings = ConstantsInitializer.LoadSettingsFromFile(constantsFile);
+            if (constantsSettings is not null)
+            {
+                builder.AddInMemoryCollection(constantsSettings);
+            }
+        }
 
         // Add command line args with switch mappings to LightFrame: prefix
         var cmdLineDict = new Dictionary<string, string?>();
@@ -136,6 +131,7 @@ public static class DefaultConfiguration
         {
             cmdLineDict["LightFrame:Instance"] = instance;
         }
+
         if (cmdLineDict.Count > 0)
         {
             builder.AddInMemoryCollection(cmdLineDict);
@@ -163,12 +159,29 @@ public static class DefaultConfiguration
     }
 
     /// <summary>
-    /// Scans and adds modules and plugins to the service registry.
+    /// Scans and adds modules and plugins to the service registry, resolving paths from the DI container.
     /// </summary>
     /// <param name="services">The service registry.</param>
+    [Obsolete("The scanner must not build a service provider. Resolve ILightFramePaths and call AddModulesAndPlugins(services, assemblySource, paths) explicitly.")]
     public static void AddModulesAndPlugins(IServiceCollection services)
     {
+#pragma warning disable CS0618 // Type or member is obsolete
         AddModulesAndPlugins(services, DefaultAssemblySource.Instance);
+#pragma warning restore CS0618
+    }
+
+    /// <summary>
+    /// Scans and adds modules and plugins to the service registry, resolving paths by building a
+    /// throwaway service provider from the registry. Obsolete: build the paths once and pass them
+    /// to <see cref="AddModulesAndPlugins(IServiceCollection, IAssemblySource, ILightFramePaths)"/> instead.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    /// <param name="assemblySource">The source used to load each discovered assembly.</param>
+    [Obsolete("The scanner must not build a service provider. Resolve ILightFramePaths and call AddModulesAndPlugins(services, assemblySource, paths) explicitly.")]
+    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource)
+    {
+        var paths = services.BuildServiceProvider().GetRequiredService<ILightFramePaths>();
+        AddModulesAndPlugins(services, assemblySource, paths);
     }
 
     /// <summary>
@@ -177,11 +190,9 @@ public static class DefaultConfiguration
     /// </summary>
     /// <param name="services">The service registry.</param>
     /// <param name="assemblySource">The source used to load each discovered assembly.</param>
-    /// <param name="paths">The framework paths. If null, will be resolved from DI (requires AddLightFramePaths to be called first).</param>
-    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource, ILightFramePaths? paths = null)
+    /// <param name="paths">The framework paths, resolved by the caller before this method runs.</param>
+    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource, ILightFramePaths paths)
     {
-        paths ??= services.BuildServiceProvider().GetRequiredService<ILightFramePaths>();
-
         // 1. Base directory
         ScanRegistrations<IModule>(services, AppContext.BaseDirectory, assemblySource);
         ScanRegistrations<IPlugin>(services, AppContext.BaseDirectory, assemblySource);

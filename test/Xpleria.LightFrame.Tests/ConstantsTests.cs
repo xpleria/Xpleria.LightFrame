@@ -11,6 +11,10 @@ using Xpleria.LightFrame;
 using Xpleria.LightFrame.Config;
 using Xunit;
 
+// These tests deliberately exercise the obsolete Constants shim to pin its compatibility
+// behaviour; the framework itself no longer reads it.
+#pragma warning disable CS0618 // Type or member is obsolete
+
 /// <summary>
 /// Tests for the <see cref="Constants"/> class to ensure initialization behavior.
 /// </summary>
