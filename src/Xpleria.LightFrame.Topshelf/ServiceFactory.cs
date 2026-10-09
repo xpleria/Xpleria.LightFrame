@@ -18,7 +18,6 @@ using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
-using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Topshelf.CommandLine;
@@ -65,8 +64,6 @@ public static class ServiceFactory
         public static void Run<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
             where TService : class, IService, new()
         {
-            AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
-
         var type = typeof(ServiceFactory);
         var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 

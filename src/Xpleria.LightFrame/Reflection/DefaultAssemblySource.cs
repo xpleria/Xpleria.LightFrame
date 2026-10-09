@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------
 // <copyright file="DefaultAssemblySource.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
@@ -6,23 +6,46 @@
 
 namespace Xpleria.LightFrame.Reflection;
 
+using System;
+using System.Collections.Concurrent;
+using System.IO;
 using System.Reflection;
 
 /// <summary>
-/// The production <see cref="IAssemblySource"/>. Loads discovered assemblies into the
-/// default load context via <see cref="Assembly.LoadFrom(string)"/>, which is the
-/// behaviour assembly scanning has always had.
+/// The production <see cref="IAssemblySource"/>. Assemblies in the base directory load into the
+/// default load context exactly as before; assemblies under <c>Modules/</c> load into a
+/// collectible, folder-scoped <see cref="ModuleLoadContext"/> whose dependency probing replaces
+/// the global <c>AppDomain.AssemblyResolve</c> hook.
 /// </summary>
 public sealed class DefaultAssemblySource : IAssemblySource
 {
+    private readonly ConcurrentDictionary<string, ModuleLoadContext> contextsByDirectory = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
-    /// Gets the shared instance. The type is stateless, so a single instance is sufficient.
+    /// Gets the shared instance. Instances carry a per-directory load-context cache, so one
+    /// instance per process is expected (the framework uses <see cref="Instance"/>).
     /// </summary>
     public static DefaultAssemblySource Instance { get; } = new();
 
     /// <inheritdoc/>
     public Assembly LoadFrom(string assemblyPath)
     {
-        return Assembly.LoadFrom(assemblyPath);
+        var fullPath = Path.GetFullPath(assemblyPath);
+        var directory = Path.GetDirectoryName(fullPath);
+
+        // Base-directory assemblies are the application's own; load them into the default
+        // context, which is the behaviour assembly scanning has always had there.
+        if (string.Equals(directory, AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            return Assembly.LoadFrom(assemblyPath);
+        }
+
+        // Everything under Modules/ gets a folder-scoped context: all of a module's (or plugin's)
+        // assemblies share one context, so their references to each other resolve inside it and
+        // their dependencies probe the module's own Dependencies folder.
+        var context = this.contextsByDirectory.GetOrAdd(
+            directory!,
+            static d => new ModuleLoadContext(d));
+        return context.LoadFromAssemblyPath(fullPath);
     }
 }

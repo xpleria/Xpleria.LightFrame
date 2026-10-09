@@ -10,17 +10,20 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.DependencyInjection;
+using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Tests.Fixtures;
 using Xunit;
 
 /// <summary>
 /// Regression tests for the two module-scanner bugs fixed in
-/// <c>DependencyInjection/DefaultConfiguration.cs</c>. Both fixes were previously unprotected,
-/// so reverting either would have been silent.
+/// <c>DependencyInjection/DefaultConfiguration.cs</c>, plus the Phase 3 discovery behaviour of
+/// the same scanner (load-once per assembly, per-type fault isolation, non-public element types,
+/// and the shared/framework-assembly deferral).
 /// </summary>
 /// <remarks>
 /// Every test passes <c>ILightFramePaths</c> explicitly to the production overload that
@@ -192,6 +195,161 @@ public sealed class ModuleScannerTests : IDisposable
         // Assert
         Assert.NotEmpty(source.AttemptedPaths);
         Assert.Contains(source.AttemptedPaths, p => IsUnder(p, AppContext.BaseDirectory));
+    }
+
+    /// <summary>
+    /// Tests that a partially loadable assembly isolates the failure per type: the types that
+    /// did load still register, and the <see cref="ReflectionTypeLoadException"/> does not escape
+    /// the scan. The pre-P3 scanner swallowed the whole assembly (and hid the failure silently).
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_IsolatesTypesThatFailToLoad()
+    {
+        // Arrange
+        var modulesRoot = this.CreateModulesFolder();
+        this.CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+
+        var source = new ScriptedAssemblySource();
+        // Modules/Alpha is a module folder: scanned for IModule and IComponent (IPlugin is only
+        // scanned in Plugins folders), so the loadable types to survive are the probe module and
+        // the probe component.
+        source.Map(alphaDll, () => new PartiallyLoadableAssembly(typeof(ProbeModule), typeof(ProbeComponent)));
+
+        // Act
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
+
+        // Assert: the loadable types survived; the null holes did not abort anything.
+        Assert.Contains(services, d => d.ServiceType == typeof(IModule) && d.ImplementationType == typeof(ProbeModule));
+        Assert.Contains(services, d => d.ServiceType == typeof(IComponent) && d.ImplementationType == typeof(ProbeComponent));
+    }
+
+    /// <summary>
+    /// Tests that a genuinely broken assembly (the load itself throws) is skipped with a warning
+    /// — visible, not silent — and that the scan continues with its siblings.
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_SkipsBrokenAssembly()
+    {
+        // Arrange
+        var modulesRoot = this.CreateModulesFolder();
+        this.CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var betaFolder = this.CreateFolder(modulesRoot, "Beta");
+        var betaDll = this.CreatePlaceholderDll(betaFolder, "Beta.dll");
+
+        var source = new ScriptedAssemblySource();
+        source.Map(alphaDll, () => throw new InvalidOperationException("the assembly file is not a managed assembly"));
+        source.Map(betaDll, () => typeof(ModuleScannerTests).Assembly);
+
+        // Act
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
+
+        // Assert: the broken assembly was attempted (not hidden from the scan) and did not abort
+        // anything — the good sibling's types still registered.
+        Assert.Contains(alphaDll, source.AttemptedPaths);
+        Assert.Contains(services, d => d.ServiceType == typeof(IModule) && d.ImplementationType == typeof(ProbeModule));
+    }
+
+    /// <summary>
+    /// Tests that the base-directory scan defers framework assemblies — every
+    /// <c>System.*</c>/<c>Microsoft.*</c> assembly and the contract set — to the default load
+    /// context instead of loading and reflecting over them (the pre-P3 scanner offered every
+    /// dll in the base directory to the loader).
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_BaseDirectoryScan_DefersFrameworkAssemblies()
+    {
+        // Arrange: no Modules folder, so only the base-directory scan runs. The real test bin
+        // (the scanner's AppContext.BaseDirectory) is full of framework assemblies.
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+
+        // Act
+        DefaultConfiguration.AddModulesAndPlugins(new ServiceCollection(), source, CreatePaths(Path.Combine(this.root, "DoesNotExist")));
+
+        // Assert: everything the scan still offers is a non-framework, non-contract assembly.
+        var attemptedUnderBaseDirectory = source.AttemptedPaths.Where(p => IsUnder(p, AppContext.BaseDirectory)).ToList();
+        Assert.NotEmpty(attemptedUnderBaseDirectory);
+
+        foreach (var path in attemptedUnderBaseDirectory)
+        {
+            string? simpleName;
+            try
+            {
+                simpleName = AssemblyName.GetAssemblyName(path).Name;
+            }
+            catch (BadImageFormatException)
+            {
+                // Native/unreadable file — the loader reports it; not an assembly deferral case.
+                continue;
+            }
+
+            if (simpleName is null)
+            {
+                continue;
+            }
+
+            Assert.False(
+                simpleName.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
+                || simpleName.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase)
+                || ContractAssemblies.Contains(simpleName),
+                $"{simpleName} was reflected over instead of being deferred to the default load context.");
+        }
+    }
+
+    /// <summary>
+    /// Tests that each discovered assembly is loaded once per scan, not once per element kind
+    /// (the pre-P3 scanner loaded every module-folder dll twice and every base-directory dll
+    /// three times).
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_LoadsEachAssemblyOnce()
+    {
+        // Arrange
+        var modulesRoot = this.CreateModulesFolder();
+        this.CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var widgetFolder = this.CreateFolder(alphaFolder, "Widget");
+        var widgetDll = this.CreatePlaceholderDll(widgetFolder, "Widget.dll");
+
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+
+        // Act
+        DefaultConfiguration.AddModulesAndPlugins(new ServiceCollection(), source, CreatePaths(modulesRoot));
+
+        // Assert
+        Assert.Equal(1, source.AttemptCountFor(alphaDll));
+        Assert.Equal(1, source.AttemptCountFor(widgetDll));
+    }
+
+    /// <summary>
+    /// Tests that non-public (internal) element types still register: assembly scanning has
+    /// always registered them (the scan filtered only on <c>IsClass</c>/<c>IsAbstract</c>), so
+    /// the Scrutor-based scan must run with <c>publicOnly: false</c>, not the library's
+    /// public-only default.
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_RegistersNonPublicTypes()
+    {
+        // Arrange
+        var modulesRoot = this.CreateModulesFolder();
+        this.CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+
+        // Act
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
+
+        // Assert
+        Assert.Contains(services, d => d.ServiceType == typeof(IComponent) && d.ImplementationType == typeof(InternalProbeComponent));
     }
 
     /// <inheritdoc/>

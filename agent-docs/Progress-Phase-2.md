@@ -1,6 +1,7 @@
 # Progress — Phase 2: Hosting spine, load moment, ownership
 
-> Status: **P2 complete and gated. P3 not started.**
+> Status: **P2 complete and gated. P3 (module lifecycle & DI discovery) complete — see
+> Progress-Phase-3.md.**
 
 Source plan: `agent-docs/Phase-Plan.md` §Phase 2, `docs/upgrade/05-Hosting.md` (§5.2/5.2.1/5.3),
 `docs/upgrade/01-Core-Abstractions.md` (§1.2.1 four moments, §1.2.2 `ILoadableElement`),

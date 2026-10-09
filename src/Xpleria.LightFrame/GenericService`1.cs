@@ -302,16 +302,14 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 services.AddSingleton(this.applicationStartupConfig);
             }
 
-            // Register paths first so AssemblyResolver can use them
+            // Register paths first so the scanner and the services resolve them from the seam.
             DefaultConfiguration.AddLightFramePaths(services, configuration);
 
-            // Set AssemblyResolver paths early, before the scanner runs. A dedicated paths
-            // instance (rather than resolving from the provider) keeps the scanner free of
-            // BuildServiceProvider.
+            // A dedicated paths instance (rather than resolving from the provider) keeps the
+            // scanner free of BuildServiceProvider.
             var paths = new LightFramePaths(configuration);
-            AssemblyResolver.Paths = paths;
 
-            DefaultConfiguration.AddApplication<TApplication>(services);
+            services.ConfigureApplication<TApplication>();
             DefaultConfiguration.AddConsoleHelp(services);
             DefaultConfiguration.AddModulesAndPlugins(services, DefaultAssemblySource.Instance, paths);
             this.AddLogging(services);

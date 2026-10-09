@@ -13,7 +13,6 @@ using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.ServiceHosting;
 
@@ -50,8 +49,6 @@ public static class ServiceFactory
     public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TService : class, IService, new()
     {
-        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
-
         // Single-instance guard: a per-instance file lock in a machine-scoped directory (the
         // instance name comes from the P1 resolution seam). Released when the method returns.
         using var instanceLock = singleInstanceProcess ? TryAcquireInstanceLock<TService>() : null;

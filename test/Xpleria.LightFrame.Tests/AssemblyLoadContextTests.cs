@@ -1,0 +1,226 @@
+// -------------------------------------------------------------------------------
+// <copyright file="AssemblyLoadContextTests.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.Tests;
+
+using System;
+using System.IO;
+using System.Reflection;
+using System.Runtime.Loader;
+using Xpleria.LightFrame.Reflection;
+using Xunit;
+
+/// <summary>
+/// Tests for the Phase 3 load-context seam: base-directory assemblies load into the default
+/// context exactly as before, module-folder assemblies load into a folder-scoped collectible
+/// <see cref="ModuleLoadContext"/> (one context per directory), and the context defers contract
+/// assemblies to the host.
+/// </summary>
+public sealed class AssemblyLoadContextTests : IDisposable
+{
+    private readonly string root;
+
+    private bool disposed;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AssemblyLoadContextTests"/> class, creating a
+    /// throwaway temp tree for each test.
+    /// </summary>
+    public AssemblyLoadContextTests()
+    {
+        this.root = Path.Combine(Path.GetTempPath(), "lf-alc-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(this.root);
+    }
+
+    /// <summary>
+    /// Tests that a base-directory assembly loads into the default load context, exactly as the
+    /// pre-P3 scanner did (the loaded instance is the running assembly itself).
+    /// </summary>
+    [Fact]
+    public void LoadFrom_BaseDirectory_LoadsIntoDefaultContext()
+    {
+        var location = typeof(AssemblyLoadContextTests).Assembly.Location;
+
+        var assembly = DefaultAssemblySource.Instance.LoadFrom(location);
+
+        Assert.Equal(location, assembly.Location, ignoreCase: true);
+    }
+
+    /// <summary>
+    /// Tests that a module-folder assembly loads through a scoped context (a fresh copy at its
+    /// own path, not the already-loaded instance) and that its contract types are unified with
+    /// the host — the copy's <c>IModule</c> implementers are assignable to the host's contract.
+    /// </summary>
+    [Fact]
+    public void LoadFrom_ModuleFolder_LoadsIntoScopedContext_WithUnifiedContracts()
+    {
+        // Arrange: a copy of the test assembly (which carries the probe types) in a Modules tree.
+        var alphaFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
+        var copy = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "Alpha.dll");
+
+        // Act
+        var assembly = DefaultAssemblySource.Instance.LoadFrom(copy);
+
+        // Assert: the instance came from the scoped context (its location is the copy), and the
+        // contracts it implements are the host's Type objects — without unification the
+        // IsAssignableFrom check would fail and registration would silently find nothing.
+        Assert.Equal(copy, assembly.Location, ignoreCase: true);
+
+        var probeModule = assembly.GetType("Xpleria.LightFrame.Tests.Fixtures.ProbeModule", throwOnError: true)!;
+        Assert.True(typeof(Xpleria.LightFrame.IModule).IsAssignableFrom(probeModule));
+    }
+
+    /// <summary>
+    /// Tests that the load context is reused per directory: loading a second assembly from the
+    /// same folder (same assembly identity) returns the already-loaded instance from that
+    /// folder's context, not a second load from the new path.
+    /// </summary>
+    [Fact]
+    public void LoadFrom_SameFolder_ReusesScopedContext()
+    {
+        var alphaFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
+        var copyA = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "A.dll");
+        _ = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "B.dll");
+
+        var first = DefaultAssemblySource.Instance.LoadFrom(copyA);
+        var second = DefaultAssemblySource.Instance.LoadFrom(Path.Combine(alphaFolder.FullName, "B.dll"));
+
+        Assert.Same(first, second);
+    }
+
+    /// <summary>
+    /// Tests that the context defers contract assemblies to the host: the shared-name set returns
+    /// <see langword="null"/> so the default context satisfies the bind — never a private copy.
+    /// </summary>
+    [Fact]
+    public void ModuleLoadContext_DefersContractAssembliesToHost()
+    {
+        var context = new TestableModuleLoadContext(Path.Combine(this.root, "Modules", "Alpha"));
+
+        Assert.Null(context.ExposeLoad(new AssemblyName("Xpleria.LightFrame")));
+        Assert.Null(context.ExposeLoad(new AssemblyName("Xpleria.LightFrame.Abstractions")));
+        Assert.Null(context.ExposeLoad(new AssemblyName("Microsoft.Extensions.DependencyInjection.Abstractions")));
+        Assert.Null(context.ExposeLoad(new AssemblyName("Microsoft.Extensions.Logging.Abstractions")));
+        Assert.Null(context.ExposeLoad(new AssemblyName("Microsoft.Extensions.Options")));
+    }
+
+    /// <summary>
+    /// Tests that the context resolves an assembly it does not already have from the module's
+    /// Dependencies folder, verifying the file's identity and loading it into the module context
+    /// — the scoped replacement for the old global <c>AppDomain.AssemblyResolve</c> hook.
+    /// </summary>
+    /// <remarks>
+    /// The full <c>Load</c> chain cannot be driven end-to-end in tests without a compiled fixture
+    /// assembly whose identity the process does not already have loaded: the default-context step
+    /// and the already-loaded step legitimately win for anything the process or the app base can
+    /// provide. The probe itself is exercised directly; the chain around it is pinned by the
+    /// contract-deferral and missing-dependency tests.
+    /// </remarks>
+    [Fact]
+    public void ModuleLoadContext_ProbesDependenciesFolder()
+    {
+        // Arrange: a real assembly (the test assembly's file) copied into Dependencies.
+        var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
+        var dependenciesFolder = Path.Combine(moduleFolder.FullName, "Dependencies");
+        var simpleName = typeof(AssemblyLoadContextTests).Assembly.GetName().Name!;
+        var copy = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, dependenciesFolder, simpleName + ".dll");
+
+        var context = new TestableModuleLoadContext(moduleFolder.FullName);
+
+        // Act
+        var resolved = context.ExposeProbe(dependenciesFolder, simpleName);
+
+        // Assert: resolved from the Dependencies copy, loaded into THIS context.
+        Assert.NotNull(resolved);
+        Assert.Equal(copy, resolved.Location, ignoreCase: true);
+    }
+
+    /// <summary>
+    /// Tests that a dependency that exists nowhere resolves to <see langword="null"/> instead of
+    /// throwing — the context's last-chance probing gives up quietly and the bind fails upstream
+    /// with the runtime's own error.
+    /// </summary>
+    [Fact]
+    public void ModuleLoadContext_MissingDependency_ReturnsNull()
+    {
+        var context = new TestableModuleLoadContext(Path.Combine(this.root, "Modules", "Alpha"));
+
+        Assert.Null(context.ExposeLoad(new AssemblyName("Zeta.DoesNotExist.Assembly")));
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        this.Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Copies an assembly file to the given folder under the given name and returns the new path.
+    /// </summary>
+    /// <param name="assembly">The assembly whose file to copy.</param>
+    /// <param name="folder">The destination folder (created if missing).</param>
+    /// <param name="fileName">The destination file name.</param>
+    /// <returns>The full path of the copy.</returns>
+    private string CopyAssembly(Assembly assembly, string folder, string fileName)
+    {
+        Directory.CreateDirectory(folder);
+        var destination = Path.Combine(folder, fileName);
+        File.Copy(assembly.Location, destination, overwrite: true);
+        return destination;
+    }
+
+    /// <summary>
+    /// Removes the temp tree.
+    /// </summary>
+    /// <param name="disposing">Whether the object is being disposed.</param>
+    private void Dispose(bool disposing)
+    {
+        if (this.disposed)
+        {
+            return;
+        }
+
+        if (disposing)
+        {
+            try
+            {
+                if (Directory.Exists(this.root))
+                {
+                    Directory.Delete(this.root, recursive: true);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A load context still holds a copied assembly file open (until it is collected
+                // or Unload()ed). Best-effort cleanup — leak the temp tree rather than fail.
+            }
+        }
+
+        this.disposed = true;
+    }
+
+    /// <summary>
+    /// Exposes the protected <see cref="AssemblyLoadContext.Load"/> for tests.
+    /// </summary>
+    private sealed class TestableModuleLoadContext(string moduleFolder) : ModuleLoadContext(moduleFolder)
+    {
+        /// <summary>
+        /// Exposes the protected <see cref="AssemblyLoadContext.Load"/> for tests.
+        /// </summary>
+        /// <param name="assemblyName">The name to resolve.</param>
+        /// <returns>The resolved assembly, or <see langword="null"/>.</returns>
+        public Assembly? ExposeLoad(AssemblyName assemblyName) => this.Load(assemblyName);
+
+        /// <summary>
+        /// Exposes the internal <see cref="ModuleLoadContext.ProbeFolder"/> for tests.
+        /// </summary>
+        /// <param name="folder">The folder to probe.</param>
+        /// <param name="simpleName">The simple name to look for.</param>
+        /// <returns>The resolved assembly, or <see langword="null"/>.</returns>
+        public Assembly? ExposeProbe(string folder, string simpleName) => this.ProbeFolder(folder, simpleName);
+    }
+}

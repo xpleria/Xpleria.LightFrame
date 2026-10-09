@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
-using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.ServiceHosting;
 using Xpleria.LightFrame.Web;
@@ -52,8 +51,6 @@ public static class CloudService
         where TCloudApplication : ICloudApplication
     {
         var logger = LogFactory.GetLogger(typeof(CloudService).FullName!);
-
-        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
         // Single-instance guard: a per-instance file lock in a machine-scoped directory (the
         // instance name comes from the P1 resolution seam), not process-name counting.

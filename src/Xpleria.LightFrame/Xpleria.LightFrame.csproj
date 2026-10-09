@@ -15,6 +15,7 @@
 		<PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Console" />
 		<PackageReference Include="Newtonsoft.Json" />
+		<PackageReference Include="Scrutor" />
 	</ItemGroup>
 
 	<!-- The framework's satellite assemblies and tests bind the application's service provider

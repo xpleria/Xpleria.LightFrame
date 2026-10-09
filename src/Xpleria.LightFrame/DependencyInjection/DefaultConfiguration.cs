@@ -21,6 +21,7 @@ using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
 using Mono.Options;
+using Scrutor;
 
 /// <summary>
 /// A class that contains methods for default configurations.
@@ -32,12 +33,11 @@ public static class DefaultConfiguration
     /// </summary>
     /// <param name="services">The service registry.</param>
     /// <typeparam name="TApplication">The type of the application.</typeparam>
+    [Obsolete("Use ServiceCollectionExtensions.ConfigureApplication instead; this shim is removed at the next major version.")]
     public static void AddApplication<TApplication>(IServiceCollection services)
         where TApplication : class, IApplication, IApplicationContext
     {
-        services.AddSingleton<TApplication>();
-        services.AddSingleton<IApplication>(x => x.GetRequiredService<TApplication>());
-        services.AddSingleton<IApplicationContext>(x => x.GetRequiredService<TApplication>());
+        services.ConfigureApplication<TApplication>();
     }
 
     /// <summary>
@@ -159,18 +159,35 @@ public static class DefaultConfiguration
     }
 
     /// <summary>
+    /// The element kinds scanned in the base directory, in registration order.
+    /// </summary>
+    private static readonly Type[] BaseDirectoryElementKinds = [typeof(IModule), typeof(IPlugin), typeof(IComponent)];
+
+    /// <summary>
+    /// The element kinds scanned in a modules folder, in registration order.
+    /// </summary>
+    private static readonly Type[] ModuleElementKinds = [typeof(IModule), typeof(IComponent)];
+
+    /// <summary>
+    /// The element kinds scanned in a plugins folder.
+    /// </summary>
+    private static readonly Type[] PluginElementKinds = [typeof(IPlugin)];
+
+    /// <summary>
     /// Scans and adds modules and plugins to the service registry, resolving assemblies through
-    /// the given <see cref="IAssemblySource"/>.
+    /// the given <see cref="IAssemblySource"/>. Each discovered assembly is loaded once and its
+    /// types registered for every element kind it implements; contract assemblies are never
+    /// loaded again, and in the base directory the framework assemblies
+    /// (<c>System.*</c>/<c>Microsoft.*</c>) are deferred to the default load context instead of
+    /// being loaded and reflected over.
     /// </summary>
     /// <param name="services">The service registry.</param>
     /// <param name="assemblySource">The source used to load each discovered assembly.</param>
     /// <param name="paths">The framework paths, resolved by the caller before this method runs.</param>
     public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource, ILightFramePaths paths)
     {
-        // 1. Base directory
-        ScanRegistrations<IModule>(services, AppContext.BaseDirectory, assemblySource);
-        ScanRegistrations<IPlugin>(services, AppContext.BaseDirectory, assemblySource);
-        ScanRegistrations<IComponent>(services, AppContext.BaseDirectory, assemblySource);
+        // 1. Base directory — all three element kinds.
+        ScanFolder(services, AppContext.BaseDirectory, BaseDirectoryElementKinds, assemblySource, deferFrameworkAssemblies: true);
 
         // 2. Modules & Modules/Plugins
         if (!Directory.Exists(paths.ModulesFolderPath))
@@ -178,14 +195,13 @@ public static class DefaultConfiguration
             return;
         }
 
-        ScanRegistrations<IModule>(services, paths.ModulesFolderPath, assemblySource);
-        ScanRegistrations<IComponent>(services, paths.ModulesFolderPath, assemblySource);
+        ScanFolder(services, paths.ModulesFolderPath, ModuleElementKinds, assemblySource, deferFrameworkAssemblies: false);
 
         // Do not return early here: a missing Modules/Plugins folder must not skip the
         // per-module scan below.
         if (Directory.Exists(paths.PluginsFolderPath))
         {
-            ScanRegistrations<IPlugin>(services, paths.PluginsFolderPath, assemblySource);
+            ScanFolder(services, paths.PluginsFolderPath, PluginElementKinds, assemblySource, deferFrameworkAssemblies: false);
         }
 
         // 3. Modules/{module_name} & Modules/{module_name}/{plugin_name}
@@ -193,8 +209,7 @@ public static class DefaultConfiguration
         var moduleFolders = Directory.GetDirectories(paths.ModulesFolderPath); // Modules/{**module_name}
         foreach (var moduleFolder in moduleFolders)
         {
-            ScanRegistrations<IModule>(services, moduleFolder, assemblySource);
-            ScanRegistrations<IComponent>(services, moduleFolder, assemblySource);
+            ScanFolder(services, moduleFolder, ModuleElementKinds, assemblySource, deferFrameworkAssemblies: false);
 
             // Compare the leaf folder name: GetDirectories returns full paths, so comparing the
             // full path to the bare "Dependencies" name never matched and the folder was scanned.
@@ -202,39 +217,67 @@ public static class DefaultConfiguration
                 .Where(f => !Path.GetFileName(f).Equals(paths.DependenciesFolderName, StringComparison.OrdinalIgnoreCase));
             foreach (var pluginFolder in pluginFolders)
             {
-                ScanRegistrations<IPlugin>(services, pluginFolder, assemblySource);
+                ScanFolder(services, pluginFolder, PluginElementKinds, assemblySource, deferFrameworkAssemblies: false);
             }
         }
     }
 
-    private static void ScanRegistrations<TType>(IServiceCollection services, string folder, IAssemblySource assemblySource)
-        where TType : class
+    /// <summary>
+    /// Scans one folder: each <c>*.dll</c> is loaded once through the assembly source and the
+    /// loaded types are registered for each of the requested element kinds. Per-type failures
+    /// (<see cref="ReflectionTypeLoadException"/>) isolate inside the scan — the types that did
+    /// load still register — and a genuinely broken assembly is skipped with a warning rather
+    /// than silently swallowed.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    /// <param name="folder">The folder to scan.</param>
+    /// <param name="serviceTypes">The element kinds to register, in registration order.</param>
+    /// <param name="assemblySource">The source used to load each discovered assembly.</param>
+    /// <param name="deferFrameworkAssemblies">Whether framework assemblies are deferred (base-directory scan only).</param>
+    private static void ScanFolder(IServiceCollection services, string folder, IReadOnlyList<Type> serviceTypes, IAssemblySource assemblySource, bool deferFrameworkAssemblies)
     {
         if (!Directory.Exists(folder))
         {
             return;
         }
 
-        try
+        var logger = LogFactory.GetLogger(typeof(DefaultConfiguration).FullName!);
+
+        foreach (var dll in Directory.GetFiles(folder, "*.dll"))
         {
-            foreach (var dll in Directory.GetFiles(folder, "*.dll"))
+            // Contract assemblies are unified with the host and never loaded a second time;
+            // framework assemblies are deferred to the default load context (which already has
+            // them) instead of being loaded and reflected over.
+            if (ContractAssemblies.ShouldSkip(dll, deferFrameworkAssemblies))
             {
-                try
-                {
-                    var assembly = assemblySource.LoadFrom(dll);
-                    foreach (var type in assembly.GetTypes().Where(t => typeof(TType).IsAssignableFrom(t) && t.IsClass && !t.IsAbstract))
-                    {
-                        services.AddSingleton(typeof(TType), type);
-                    }
-                }
-                catch
-                {
-                    // ignore bad assemblies
-                }
+                continue;
             }
-        }
-        catch (ArgumentException)
-        {
+
+            Assembly assembly;
+            try
+            {
+                assembly = assemblySource.LoadFrom(dll);
+            }
+            catch (Exception e)
+            {
+                // A broken assembly (BadImageFormatException, missing file, load failure) must
+                // not abort the scan — but it must be visible, not silently swallowed.
+                logger.LogWarning(e, "Skipped assembly {assembly}: {message}", dll, e.Message);
+                continue;
+            }
+
+            foreach (var serviceType in serviceTypes)
+            {
+                // Scrutor populates the registrations. The real runtime assignability check
+                // (typeof(TType).IsAssignableFrom) is AssignableTo; per-type load failures are
+                // isolated inside Scrutor's type enumeration, which keeps the types it could
+                // load and drops the ones it could not.
+                services.Scan(scan => scan
+                    .FromAssemblies(assembly)
+                    .AddClasses(c => c.AssignableTo(serviceType), publicOnly: false)
+                    .As(serviceType)
+                    .WithSingletonLifetime());
+            }
         }
     }
 }
