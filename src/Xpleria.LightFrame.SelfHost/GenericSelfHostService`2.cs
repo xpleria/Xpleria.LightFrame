@@ -29,20 +29,31 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 /// <typeparam name="TApplication">The type of application.</typeparam>
 /// <typeparam name="TSelfHostDevConfig">The type of application dev config.</typeparam>
-public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericService<TApplication>, IService<TApplication>, IDisposable
+// IDisposable comes from GenericService; re-declaring it on the derived class breaks the dispose
+// pattern rule (S3881).
+public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericService<TApplication>, IService<TApplication>
     where TApplication : class, ISelfHostApplication, IApplicationContext
     where TSelfHostDevConfig : SelfHostDevConfig, new()
 {
     private TSelfHostDevConfig? devConfig;
-    private IHost? host;
 
     /// <summary>
     /// The method that configures the web host.
     /// </summary>
+    /// <remarks>
+    /// The application's service provider is bound here — at the pipeline moment, before the
+    /// application is initialized — because this model-2 path starts its own web host whose
+    /// container is the application's provider.
+    /// </remarks>
     /// <param name="app">The application builder object that is used to configure the application's request pipeline.</param>
     protected virtual void Configure(IApplicationBuilder app)
     {
         var application = app.ApplicationServices.GetService<TApplication>();
+        if (application is BaseApplication baseApplication)
+        {
+            baseApplication.BindServiceProvider(app.ApplicationServices);
+        }
+
         application?.ConfigureApp(app);
         _ = application?.InitAsync();
     }
@@ -60,11 +71,8 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
+        // The base disposes the host.
         base.Dispose(disposing);
-        if (disposing)
-        {
-            this.host?.Dispose();
-        }
     }
 
     /// <inheritdoc/>
@@ -108,9 +116,17 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
 
         var url = "http://" + this.devConfig.IpAddress + ":" + this.devConfig.Port;
 
-        this.host = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
-        this.Application = this.host.Services.GetService<TApplication>();
-        return this.host.Services.GetService<IServiceProvider>() ?? throw new ApplicationException("Could not fetch the service provider.");
+        // SelfHost.RunAsync fires its own RunAsync fire-and-forget, so this host is already
+        // running when it returns; the base's start moment must not start it a second time.
+        this.ServiceHost = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
+        this.HostStarted = true;
+        this.Application = this.ServiceHost.Services.GetService<TApplication>();
+        if (this.Application is BaseApplication baseApplication)
+        {
+            baseApplication.BindServiceProvider(this.ServiceHost.Services);
+        }
+
+        return this.ServiceHost.Services.GetService<IServiceProvider>() ?? throw new ApplicationException("Could not fetch the service provider.");
 
         void ConfigureServices(IServiceCollection services)
         {

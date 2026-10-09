@@ -24,14 +24,20 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     /// Initializes a new instance of the <see cref="SelfHostApplication"/> class
     /// and loads all the modules.
     /// </summary>
-    /// <param name="serviceProvider">The application-wide service provider.</param>
     /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
     /// <param name="logger">The logging service.</param>
-    public SelfHostApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
-        : base(serviceProvider, applicationStartupConfig, logger)
+    public SelfHostApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
+        : base(applicationStartupConfig, logger)
     {
         this.SelfHostSettings = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
+
+        // Deliberate virtual call in the constructor (S1699 suppressed): the settings must be
+        // configured before the pipeline moment (ConfigureApp runs before InitAsync and throws on
+        // null settings), and this constructor is the only pre-pipeline point. DI constructs the
+        // concrete type, so no polymorphic construction hazard applies.
+#pragma warning disable S1699 // Calling overridable members in the constructor
         this.ConfigureSettings(this.SelfHostSettings);
+#pragma warning restore S1699
     }
 
     /// <inheritdoc/>

@@ -21,10 +21,9 @@ using Xpleria.LightFrame.Web;
 /// Initializes a new instance of the <see cref="CloudApplication"/> class
 /// and loads all the modules.
 /// </remarks>
-/// <param name="serviceProvider">The application-wide service provider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public class CloudApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(serviceProvider, applicationStartupConfig, logger), ICloudApplication
+public class CloudApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(applicationStartupConfig, logger), ICloudApplication
 {
     /// <inheritdoc/>
     public override Task NotifyAsync(string message, NotificationType notificationType) => Task.CompletedTask;

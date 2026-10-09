@@ -16,6 +16,7 @@ using Xpleria.LightFrame.Service;
 /// <summary>
 /// A static class used to run the ASP .Net Core application as a Service using Topshelf.
 /// </summary>
+[Obsolete("Topshelf is a deprecated hosting path. The generic host replaces it: builder.Services.AddWindowsService() (or AddSystemd()) plus AddHostedService, or the ServiceFactory entry points in Xpleria.LightFrame(.SelfHost), run the same services on Microsoft.Extensions.Hosting. The package is deleted at the next major.")]
 public static class ServiceFactory
 {
     /// <summary>

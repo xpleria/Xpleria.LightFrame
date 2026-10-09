@@ -16,5 +16,13 @@ using Xpleria.LightFrame.Topshelf;
 public class TopshelfOptions : IOptionsProvider
 {
     /// <inheritdoc/>
-    public OptionSet OptionSet => ServiceFactory.TopshelfArgs;
+    public OptionSet OptionSet
+    {
+        get
+        {
+#pragma warning disable CS0618 // Type or member is obsolete: this package is itself the [Obsolete] Topshelf path.
+            return ServiceFactory.TopshelfArgs;
+#pragma warning restore CS0618
+        }
+    }
 }

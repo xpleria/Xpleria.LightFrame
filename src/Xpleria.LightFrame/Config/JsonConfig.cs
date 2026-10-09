@@ -137,7 +137,7 @@ public abstract class JsonConfig : IJsonConfig
 
         foreach (var subscriber in (this.ConfigUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigUpdatedEventArgs>>())
         {
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 try
                 {

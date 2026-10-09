@@ -4,7 +4,7 @@ Log of what has actually landed, with the verification evidence. The plan lives 
 [Phase-Plan.md](Phase-Plan.md); the detailed spec it defers to is `docs/upgrade/00–10`. The
 project's own progress log is `docs/internal/journal.md` — this file is the phase-level view.
 
-Status: **P1 complete and gated. P2 not started.**
+Status: **P1 complete and gated. P2 (hosting spine + load moment) complete — see Progress-Phase-2.md.**
 
 > **Note (review round 2):** the previously logged gate numbers (0 errors / 73 warnings,
 > 16/16 tests) were not reproducible — Release Rebuild at commit `0c409bb` actually failed

@@ -43,7 +43,7 @@ public static class CloudHost
                 .UseEnvironment(hostingEnvironment.ToString());
 
             var host = webHostBuilder.Build();
-            host.RunAsync();
+            _ = host.RunAsync(); // fire-and-forget by contract; the caller holds the host and stops it
             return host;
         }
         catch (Exception e)
@@ -77,7 +77,7 @@ public static class CloudHost
                 });
 
             var host = webHostBuilder.Build();
-            host.RunAsync(cancellationToken);
+            _ = host.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
             return host;
         }
         catch (Exception e)

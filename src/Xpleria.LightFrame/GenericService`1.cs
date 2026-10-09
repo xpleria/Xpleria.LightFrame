@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------
 // <copyright file="GenericService`1.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
@@ -12,15 +12,19 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
+using Xpleria.LightFrame.ServiceHosting;
 
 /// <summary>
-/// A service class for the application with default settings.
+/// A service class for the application with default settings. A thin adapter over the generic
+/// host: one container, one <c>Build()</c>, and the application's initialization mounted as an
+/// <see cref="IHostedService"/> so the host does not report started before it completes.
 /// </summary>
 /// <typeparam name="TApplication">The type of application.</typeparam>
 public class GenericService<TApplication> : IService<TApplication>, IDisposable
@@ -30,6 +34,9 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     private IServiceProvider? serviceProvider;
     private IApplicationStartupConfig? applicationStartupConfig;
     private CancellationTokenSource? cancellationTokenSource;
+    private IHost? host;
+    private bool hostStarted;
+    private bool stoppedFired;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GenericService{TApplication}"/> class.
@@ -50,6 +57,21 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
     /// <inheritdoc/>
     public IServiceInfo? ServiceInfo { get; protected set; }
+
+    /// <summary>
+    /// Gets the generic host backing this service, once the compose moment has built it.
+    /// </summary>
+    /// <remarks>
+    /// Named <c>ServiceHost</c>, not <c>Host</c>: a <c>Host</c> property would shadow the
+    /// <c>Microsoft.Extensions.Hosting.Host</c> static class used to create the builder.
+    /// </remarks>
+    protected IHost? ServiceHost { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether <see cref="ServiceHost"/> is already running. Set by
+    /// implementations whose host starts before <see cref="StartAsync"/> (the self-host path).
+    /// </summary>
+    protected bool HostStarted { get; set; }
 
     /// <summary>
     /// Gets the logging service.
@@ -78,7 +100,15 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     {
         this.ServiceInfo = serviceInfo;
 
+        // Compose moment + the hosting spine's single Build() + the load moment.
         await this.InitMethodAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
+
+        // Start moment: the host runs its hosted services; the application's initialization is
+        // mounted as the readiness gate (ApplicationHostedService). RunAsync returns when the
+        // host stops.
+        this.StartHostOnce(cancellationToken);
+
+        await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
         {
@@ -102,8 +132,6 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 cancellationToken);
         }
 
-        await this.WaitForInitializationAsync(cancellationToken).ConfigureAwait(false);
-
         return true;
     }
 
@@ -122,29 +150,16 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         try
         {
             this.cancellationTokenSource?.Cancel();
-            foreach (var subscriber in (this.Stopped?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
+            this.FireStoppedEvent();
+
+            if (this.host is not null)
             {
-                _ = Task.Run(
-                    () =>
-                    {
-                        try
-                        {
-                            subscriber.Invoke(this, EventArgs.Empty);
-                        }
-                        catch (Exception e)
-                        {
-                            if (this.Logger.IsEnabled(LogLevel.Error))
-                            {
-                                this.Logger.LogError(e, "{message}", e.Message);
-                            }
-
-                            throw;
-                        }
-                    },
-                    cancellationToken);
+                // The host stop runs the hosted services' StopAsync in reverse registration
+                // order, cascading ApplicationHostedService.StopAsync ->
+                // application.ShutdownAsync.
+                await this.host.StopAsync(cancellationToken).ConfigureAwait(false);
             }
-
-            if (this.Application is not null)
+            else if (this.Application is not null)
             {
                 await this.Application.ShutdownAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -180,6 +195,19 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     protected virtual void AddLogging(IServiceCollection services) => DefaultConfiguration.AddLogging(services);
 
     /// <summary>
+    /// The pre-<c>Build()</c> hook of the hosting spine, replacing the module-level
+    /// <c>ConfigureHost(IWebHostBuilder)</c> on the modernized path: it runs with the host builder
+    /// before the one and only <c>Build()</c>, when no module instance exists. Consumers opt into
+    /// platform service integrations here; the spine already registers
+    /// <c>AddWindowsService()</c>/<c>AddSystemd()</c> unconditionally, so console, Windows-service
+    /// and systemd executions run off this one host path without branching.
+    /// </summary>
+    /// <param name="builder">The host application builder.</param>
+    protected virtual void ConfigureHost(IHostApplicationBuilder builder)
+    {
+    }
+
+    /// <summary>
     /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
     /// </summary>
     /// <param name="disposing">Whether the object is being disposed.</param>
@@ -193,32 +221,57 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
             }
 
             this.cancellationTokenSource?.Dispose();
+            this.host?.Dispose();
         }
     }
 
     /// <summary>
-    /// Initializes the application.
+    /// Initializes the application: the compose moment onto the host builder's single service
+    /// collection, the spine's single <c>Build()</c>, the provider binding, and the load moment.
     /// </summary>
     /// <param name="applicationStartupConfig">The startup config of the application.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <returns>Returns the IServiceProvider for the application.</returns>
     protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
-        var services = new ServiceCollection();
+        var builder = Host.CreateApplicationBuilder();
 
-        ConfigureServices(services);
+        // LightFrame logging owns the providers, as it did before the spine; the host's default
+        // console provider is cleared so the compose below re-adds exactly the old set.
+        builder.Logging.ClearProviders();
 
-        var provider = services.BuildServiceProvider();
+        // Compose moment: base services (paths, assembly resolver, application, scanner, logging)
+        // first, then the caller's registrations — all on the host's one service collection.
+        this.ConfigureBaseServices(builder.Services);
+        configureServices?.Invoke(builder.Services);
 
-        this.Application = provider.GetRequiredService<TApplication>();
-        await this.Application.InitAsync().ConfigureAwait(false);
-        return provider;
+        // The init gate is registered last, so consumer hosted services (registered above via
+        // configureServices) start before the application's initialization, by registration order.
+        builder.Services.AddHostedService<ApplicationHostedService>();
 
-        void ConfigureServices(IServiceCollection services)
+        // Pre-Build() hook: runs with the builder, before the one and only Build().
+        this.ConfigureHost(builder);
+
+        var builtHost = builder.Build();
+        this.host = builtHost;
+        this.serviceProvider = builtHost.Services;
+
+        this.Application = builtHost.Services.GetRequiredService<TApplication>();
+        if (this.Application is BaseApplication baseApplication)
         {
-            this.ConfigureBaseServices(services);
-            configureServices?.Invoke(services);
+            baseApplication.BindServiceProvider(builtHost.Services);
         }
+
+        // The host fires ApplicationStopped when the host (and with it the application) is shut
+        // down; surface it as the service's Stopped event so waiters observe the stop.
+        builtHost.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopped.Register(this.OnHostApplicationStopped);
+
+        // Load moment, after Build() and before start: the application scans its elements and
+        // walks their LoadAsync (single-flight — modules also self-load inside InitAsync, so both
+        // orders are safe and nothing loads twice).
+        await this.Application.LoadAsync().ConfigureAwait(false);
+
+        return this.serviceProvider;
     }
 
     /// <summary>
@@ -322,6 +375,61 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         finally
         {
             this.initializationTcs.TrySetResult();
+        }
+    }
+
+    private void StartHostOnce(CancellationToken cancellationToken)
+    {
+        if (this.host is null || this.hostStarted)
+        {
+            return;
+        }
+
+        this.hostStarted = true;
+        var hostRunTask = this.host.RunAsync(cancellationToken);
+
+        // Observe host failures so an init-gate failure does not surface as an unobserved task
+        // exception; the failure is already propagated through the initialization wait.
+        _ = hostRunTask.ContinueWith(
+            t => this.Logger.LogError(t.Exception, "{message}", t.Exception?.Message ?? "The application host failed."),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
+    }
+
+    private void OnHostApplicationStopped()
+    {
+        this.cancellationTokenSource?.Cancel();
+        this.FireStoppedEvent();
+    }
+
+    private void FireStoppedEvent()
+    {
+        if (this.stoppedFired)
+        {
+            return;
+        }
+
+        this.stoppedFired = true;
+        foreach (var subscriber in (this.Stopped?.GetInvocationList() ?? []).Cast<EventHandler<EventArgs>>())
+        {
+            _ = Task.Run(
+                () =>
+                {
+                    try
+                    {
+                        subscriber.Invoke(this, EventArgs.Empty);
+                    }
+                    catch (Exception e)
+                    {
+                        if (this.Logger.IsEnabled(LogLevel.Error))
+                        {
+                            this.Logger.LogError(e, "{message}", e.Message);
+                        }
+
+                        throw;
+                    }
+                });
         }
     }
 }

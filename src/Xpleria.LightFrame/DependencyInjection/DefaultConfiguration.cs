@@ -159,32 +159,6 @@ public static class DefaultConfiguration
     }
 
     /// <summary>
-    /// Scans and adds modules and plugins to the service registry, resolving paths from the DI container.
-    /// </summary>
-    /// <param name="services">The service registry.</param>
-    [Obsolete("The scanner must not build a service provider. Resolve ILightFramePaths and call AddModulesAndPlugins(services, assemblySource, paths) explicitly.")]
-    public static void AddModulesAndPlugins(IServiceCollection services)
-    {
-#pragma warning disable CS0618 // Type or member is obsolete
-        AddModulesAndPlugins(services, DefaultAssemblySource.Instance);
-#pragma warning restore CS0618
-    }
-
-    /// <summary>
-    /// Scans and adds modules and plugins to the service registry, resolving paths by building a
-    /// throwaway service provider from the registry. Obsolete: build the paths once and pass them
-    /// to <see cref="AddModulesAndPlugins(IServiceCollection, IAssemblySource, ILightFramePaths)"/> instead.
-    /// </summary>
-    /// <param name="services">The service registry.</param>
-    /// <param name="assemblySource">The source used to load each discovered assembly.</param>
-    [Obsolete("The scanner must not build a service provider. Resolve ILightFramePaths and call AddModulesAndPlugins(services, assemblySource, paths) explicitly.")]
-    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource)
-    {
-        var paths = services.BuildServiceProvider().GetRequiredService<ILightFramePaths>();
-        AddModulesAndPlugins(services, assemblySource, paths);
-    }
-
-    /// <summary>
     /// Scans and adds modules and plugins to the service registry, resolving assemblies through
     /// the given <see cref="IAssemblySource"/>.
     /// </summary>

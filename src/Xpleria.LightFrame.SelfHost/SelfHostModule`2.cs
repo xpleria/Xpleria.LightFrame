@@ -130,7 +130,7 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
 
     private void ApplicationContext_UserSettingsStoreUpdated(object? sender, ConfigStoreUpdatedEventArgs e)
     {
-        this.ServiceProvider?.GetService<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsStore);
+        _ = this.ServiceProvider?.GetService<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsStore);
     }
 
     private void ConfigureApp(IApplicationBuilder app)

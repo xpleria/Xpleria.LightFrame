@@ -30,10 +30,17 @@ using Xpleria.LightFrame.Service;
 /// Initializes a new instance of the <see cref="BaseApplication"/> class
 /// and loads all the modules.
 /// </remarks>
-/// <param name="serviceProvider">The application-wide IServiceProvider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
+/// <remarks>
+/// The application-wide <see cref="IServiceProvider"/> is deliberately not a constructor
+/// parameter: there is exactly one <c>Build()</c> in the hosting spine, and the provider is bound
+/// to the application once, immediately after it — never during compose. Framework applications
+/// (<see cref="ConsoleApplication"/>, web/self-host/cloud applications) are constructed by DI from
+/// the startup config and logger alone; external <see cref="IApplicationContext"/> implementations
+/// bind their provider themselves.
+/// </remarks>
+public abstract class BaseApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
     : BaseFirstClassElement(applicationStartupConfig.ServiceInfo.Name, ComponentType.Application), IApplication, IApplicationContext
 {
     // Backs initialization waits with a genuine awaitable, instead of forcing a thread-pool
@@ -41,7 +48,19 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     // interface implementations would.
     private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    // Single-flight load state for the load moment (compose → load → pipeline → start). The load
+    // task is cached once; a faulted task stays cached, so a failed load is never retried.
+#if NET9_0_OR_GREATER
+    private readonly Lock loadGate = new();
+#else
+    private readonly object loadGate = new();
+#endif
+    private Task? loadTask;
+
     private bool initializationStarted;
+    private bool scanned;
+    private bool commandLineOptionsParsed;
+    private IServiceProvider? boundServiceProvider;
 
     /// <inheritdoc/>
     public event EventHandler<ConfigStoreUpdatedEventArgs>? DevConfigStoreUpdated;
@@ -71,7 +90,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public string InstanceFolderName => this.Root.InstanceFolderName;
 
     /// <inheritdoc/>
-    public IServiceProvider ServiceProvider { get; } = serviceProvider;
+    public IServiceProvider ServiceProvider => this.boundServiceProvider ?? throw new InvalidOperationException("The application service provider is not bound yet; it is assigned once by the hosting spine after the host is built.");
 
     /// <inheritdoc/>
     public IConfigStore? UserSettingsStore { get; private set; }
@@ -362,6 +381,30 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
+    /// Gets a value indicating whether the load moment completed successfully for this application.
+    /// </summary>
+    public bool IsLoaded => this.loadTask?.IsCompletedSuccessfully == true;
+
+    /// <summary>
+    /// Runs the application's load moment: scans its elements from the container, parses the
+    /// module command line options, and walks every scanned module's
+    /// <see cref="ILoadableElement.LoadAsync"/>. Single-flight — the first caller creates the
+    /// load task and everyone else awaits it; a faulted task stays cached, so a failed load is
+    /// never retried.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <returns>A task that completes once the application's load step has run to completion.</returns>
+    public Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        // Single-flight: the first caller creates the task, everyone else awaits it. No bool race
+        // when InitAsync and LoadAsync overlap.
+        lock (this.loadGate)
+        {
+            return this.loadTask ??= this.LoadCoreAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Sets up the given module and enables it.
     /// </summary>
     /// <param name="module">The module to set up.</param>
@@ -388,10 +431,17 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Initializes the command line options of the application.
+    /// Initializes the command line options of the application. Idempotent: the load moment and
+    /// <see cref="InitAsync"/> both call this, but the module option sets are parsed once.
     /// </summary>
     protected void InitCommandLineOptions()
     {
+        if (this.commandLineOptionsParsed)
+        {
+            return;
+        }
+
+        this.commandLineOptionsParsed = true;
         var args = Environment.GetCommandLineArgs();
         foreach (var module in this.ScannedModules)
         {
@@ -721,6 +771,40 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         }
     }
 
+    /// <summary>
+    /// The body of the application's load moment: scan elements from the container, parse the
+    /// module command line options, then walk every scanned module's <see cref="ILoadableElement.LoadAsync"/>
+    /// (single-flight — modules that already loaded return immediately).
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <returns>A task that completes once the application's declarations are loaded.</returns>
+    private async Task LoadCoreAsync(CancellationToken cancellationToken)
+    {
+        this.EnsureScanned();
+        this.InitCommandLineOptions();
+
+        foreach (var module in this.ScannedModules)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await module.LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Binds the application-wide service provider, exactly once, after the hosting spine's single
+    /// <c>Build()</c>. This replaces the <see langword="IServiceProvider"/> constructor parameter.
+    /// </summary>
+    /// <param name="serviceProvider">The application-wide service provider.</param>
+    internal void BindServiceProvider(IServiceProvider serviceProvider)
+    {
+        if (this.boundServiceProvider is not null && !ReferenceEquals(this.boundServiceProvider, serviceProvider))
+        {
+            throw new InvalidOperationException("The application service provider is already bound to a different provider.");
+        }
+
+        this.boundServiceProvider ??= serviceProvider;
+    }
+
     private static bool ShouldShowHelp()
     {
         var showHelp = false;
@@ -743,7 +827,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         foreach (var subscriber in (this.DevConfigStoreUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigStoreUpdatedEventArgs>>())
         {
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 try
                 {
@@ -786,6 +870,33 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
+    /// Resolves the scanned modules and plugins from the container, once. The load moment and
+    /// <see cref="InitAsync"/> share this so elements are never scanned (or listed) twice.
+    /// </summary>
+    private void EnsureScanned()
+    {
+        if (this.scanned)
+        {
+            return;
+        }
+
+        this.scanned = true;
+        this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
+        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
+        if (this.Logger.IsEnabled(LogLevel.Debug))
+        {
+            this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
+        }
+
+        this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
+        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
+        if (this.Logger.IsEnabled(LogLevel.Debug))
+        {
+            this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
+        }
+    }
+
+    /// <summary>
     /// Runs the scan-for-modules / show-help guard shared by <see cref="InitAsync"/>.
     /// </summary>
     /// <returns><see langword="true"/> if this call should proceed to run the init pipeline; <see langword="false"/> if the application was already initialized.</returns>
@@ -804,19 +915,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
         }
 
-        this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
-        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
-        if (this.Logger.IsEnabled(LogLevel.Debug))
-        {
-            this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
-        }
-
-        this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
-        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
-        if (this.Logger.IsEnabled(LogLevel.Debug))
-        {
-            this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
-        }
+        this.EnsureScanned();
 
         return true;
     }
@@ -878,7 +977,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         foreach (var subscriber in (this.UserSettingsStoreUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigStoreUpdatedEventArgs>>())
         {
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 try
                 {

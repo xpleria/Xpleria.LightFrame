@@ -19,14 +19,14 @@ using Xunit;
 
 /// <summary>
 /// Regression tests for the two module-scanner bugs fixed in
-/// <c>DependencyInjection/DefaultConfiguration.cs</c>. Both fixes were previously unprotected:
-/// the only test in the repository was <see cref="ConstantsTests"/>, so reverting either fix
-/// would have been silent.
+/// <c>DependencyInjection/DefaultConfiguration.cs</c>. Both fixes were previously unprotected,
+/// so reverting either would have been silent.
 /// </summary>
 /// <remarks>
-/// Every test passes <c>ILightFramePaths</c> explicitly — the same production path
-/// <c>GenericService.ConfigureBaseServices</c> uses — and none of them touch the static
-/// <see cref="Constants"/> state. BuildConfiguration and instance-resolution tests live in
+/// Every test passes <c>ILightFramePaths</c> explicitly to the production overload that
+/// <c>GenericService.ConfigureBaseServices</c> uses (the <c>BuildServiceProvider</c> fallback
+/// overloads were removed in P2, so there is exactly one). None of the tests touch static state.
+/// BuildConfiguration and instance-resolution tests live in
 /// <see cref="BuildConfigurationTests"/>.
 /// </remarks>
 public sealed class ModuleScannerTests : IDisposable
@@ -192,33 +192,6 @@ public sealed class ModuleScannerTests : IDisposable
         // Assert
         Assert.NotEmpty(source.AttemptedPaths);
         Assert.Contains(source.AttemptedPaths, p => IsUnder(p, AppContext.BaseDirectory));
-    }
-
-    /// <summary>
-    /// Tests that the obsolete no-paths fallback resolves <c>ILightFramePaths</c> from the DI
-    /// container. Backward-compatibility only — production code passes paths explicitly so the
-    /// scanner never builds a throwaway service provider.
-    /// </summary>
-    [Fact]
-    public void AddModulesAndPlugins_WithoutPaths_ResolvesPathsFromServiceProvider()
-    {
-        // Arrange
-        var modulesRoot = this.CreateModulesFolder();
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-
-        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
-
-        var services = new ServiceCollection();
-        DefaultConfiguration.AddLightFramePaths(services, CreateConfiguration(modulesRoot));
-
-        // Act
-#pragma warning disable CS0618 // Type or member is obsolete — this test pins the fallback itself
-        DefaultConfiguration.AddModulesAndPlugins(services, source);
-#pragma warning restore CS0618
-
-        // Assert
-        Assert.Contains(alphaDll, source.AttemptedPaths);
     }
 
     /// <inheritdoc/>

@@ -8,6 +8,7 @@ namespace Xpleria.LightFrame.Web;
 
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,15 +23,25 @@ using Xpleria.LightFrame.Web.SignalR.Hubs;
 /// <remarks>
 /// Initializes a new instance of the <see cref="WebApplication"/> class.
 /// </remarks>
-/// <param name="serviceProvider">The application-wide service provider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public class WebApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(serviceProvider, applicationStartupConfig, logger)
+public class WebApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(applicationStartupConfig, logger)
 {
     /// <summary>
     /// Gets the notification hub context.
     /// </summary>
     protected IHubContext<NotificationHub> NotificationHubContext => this.ServiceProvider.GetRequiredService<IHubContext<NotificationHub>>();
+
+    /// <summary>
+    /// The pipeline-moment seam (compose → load → pipeline → start): applies the loaded modules'
+    /// declarations to the built <see cref="Microsoft.AspNetCore.Builder.WebApplication"/>. The
+    /// signature lands in Phase 2; Phase 5's host-owned web path body-swaps the pipeline into
+    /// this method, so nothing re-types the mapping code between now and then.
+    /// </summary>
+    /// <param name="app">The web application built by the host, after the load moment completes.</param>
+    protected virtual void ConfigureAppInternal(Microsoft.AspNetCore.Builder.WebApplication app)
+    {
+    }
 
     /// <inheritdoc/>
     public override async Task NotifyAsync(string message, NotificationType notificationType)

@@ -24,6 +24,16 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     where TComponent : IComponent
     where TPlugin : IPlugin
 {
+    // Single-flight load state. The load task is cached once and every caller awaits the same
+    // task; a faulted task stays cached, so a failed load aborts startup and is never retried
+    // (a retry could duplicate entries in LoadedPluginsList/LoadedComponentsList).
+#if NET9_0_OR_GREATER
+    private readonly Lock loadGate = new();
+#else
+    private readonly object loadGate = new();
+#endif
+    private Task? loadTask;
+
     /// <summary>
     /// Gets the list of plugins that weren't loaded due to conflicts.
     /// </summary>
@@ -80,6 +90,28 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     /// <inheritdoc/>
     public IList<TPlugin> GetLoadedPlugins() => [.. this.LoadedPluginsList.OfType<TPlugin>()];
 
+    /// <summary>
+    /// Gets a value indicating whether the load moment completed successfully for this module.
+    /// </summary>
+    public bool IsLoaded => this.loadTask?.IsCompletedSuccessfully == true;
+
+    /// <summary>
+    /// Runs the load step. Single-flight: the first caller creates the load task and everyone
+    /// else awaits it — no bool race when <see cref="InitAsync"/> and <see cref="LoadAsync"/>
+    /// overlap. A faulted task stays cached, so a failed load is never retried.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <returns>A task that completes once the module's load step has run to completion.</returns>
+    public Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        // Single-flight: the first caller creates the task, everyone else awaits it. No bool race
+        // when InitAsync and LoadAsync overlap.
+        lock (this.loadGate)
+        {
+            return this.loadTask ??= this.LoadCoreAsync(cancellationToken);
+        }
+    }
+
     /// <inheritdoc/>
     public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
     {
@@ -89,12 +121,9 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             return;
         }
 
-        await this.OnBeforeInitAsync(cancellationToken).ConfigureAwait(false);
-
-        this.ConfigureModule();
-
-        this.LoadAllPlugins();
-        this.LoadAllComponents();
+        // Self-load: no-op when the hosting spine already ran the load moment (the single-flight
+        // task returns immediately), otherwise the load happens here exactly as before.
+        await this.LoadAsync(cancellationToken).ConfigureAwait(false);
 
         await this.OnStartHostAsync(cancellationToken).ConfigureAwait(false);
 
@@ -146,6 +175,24 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     /// <param name="plugin">A plugin of the module.</param>
     protected virtual void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
     {
+    }
+
+    /// <summary>
+    /// The body of the load moment: <see cref="ConfigureModule"/>, then the
+    /// plugin and component loads with their conflict resolution. Called once — through the
+    /// single-flight <see cref="LoadAsync"/> — whether the load moment or
+    /// <see cref="InitAsync"/> got there first.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <returns>A task that completes once the module's declarations are loaded.</returns>
+    protected virtual async Task LoadCoreAsync(CancellationToken cancellationToken)
+    {
+        await this.OnBeforeInitAsync(cancellationToken).ConfigureAwait(false);
+
+        this.ConfigureModule();
+
+        this.LoadAllPlugins();
+        this.LoadAllComponents();
     }
 
     /// <summary>

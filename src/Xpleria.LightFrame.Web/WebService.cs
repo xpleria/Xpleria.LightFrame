@@ -13,7 +13,9 @@ using Xpleria.LightFrame.Service;
 /// <summary>
 /// A service class for the application with default settings.
 /// </summary>
-public class WebService : GenericService<WebApplication>, IService<WebApplication>, IDisposable
+// IDisposable comes from GenericService; re-declaring it on the derived class breaks the dispose
+// pattern rule (S3881).
+public class WebService : GenericService<WebApplication>, IService<WebApplication>
 {
     /// <inheritdoc/>
     protected override void AddLogging(IServiceCollection services) => DefaultWebConfiguration.AddLogging(services);

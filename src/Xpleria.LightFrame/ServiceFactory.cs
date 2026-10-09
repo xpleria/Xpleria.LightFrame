@@ -6,18 +6,22 @@
 
 namespace Xpleria.LightFrame;
 
-using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.ServiceHosting;
 
 /// <summary>
-/// A static class used to run an application as a Service without Topshelf.
+/// A static class used to run an application as a Service without Topshelf. Everything runs off
+/// the one generic-host path the service builds (console, Windows service and systemd differ only
+/// by the service context the host detects, not by a framework branch), and single-instance is a
+/// per-instance file lock.
 /// </summary>
 public static class ServiceFactory
 {
@@ -34,22 +38,24 @@ public static class ServiceFactory
         where TService : class, IService, new() => RunAsync<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess).GetAwaiter().GetResult();
 
     /// <summary>
-        /// Starts the service asynchronously and waits until it stops.
-        /// </summary>
-        /// <typeparam name="TService">The type of the service.</typeparam>
-        /// <param name="serviceInfo">The service information.</param>
-        /// <param name="configureServices">The action that configures the services.</param>
-        /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
-        /// <param name="hostingEnvironment">The hosting environment of the application.</param>
-        /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-        /// <returns>A task that completes when the service stops.</returns>
-        public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-            where TService : class, IService, new()
-        {
-            AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
+    /// Starts the service asynchronously and waits until it stops.
+    /// </summary>
+    /// <typeparam name="TService">The type of the service.</typeparam>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    /// <returns>A task that completes when the service stops.</returns>
+    public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+        where TService : class, IService, new()
+    {
+        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
 
-        var startup = new ServiceStartupCoordinator();
-        if (!startup.EnsureSingleInstance(singleInstanceProcess))
+        // Single-instance guard: a per-instance file lock in a machine-scoped directory (the
+        // instance name comes from the P1 resolution seam). Released when the method returns.
+        using var instanceLock = singleInstanceProcess ? TryAcquireInstanceLock<TService>() : null;
+        if (singleInstanceProcess && instanceLock is null)
         {
             return;
         }
@@ -57,32 +63,14 @@ public static class ServiceFactory
         serviceInfo ??= ServiceInfo.Default();
 
         var service = new TService();
-        var signals = new ServiceSignalRegistrar();
-        var lifecycle = new ServiceLifecycleRunner();
-
-        signals.Register(service);
-
-        void ConfigureServices(IServiceCollection services)
+        var started = await service.StartAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
+        if (!started)
         {
-            services.AddSingleton<IOptionsProvider, BaseApplicationOptions>();
-            configureServices?.Invoke(services);
+            return;
         }
 
-        try
-        {
-            var started = await service.StartAsync(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated).ConfigureAwait(false);
-            if (!started)
-            {
-                return;
-            }
-
-            await service.WaitForInitializationAsync().ConfigureAwait(false);
-            await lifecycle.WaitForStopAsync(service).ConfigureAwait(false);
-        }
-        finally
-        {
-            signals.Unregister();
-        }
+        await service.WaitForInitializationAsync().ConfigureAwait(false);
+        await WaitForStoppedAsync(service).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -143,5 +131,29 @@ public static class ServiceFactory
     public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
         return RunAsync<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
+    }
+
+    private static InstanceLock? TryAcquireInstanceLock<TService>()
+        where TService : class, IService, new()
+    {
+        var configuration = DefaultConfiguration.BuildConfiguration();
+        var paths = new LightFramePaths(configuration);
+        var applicationName = typeof(TService).Assembly.GetName().Name ?? "Xpleria.LightFrame";
+        return InstanceLock.TryAcquire(applicationName, paths.Instance);
+    }
+
+    private static async Task WaitForStoppedAsync(IService service)
+    {
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void Handler(object? sender, EventArgs eventArgs)
+        {
+            service.Stopped -= Handler;
+            stopped.TrySetResult();
+        }
+
+        service.Stopped += Handler;
+
+        await stopped.Task.ConfigureAwait(false);
     }
 }

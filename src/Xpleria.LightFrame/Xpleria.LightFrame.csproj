@@ -10,8 +10,18 @@
 		<PackageReference Include="Microsoft.Extensions.Configuration.Json" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.CommandLine" />
 		<PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" />
+		<PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+		<PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Console" />
 		<PackageReference Include="Newtonsoft.Json" />
+	</ItemGroup>
+
+	<!-- The framework's satellite assemblies and tests bind the application's service provider
+	     (post-Build, exactly once) through BaseApplication.BindServiceProvider. -->
+	<ItemGroup>
+		<InternalsVisibleTo Include="Xpleria.LightFrame.SelfHost" />
+		<InternalsVisibleTo Include="Xpleria.LightFrame.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>

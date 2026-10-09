@@ -9,7 +9,10 @@ namespace Xpleria.LightFrame.CommandLine;
 using Mono.Options;
 
 /// <summary>
-/// The instance options.
+/// The application's own command line options, used for the help text. These are the canonical
+/// switch definitions — the same switches
+/// <see cref="DependencyInjection.DefaultConfiguration.BuildConfiguration"/> maps into the
+/// <c>LightFrame:*</c> configuration keys.
 /// </summary>
 public class BaseApplicationOptions : IOptionsProvider
 {
@@ -18,11 +21,11 @@ public class BaseApplicationOptions : IOptionsProvider
     /// </summary>
     public BaseApplicationOptions()
     {
-        // The Constants shim is obsolete, but its OptionSets remain the canonical switch
-        // definitions (-i/--instance, -c/--constants) used to render help text.
-#pragma warning disable CS0618 // Type or member is obsolete
-        this.OptionSet = [.. Constants.InstanceArgs, .. Constants.ConstantsFileArgs];
-#pragma warning restore CS0618
+        this.OptionSet = new OptionSet
+        {
+            { "i|instance=", "The instance of the application.", _ => { } },
+            { "c|constants=", "The path to the constants file to be used.", _ => { } },
+        };
     }
 
     /// <inheritdoc/>

@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 /// <summary>
 /// An interface that defines an Application object.
 /// </summary>
-public interface IApplication : IFirstClassElement
+public interface IApplication : IFirstClassElement, ILoadableElement
 {
     /// <summary>
     /// Asynchronously waits until initialization is complete.
