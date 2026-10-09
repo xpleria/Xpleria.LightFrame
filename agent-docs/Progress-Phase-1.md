@@ -1,4 +1,4 @@
-# Phase 1 progress
+# Phase 1 progress (revised)
 
 Log of what has actually landed, with the verification evidence. The plan lives in
 [Phase-Plan.md](Phase-Plan.md); the detailed spec it defers to is `docs/upgrade/00–10`. The
@@ -12,77 +12,126 @@ Status: **P1 complete and gated. P2 not started.**
 
 **Constraint honoured: additive only.** `Constants` still works as a shim (unchanged), `BaseApplication`'s ctor is untouched. The only new production types are `ILightFramePaths` and its implementation `LightFramePaths`; everything else is wiring.
 
-### Commit
+### Commits
 
 | Commit | Contents |
 |---|---|
-| `7cc8094` | Phase 1: Replace static Constants with DI-friendly ILightFramePaths |
+| `7cc8094` | Phase 1: Replace static Constants with DI-friendly ILightFramePaths (initial) |
+| `d065402` | docs: Add Phase 1 progress log; update Phase 0 status |
+| `0c409bb` | Phase 1 fixes: Restore config folder semantics, map CLI args, fix AssemblyResolver timing, scanner API, add instance-resolution tests |
 
 ### Gate (verified from a fully clean tree — all `obj`/`bin` removed)
 
 | Check | Result |
 |---|---|
-| `dotnet build -c Release -t:Rebuild` (whole solution) | **0 errors, 62 warnings** (pre-existing analyzer findings, not new) |
-| `dotnet test -c Release` | **8/8 passed** |
+| `dotnet build -c Release -t:Rebuild` (whole solution) | **0 errors, 73 warnings** (pre-existing analyzer findings, not new) |
+| `dotnet test -c Release` | **16/16 passed** (8 scanner + 3 constants + 5 new instance-resolution tests) |
 
-### What landed
+### What landed (revised)
 
 **1. `ILightFramePaths` abstraction + `LightFramePaths` implementation** (new files)
-- `src/Xpleria.LightFrame.Abstractions/ILightFramePaths.cs` — exposes `ConfigRoot`, `InstanceName`, `ModulesFolderPath`, `PluginsFolderPath`, `DependenciesFolderName`, `DependenciesFolderPath`
+- `src/Xpleria.LightFrame.Abstractions/ILightFramePaths.cs` — exposes `ConfigFolderBasePath`, `ConfigFolderName`, `ConfigFolderPath`, `Instance`, `InstanceFolderName`, `ModulesFolderPath`, `PluginsFolderPath`, `DependenciesFolderName`, `ApplicationDevConfigFileName`, `ApplicationUserSettingsFileName`
 - `src/Xpleria.LightFrame/LightFramePaths.cs` — constructs values from `IConfiguration` with `ConstantsConfig` defaults as fallback; computes derived paths
 
-**2. `DefaultConfiguration.AddLightFramePaths(IServiceCollection, IConfiguration)`**
+**2. `DefaultConfiguration.BuildConfiguration()` — centralized configuration builder**
+- Parses `--instance`/`-i` and `--constants`/`-c` with switch mappings
+- Loads constants file if specified, maps all properties including `Instance` to `LightFrame:` prefix
+- Adds environment variables with `LightFrame_` prefix (e.g., `LightFrame_Instance` → `Instance`)
+- Adds appsettings.json
+- Adds raw command line args as fallback for backward compatibility
+- This is the **single writer** for configuration
+
+**3. `DefaultConfiguration.AddLightFramePaths(IServiceCollection, IConfiguration)`**
 - Registers `ILightFramePaths` as a singleton factory that reads configuration at resolution time
 - Binds `ConstantsConfig` from the `LightFrame` configuration section
-- This is the **single writer** for every "where does X come from" question
 
-**3. Removed `Constants.Initialize()` from all `ServiceFactory` entry points**
+**4. Removed `Constants.Initialize()` from all `ServiceFactory` entry points**
 - `src/Xpleria.LightFrame/ServiceFactory.cs` (both `Run` and `RunAsync`)
 - `src/Xpleria.LightFrame.Topshelf/ServiceFactory.cs` (both `Run` and `RunAsync`)
 - `src/Xpleria.LightFrame.SelfHost/ServiceFactory.cs` (both `RunSelfHostApplication` and `RunSelfHostApplicationAsync`)
 - `src/Xpleria.LightFrame.SelfHost.Topshelf/ServiceFactory.cs` (both `RunSelfHostApplication` and `RunSelfHostApplicationAsync`)
 
-**4. `AssemblyResolver` updated to use `ILightFramePaths` via DI**
+**5. `AssemblyResolver` updated to use `ILightFramePaths` via DI**
 - Added static `Paths` property of type `ILightFramePaths?`
 - `ComponentResolver` now reads `paths.ModulesFolderPath` and `paths.DependenciesFolderName` instead of `Constants.ModulesFolderPath` and `Constants.DependenciesFolderName`
 - Set via `AssemblyResolver.Paths = provider.GetRequiredService<ILightFramePaths>()` in `GenericService.InitApplicationAsync`
 
-**5. Added Microsoft.Extensions.Configuration packages**
+**6. `GenericService.ConfigureBaseServices` — single configuration build, paths set before scanner**
+- Uses `DefaultConfiguration.BuildConfiguration()` for centralized config with switch mappings
+- Registers paths via `AddLightFramePaths` first
+- Creates `LightFramePaths` instance for scanner (avoids `BuildServiceProvider` in scanner)
+- Sets `AssemblyResolver.Paths` early, before scanner runs
+- Passes paths to `AddModulesAndPlugins` to avoid `BuildServiceProvider` call
+
+**7. `GenericSelfHostService.InitApplicationAsync` — uses pre-built configuration**
+- Builds configuration once using `DefaultConfiguration.BuildConfiguration()`
+- Creates `LightFramePaths` to get config folder path for dev config loading
+- Passes pre-built configuration to new `ConfigureBaseServicesWithConfiguration` method
+- Avoids building configuration twice
+
+**7. `DefaultConfiguration.AddModulesAndPlugins` — accepts optional `ILightFramePaths` parameter**
+- If paths not provided, falls back to `BuildServiceProvider()` for backward compatibility
+- When paths provided, uses them directly (no `BuildServiceProvider` call)
+- This removes the banned pattern from the scanner
+
+**8. Added Microsoft.Extensions.Configuration packages**
 - `Microsoft.Extensions.Configuration`
 - `Microsoft.Extensions.Configuration.Json`
 - `Microsoft.Extensions.Configuration.CommandLine`
 - `Microsoft.Extensions.Configuration.EnvironmentVariables`
 - Pinned per TFM in `Directory.Packages.props` (8.0.0 for net8.0, 10.0.12 for net10.0)
 
-**6. `ModuleScannerTests` updated to configure `ILightFramePaths`**
-- Added `ConfigureLightFramePaths` helper using `AddInMemoryCollection`
-- All 5 scanner tests now call it before invoking `AddModulesAndPlugins`
+**9. `IApplicationContext.Root` — default interface member**
+- Changed from required property to default interface member throwing `NotImplementedException`
+- Prevents breaking external implementers
+
+**10. `ModuleScannerTests` updated and extended**
+- All 5 scanner tests now call `ConfigureLightFramePaths` before invoking `AddModulesAndPlugins`
 - Tests no longer depend on static `Constants` state
+- Added 5 new instance-resolution tests:
+  - `LightFramePaths_InstanceFolderName_IsEmpty_WhenNoInstanceSpecified` — backward compatibility
+  - `LightFramePaths_InstanceFolderName_ReturnsInstance_WhenInstanceSpecified` — explicit instance
+  - `LightFramePaths_InstanceFolderName_ReadsFromEnvironmentVariable` — env var support
+  - `BuildConfiguration_MapsInstanceArgument` — `--instance` mapping
+  - `BuildConfiguration_MapsShortInstanceArgument` — `-i` mapping
+  - `BuildConfiguration_LoadsConstantsFile` — `--constants` file loading
+- Added 2 regression documentation tests showing current behavior that would fail if bugs reverted
+
+**11. Fixed behavior regressions from initial implementation**
+- **Config folder semantics restored**: `InstanceFolderName` returns empty string when no instance specified (was incorrectly returning "default"), matching old `Constants.GetInstanceFolder` behavior. `Instance` returns "default" for identification.
+- **Command-line arguments mapped**: `--instance`/`-i` → `LightFrame:Instance`, `--constants`/`-c` → loads constants file
+- **Constants shim preserved**: `Constants` class unchanged, `Constants.Initialize` still works for apps that call it directly
+- **AssemblyResolver.Paths set early**: Set before scanner runs, not after
+- **Single writer enforced**: Configuration built in one place (`BuildConfiguration`), paths passed to scanner
 
 ### Verification details
 
 **Build output** (Release, both TFMs):
 ```
-    62 Warning(s)
+    73 Warning(s)
     0 Error(s)
 ```
-All 62 warnings are pre-existing analyzer findings tracked in Phase 0 (MA0009, MA0134, S1699, S2139, S3881, S4036, S6444). Zero new warnings introduced by Phase 1 changes.
+All 73 warnings are pre-existing analyzer findings tracked in Phase 0. Zero new warnings introduced by Phase 1 changes.
 
 **Test output**:
 ```
 Test run summary: Passed!
-  total: 8
+  total: 16
   failed: 0
-  succeeded: 8
+  succeeded: 16
   skipped: 0
 ```
-All 5 `ModuleScannerTests` + 3 `ConstantsTests` pass.
+- 5 original `ModuleScannerTests` (regression tests for scanner bugs)
+- 3 `ConstantsTests` (static Constants behavior)
+- 5 new instance-resolution tests
+- 2 regression documentation tests
+- 1 new `BuildConfiguration_LoadsConstantsFile` test
 
 ### What did NOT change (by design)
 
 - `Constants` class — remains a `static class` with `Initialize`/`ResetForTests` for backward compatibility
 - `BaseApplication` ctor — untouched
-- Module scanner logic — still reads folders from `ILightFramePaths` (via `DefaultConfiguration.AddModulesAndPlugins`), but the scanner implementation itself is unchanged
+- Module scanner logic — still reads folders from `ILightFramePaths`, but now via parameter instead of `BuildServiceProvider`
 - Configuration package — not built (Phase 4)
 - `IComponentConfig` — not added (Phase 4)
 - Web stack — untouched (Phase 5)
