@@ -56,8 +56,8 @@ public class ConstantsConfig
         public string PluginsFolderPath { get; set; } = System.IO.Path.Combine("Modules", "Plugins");
 
         /// <summary>
-        /// Gets or sets the application instance name.
-        /// </summary>
-        [JsonProperty("instance")]
-        public string Instance { get; set; } = "default";
+                /// Gets or sets the application instance name.
+                /// </summary>
+                [JsonProperty("instance")]
+                public string Instance { get; set; } = string.Empty;
     }

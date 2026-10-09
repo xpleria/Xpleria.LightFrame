@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------
 // <copyright file="DefaultConfiguration.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.DependencyInjection;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -19,6 +20,7 @@ using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Reflection;
+using Mono.Options;
 
 /// <summary>
 /// A class that contains methods for default configurations.
@@ -73,6 +75,79 @@ public static class DefaultConfiguration
     }
 
     /// <summary>
+    /// Builds the application configuration from command line args, constants file, environment variables, and appsettings.json.
+    /// This is the single place where configuration is built, ensuring consistent switch mappings.
+    /// </summary>
+    /// <param name="args">Command line arguments. Defaults to Environment.GetCommandLineArgs().</param>
+    /// <returns>The built configuration.</returns>
+    public static IConfiguration BuildConfiguration(string[]? args = null)
+    {
+        args ??= Environment.GetCommandLineArgs();
+
+        // Parse --instance/-i and --constants/-c with switch mappings
+        string? instance = null;
+        string? constantsFile = null;
+
+        var opts = new OptionSet
+        {
+            { "i|instance=", "The instance of the application.", v => instance = v },
+            { "c|constants=", "The path to the constants file to be used.", v => constantsFile = v },
+        };
+
+        try
+        {
+            opts.Parse(args);
+        }
+        catch
+        {
+            // Ignore parse errors; configuration will use defaults
+        }
+
+        var builder = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: true)
+            .AddEnvironmentVariables("LightFrame_");
+
+        // Load constants file if specified
+                if (!string.IsNullOrEmpty(constantsFile))
+                {
+                    var constantsConfig = ConstantsInitializer.LoadFromFile(constantsFile);
+                    if (constantsConfig != null)
+                    {
+                        // Add constants as in-memory configuration with LightFrame: prefix
+                        var constantsDict = new Dictionary<string, string?>
+                        {
+                            ["LightFrame:ApplicationDevConfigFileName"] = constantsConfig.ApplicationDevConfigFileName,
+                            ["LightFrame:ApplicationUserSettingsFileName"] = constantsConfig.ApplicationUserSettingsFileName,
+                            ["LightFrame:ConfigFolderName"] = constantsConfig.ConfigFolderName,
+                            ["LightFrame:ConfigFolderBasePath"] = constantsConfig.ConfigFolderBasePath,
+                            ["LightFrame:DependenciesFolderName"] = constantsConfig.DependenciesFolderName,
+                            ["LightFrame:ModulesFolderPath"] = constantsConfig.ModulesFolderPath,
+                            ["LightFrame:PluginsFolderPath"] = constantsConfig.PluginsFolderPath,
+                            ["LightFrame:Instance"] = constantsConfig.Instance,
+                        };
+                        builder.AddInMemoryCollection(constantsDict);
+                    }
+                }
+
+        // Add command line args with switch mappings to LightFrame: prefix
+        var cmdLineDict = new Dictionary<string, string?>();
+        if (!string.IsNullOrEmpty(instance))
+        {
+            cmdLineDict["LightFrame:Instance"] = instance;
+        }
+        if (cmdLineDict.Count > 0)
+        {
+            builder.AddInMemoryCollection(cmdLineDict);
+        }
+
+        // Add raw command line args as fallback (without prefix) for backward compatibility
+        builder.AddCommandLine(args);
+
+        return builder.Build();
+    }
+
+    /// <summary>
     /// Registers the <see cref="ILightFramePaths"/> implementation using the given configuration.
     /// </summary>
     /// <param name="services">The service registry.</param>
@@ -102,10 +177,10 @@ public static class DefaultConfiguration
     /// </summary>
     /// <param name="services">The service registry.</param>
     /// <param name="assemblySource">The source used to load each discovered assembly.</param>
-    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource)
+    /// <param name="paths">The framework paths. If null, will be resolved from DI (requires AddLightFramePaths to be called first).</param>
+    public static void AddModulesAndPlugins(IServiceCollection services, IAssemblySource assemblySource, ILightFramePaths? paths = null)
     {
-        // ILightFramePaths must be registered before this call
-        var paths = services.BuildServiceProvider().GetRequiredService<ILightFramePaths>();
+        paths ??= services.BuildServiceProvider().GetRequiredService<ILightFramePaths>();
 
         // 1. Base directory
         ScanRegistrations<IModule>(services, AppContext.BaseDirectory, assemblySource);

@@ -59,9 +59,9 @@ public interface IApplicationContext
         string InstanceFolderName { get; }
 
         /// <summary>
-        /// Gets the resolution seam for all framework paths (config root, instance, modules, plugins, dependencies).
-        /// </summary>
-        ILightFramePaths Root { get; }
+                /// Gets the resolution seam for all framework paths (config root, instance, modules, plugins, dependencies).
+                /// </summary>
+                ILightFramePaths Root => throw new NotImplementedException("Root must be implemented by the application context.");
 
         /// <summary>
         /// Gets the application's IServiceProvider.

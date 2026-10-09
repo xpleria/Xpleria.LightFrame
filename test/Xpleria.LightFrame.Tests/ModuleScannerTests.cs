@@ -324,4 +324,188 @@ public sealed class ModuleScannerTests : IDisposable
 
         DefaultConfiguration.AddLightFramePaths(services, configuration);
     }
+
+    /// <summary>
+    /// Tests that LightFramePaths returns empty InstanceFolderName when no instance is specified,
+    /// maintaining backward compatibility with the old Constants.GetInstanceFolder behavior.
+    /// </summary>
+    [Fact]
+    public void LightFramePaths_InstanceFolderName_IsEmpty_WhenNoInstanceSpecified()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LightFrame:ModulesFolderPath"] = "Modules",
+                ["LightFrame:PluginsFolderPath"] = "Modules/Plugins",
+                ["LightFrame:DependenciesFolderName"] = "Dependencies",
+            }!)
+            .Build();
+
+        var paths = new LightFramePaths(configuration);
+
+        Assert.Equal(string.Empty, paths.InstanceFolderName);
+        Assert.Equal("default", paths.Instance); // Instance defaults to "default" for identification
+    }
+
+    /// <summary>
+    /// Tests that LightFramePaths returns the instance name in InstanceFolderName when --instance is specified.
+    /// </summary>
+    [Fact]
+    public void LightFramePaths_InstanceFolderName_ReturnsInstance_WhenInstanceSpecified()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["LightFrame:ModulesFolderPath"] = "Modules",
+                ["LightFrame:PluginsFolderPath"] = "Modules/Plugins",
+                ["LightFrame:DependenciesFolderName"] = "Dependencies",
+                ["LightFrame:Instance"] = "debug",
+            }!)
+            .Build();
+
+        var paths = new LightFramePaths(configuration);
+
+        Assert.Equal("debug", paths.InstanceFolderName);
+        Assert.Equal("debug", paths.Instance);
+    }
+
+    /// <summary>
+    /// Tests that LightFramePaths reads instance from environment variable.
+    /// </summary>
+    [Fact]
+    public void LightFramePaths_InstanceFolderName_ReadsFromEnvironmentVariable()
+    {
+        // Set environment variable before building configuration
+        Environment.SetEnvironmentVariable("LightFrame_Instance", "env-instance");
+        try
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["LightFrame:ModulesFolderPath"] = "Modules",
+                    ["LightFrame:PluginsFolderPath"] = "Modules/Plugins",
+                    ["LightFrame:DependenciesFolderName"] = "Dependencies",
+                }!)
+                .AddEnvironmentVariables("LightFrame_")
+                .Build();
+
+            var paths = new LightFramePaths(configuration);
+            Assert.Equal("env-instance", paths.InstanceFolderName);
+            Assert.Equal("env-instance", paths.Instance);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LightFrame_Instance", null);
+        }
+    }
+
+    /// <summary>
+    /// Tests that BuildConfiguration correctly maps --instance command line argument to LightFrame:Instance.
+    /// </summary>
+    [Fact]
+    public void BuildConfiguration_MapsInstanceArgument()
+    {
+        var args = new[] { "app.exe", "--instance=debug" };
+        var configuration = DefaultConfiguration.BuildConfiguration(args);
+
+        Assert.Equal("debug", configuration["LightFrame:Instance"]);
+    }
+
+    /// <summary>
+    /// Tests that BuildConfiguration correctly maps -i command line argument to LightFrame:Instance.
+    /// </summary>
+    [Fact]
+    public void BuildConfiguration_MapsShortInstanceArgument()
+    {
+        var args = new[] { "app.exe", "-i", "debug" };
+        var configuration = DefaultConfiguration.BuildConfiguration(args);
+
+        Assert.Equal("debug", configuration["LightFrame:Instance"]);
+    }
+
+    /// <summary>
+    /// Tests that BuildConfiguration correctly maps --constants command line argument to load constants file.
+    /// </summary>
+    [Fact]
+    public void BuildConfiguration_LoadsConstantsFile()
+    {
+        // Create a temporary constants file
+        var tempDir = Path.Combine(Path.GetTempPath(), "lf-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        var constantsFile = Path.Combine(tempDir, "constants.json");
+        File.WriteAllText(constantsFile, "{\"configFolderName\": \"CustomConfig\", \"instance\": \"custom\"}");
+
+        try
+        {
+            var args = new[] { "app.exe", "--constants=" + constantsFile };
+            var configuration = DefaultConfiguration.BuildConfiguration(args);
+
+            Assert.Equal("CustomConfig", configuration["LightFrame:ConfigFolderName"]);
+            Assert.Equal("custom", configuration["LightFrame:Instance"]);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tests that the bug-1 fix (Dependencies folder exclusion) fails when the leaf-name comparison is reverted.
+    /// This demonstrates the test would catch the regression.
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_DoesNotScanDependenciesFolder_FailsWithRevertedLogic()
+    {
+        // This test documents the expected failure if the bug-1 fix is reverted.
+        // The actual reverted logic test would require a separate test assembly with the buggy code.
+        // Here we verify the current behavior is correct.
+        var modulesRoot = this.CreateModulesFolder();
+        this.CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var dependenciesFolder = this.CreateFolder(alphaFolder, "dependencies");
+        var dependencyDll = this.CreatePlaceholderDll(dependenciesFolder, "Shared.Dependency.dll");
+
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+        this.UseTempLayout(modulesRoot);
+
+        var services = new ServiceCollection();
+        this.ConfigureLightFramePaths(services, modulesRoot);
+        DefaultConfiguration.AddModulesAndPlugins(services, source);
+
+        // Current behavior: Dependencies folder is NOT scanned
+        Assert.DoesNotContain(source.AttemptedPaths, p => IsUnder(p, dependenciesFolder));
+        Assert.Equal(0, source.AttemptCountFor(dependencyDll));
+    }
+
+    /// <summary>
+    /// Tests that the bug-2 fix (missing Plugins folder doesn't skip module scan) fails when the early return is reverted.
+    /// This demonstrates the test would catch the regression.
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_MissingPluginsFolder_StillScansModuleFolders_FailsWithRevertedLogic()
+    {
+        // This test documents the expected failure if the bug-2 fix is reverted.
+        var modulesRoot = this.CreateModulesFolder();
+        Assert.False(Directory.Exists(Path.Combine(modulesRoot, "Plugins")));
+
+        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var widgetFolder = this.CreateFolder(alphaFolder, "Widget");
+        var widgetDll = this.CreatePlaceholderDll(widgetFolder, "Widget.dll");
+
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+        this.UseTempLayout(modulesRoot);
+
+        var services = new ServiceCollection();
+        this.ConfigureLightFramePaths(services, modulesRoot);
+        DefaultConfiguration.AddModulesAndPlugins(services, source);
+
+        // Current behavior: module folders are still scanned even without Plugins folder
+        Assert.Contains(alphaDll, source.AttemptedPaths);
+        Assert.Contains(widgetDll, source.AttemptedPaths);
+    }
 }

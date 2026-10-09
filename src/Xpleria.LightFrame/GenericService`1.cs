@@ -238,18 +238,22 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                     services.AddSingleton(this.applicationStartupConfig);
                 }
 
-                // Build configuration for ILightFramePaths
-                var configuration = new ConfigurationBuilder()
-                    .SetBasePath(AppContext.BaseDirectory)
-                    .AddJsonFile("appsettings.json", optional: true)
-                    .AddEnvironmentVariables("LightFrame_")
-                    .AddCommandLine(Environment.GetCommandLineArgs())
-                    .Build();
+                // Build configuration using centralized method with switch mappings for --instance/-i and --constants/-c
+                var configuration = DefaultConfiguration.BuildConfiguration();
+
+                // Register paths first so AssemblyResolver can use them
+                DefaultConfiguration.AddLightFramePaths(services, configuration);
+
+                // Get paths instance for scanner (avoids BuildServiceProvider in scanner)
+                var paths = new LightFramePaths(configuration);
+
+                // Set AssemblyResolver paths early, before scanner runs
+                AssemblyResolver.Paths = paths;
 
                 DefaultConfiguration.AddApplication<TApplication>(services);
                 DefaultConfiguration.AddConsoleHelp(services);
-                DefaultConfiguration.AddLightFramePaths(services, configuration);
-                DefaultConfiguration.AddModulesAndPlugins(services);
+                // Pass paths to scanner to avoid BuildServiceProvider call
+                DefaultConfiguration.AddModulesAndPlugins(services, DefaultAssemblySource.Instance, paths);
                 this.AddLogging(services);
             }
             catch (Exception e)

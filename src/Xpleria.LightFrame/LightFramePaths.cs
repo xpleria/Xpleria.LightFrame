@@ -41,10 +41,14 @@ public sealed class LightFramePaths : ILightFramePaths
     public string ConfigFolderPath => Path.Combine(this.ConfigFolderBasePath, this.ConfigFolderName, this.InstanceFolderName);
 
     /// <inheritdoc/>
-    public string Instance => this.configuration["LightFrame:Instance"] ?? this.defaults.Instance;
+    public string Instance => string.IsNullOrEmpty(this.configuration["LightFrame:Instance"]) 
+        ? (string.IsNullOrEmpty(this.configuration["Instance"]) 
+            ? (string.IsNullOrEmpty(this.defaults.Instance) ? "default" : this.defaults.Instance)
+            : this.configuration["Instance"])
+        : this.configuration["LightFrame:Instance"];
 
     /// <inheritdoc/>
-    public string InstanceFolderName => this.Instance;
+    public string InstanceFolderName => this.configuration["LightFrame:Instance"] ?? this.configuration["Instance"] ?? this.defaults.Instance ?? string.Empty;
 
     /// <inheritdoc/>
     public string ModulesFolderPath => this.configuration["LightFrame:ModulesFolderPath"] ?? this.defaults.ModulesFolderPath;
