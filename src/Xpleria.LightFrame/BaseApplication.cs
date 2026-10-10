@@ -392,15 +392,19 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     /// load task and everyone else awaits it; a faulted task stays cached, so a failed load is
     /// never retried.
     /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <param name="cancellationToken">A token used to cancel <b>waiting</b> for the load. The
+    /// shared load task itself is bound to the application's lifetime token, never to the first
+    /// caller's token — later callers share the load and must not observe its cancellation.</param>
     /// <returns>A task that completes once the application's load step has run to completion.</returns>
     public Task LoadAsync(CancellationToken cancellationToken = default)
     {
         // Single-flight: the first caller creates the task, everyone else awaits it. No bool race
-        // when InitAsync and LoadAsync overlap.
+        // when InitAsync and LoadAsync overlap. The shared task carries the application's
+        // lifetime token, NOT the first caller's: the load outlives any one caller, and a later
+        // caller must not find its load cancelled by someone else's token.
         lock (this.loadGate)
         {
-            return this.loadTask ??= this.LoadCoreAsync(cancellationToken);
+            return this.loadTask ??= this.LoadCoreAsync(this.CancellationToken);
         }
     }
 

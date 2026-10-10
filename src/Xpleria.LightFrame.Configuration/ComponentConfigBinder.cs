@@ -8,10 +8,12 @@ namespace Xpleria.LightFrame.Configuration;
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// The host-tier compose bridge (doc 3.2.9(a) "component config is declared at host level"):
@@ -32,8 +34,13 @@ public static class ComponentConfigBinder
     /// <param name="services">The host's service collection, holding the
     /// <see cref="IComponentConfig"/> descriptors.</param>
     /// <param name="fallbackRootPath">The root to use when no <c>config-root</c> key is set; the
-    /// framework passes the legacy config folder so the new system works without extra setup.</param>
-    public static void ConfigureComponentConfigs(IConfiguration configuration, IServiceCollection services, string? fallbackRootPath = null)
+    /// framework passes the legacy config folder so the new system works without extra setup.
+    /// This is also where the one-time legacy-store migration looks for the old
+    /// <c>dev-config.json</c>/<c>user-settings.json</c> files (they only ever lived there).</param>
+    /// <param name="logger">An optional logger for the legacy migration's report (unmatched keys,
+    /// section errors, an unreadable store). The framework passes its binder logger; direct
+    /// callers (tests) may omit it.</param>
+    public static void ConfigureComponentConfigs(IConfiguration configuration, IServiceCollection services, string? fallbackRootPath = null, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(services);
@@ -55,6 +62,15 @@ public static class ComponentConfigBinder
 
         var root = new ConfigRoot(rootPath);
         var lifecycle = new ConfigLifecycleManager(root);
+
+        // One-time legacy migration (doc 3.3.0, step 7): values in the old Newtonsoft store
+        // carry into the per-component files BEFORE the lifecycle pass ensures them, so the
+        // binding below reads defaults + migrated values. The store renames to *.migrated on
+        // success (idempotent re-runs); a missing store is the common case and costs nothing.
+        // An unreadable store is left in place untouched and logged — the new files start from
+        // defaults and the store stays available for inspection.
+        MigrateLegacyStore(configs, lifecycle, fallbackRootPath, logger);
+
         var builder = configuration as IConfigurationBuilder
             ?? throw new InvalidOperationException(
                 "The configuration must also be an IConfigurationBuilder (the generic host's Configuration is); the component files are added as sources.");
@@ -75,6 +91,57 @@ public static class ComponentConfigBinder
         foreach (var component in configs)
         {
             BindByType(services, component.SettingsType, configuration.GetSection(component.SectionName));
+        }
+    }
+
+    /// <summary>
+    /// Runs the one-time legacy-store migration over both legacy store files (dev and user) in
+    /// the legacy config folder, reporting the outcome. No-op when no fallback root was provided
+    /// (a direct binder caller with an explicit <c>config-root</c> owns its migration timing).
+    /// </summary>
+    private static void MigrateLegacyStore(IReadOnlyList<IComponentConfig> configs, ConfigLifecycleManager lifecycle, string? fallbackRootPath, ILogger? logger)
+    {
+        if (fallbackRootPath is null)
+        {
+            return;
+        }
+
+        var migrator = new LegacyConfigMigrator(lifecycle);
+        foreach (var storeName in new[] { "dev-config.json", "user-settings.json" })
+        {
+            var storePath = Path.Combine(fallbackRootPath, storeName);
+            if (!File.Exists(storePath))
+            {
+                continue;
+            }
+
+            var result = migrator.Migrate(configs, storePath);
+            if (result.Error is not null)
+            {
+                logger?.LogError("The legacy config store '{StorePath}' could not be migrated and was left in place: {Error}", storePath, result.Error);
+                continue;
+            }
+
+            if (!result.Migrated)
+            {
+                continue;
+            }
+
+            logger?.LogInformation(
+                "The legacy config store '{StorePath}' migrated {MigratedEntries} entries into per-component files and was renamed '{MigratedPath}'.",
+                storePath,
+                result.MigratedEntries,
+                storePath + ".migrated");
+
+            foreach (var key in result.UnmatchedKeys)
+            {
+                logger?.LogWarning("The legacy config key '{Key}' matched no component config and was not migrated.", key);
+            }
+
+            foreach (var error in result.SectionErrors)
+            {
+                logger?.LogWarning("The legacy config store '{StorePath}' had a section error: {Error}", storePath, error);
+            }
         }
     }
 
@@ -118,7 +185,7 @@ public static class ComponentConfigBinder
         var conflicting = configs
             .GroupBy(c => (c.RelativePath, c.Format, c.SectionName), SectionIdentityComparer.Instance)
             .Where(g => g.Count() > 1)
-            .Select(g => $"({g.Key.RelativePath}, {g.Key.Format}, {g.Key.SectionName}) claimed by {string.Join(", ", g.Select(c => c.SettingsType.FullName))}")
+            .Select(g => $"({g.Key.RelativePath}, {g.Key.Format}, {g.Key.SectionName}) claimed by {string.Join(", ", g.Select(c => c.GetType().FullName))} (settings: {string.Join(", ", g.Select(c => c.SettingsType.FullName))})")
             .ToList();
 
         if (conflicting.Count > 0)

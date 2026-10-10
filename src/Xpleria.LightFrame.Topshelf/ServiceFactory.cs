@@ -71,7 +71,18 @@ public static class ServiceFactory
         {
             logger.LogError("Instance already running! Cannot start Application");
             logger.LogError("Press any key to exit...");
-            Console.ReadKey();
+            try
+            {
+                // Best-effort console wait: blocked under services/containers.
+                if (Environment.UserInteractive && !Console.IsOutputRedirected)
+                {
+                    Console.ReadKey();
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
             return;
         }
 

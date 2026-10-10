@@ -241,9 +241,19 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         // console provider is cleared so the compose below re-adds exactly the old set.
         builder.Logging.ClearProviders();
 
-        // Compose moment: base services (paths, assembly resolver, application, scanner, logging)
-        // first, then the caller's registrations — all on the host's one service collection.
-        this.ConfigureBaseServices(builder.Services);
+        // ONE configuration: LightFrame's BuildConfiguration (command line — including the
+        // --instance/--constants switch mappings —, environment, appsettings) is chained into the
+        // host builder's configuration, appended last so it wins for the keys it defines. Paths,
+        // the compose below, the component-config pass and everything the host resolves
+        // afterwards all read this one chain; nothing builds a second source of truth for paths.
+        // (Host.CreateApplicationBuilder() with no args adds no command-line provider of its
+        // own — chaining LightFrame's is what carries --instance/--config-root through.)
+        var applicationConfiguration = DefaultConfiguration.BuildConfiguration();
+        builder.Configuration.AddConfiguration(applicationConfiguration);
+
+        // Compose moment: base services (paths, application, scanner, logging) first, then the
+        // caller's registrations — all on the host's one service collection.
+        this.ConfigureBaseServices(builder.Services, applicationConfiguration);
         configureServices?.Invoke(builder.Services);
 
         // Component-config compose pass (Phase 4): the scan registered the IComponentConfig
@@ -254,7 +264,8 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         ComponentConfigBinder.ConfigureComponentConfigs(
             builder.Configuration,
             builder.Services,
-            new LightFramePaths(builder.Configuration).ConfigFolderPath);
+            new LightFramePaths(applicationConfiguration).ConfigFolderPath,
+            LogFactory.GetLogger("Xpleria.LightFrame.Configuration.ComponentConfigBinder"));
 
         // The init gate is registered last, so consumer hosted services (registered above via
         // configureServices) start before the application's initialization, by registration order.
@@ -345,8 +356,30 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
             }
 
             this.Logger.LogError("Press any key to exit...");
-            Console.ReadKey();
+            WaitForAKeyIfInteractive();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Waits for a key when the process has an interactive console; a blocking
+    /// <see cref="Console.ReadKey()"/> under a Windows service, a container or redirected streams
+    /// would hang (or throw) — and must never replace the exception it is reporting.
+    /// </summary>
+    private static void WaitForAKeyIfInteractive()
+    {
+        if (!Environment.UserInteractive || Console.IsOutputRedirected)
+        {
+            return;
+        }
+
+        try
+        {
+            Console.ReadKey();
+        }
+        catch (InvalidOperationException)
+        {
+            // Input is redirected too; the console wait is best-effort.
         }
     }
 

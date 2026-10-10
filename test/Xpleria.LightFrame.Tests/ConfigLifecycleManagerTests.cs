@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame.Tests;
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.Tests.Fixtures;
@@ -146,7 +147,7 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     [Fact]
     public void EnsureValidConfigFile_UnimplementedFormat_FailsFast()
     {
-        var yamlConfig = new YamlConfig();
+        var yamlConfig = (IComponentConfig)DispatchProxy.Create<IComponentConfig, InlineComponentConfig>();
 
         var exception = Assert.Throws<NotSupportedException>(() => this.manager.EnsureValidConfigFile([yamlConfig]));
         Assert.Contains("Xpleria.LightFrame.Configuration.Yaml", exception.Message, StringComparison.Ordinal);
@@ -201,14 +202,21 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     }
 
     /// <summary>
-    /// A YAML-format config, used to prove the fail-fast.
+    /// A runtime-shaped config (a <see cref="DispatchProxy"/> over the interface): deliberately
+    /// broken fixtures must never exist as types in a scanned assembly — the spine scan sweeps
+    /// the whole test assembly, and a YAML-claiming fixture there would abort every compose.
     /// </summary>
-    private sealed class YamlConfig : ComponentConfig<TestUserSettings>
+    private class InlineComponentConfig : DispatchProxy
     {
-        public override string RelativePath => "user/user-settings";
-
-        public override string SectionName => "UserSettings";
-
-        public override ConfigFileFormat Format => ConfigFileFormat.Yaml;
+        protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
+        {
+            "get_RelativePath" => "user/user-settings",
+            "get_SectionName" => "UserSettings",
+            "get_SettingsType" => typeof(TestUserSettings),
+            "get_Format" => ConfigFileFormat.Yaml,
+            "get_UserEditable" => false,
+            "get_ReloadOnChange" => false,
+            _ => null,
+        };
     }
 }

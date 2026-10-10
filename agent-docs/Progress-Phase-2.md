@@ -66,7 +66,7 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 2, `docs/upgrade/05-Hosting.md` 
 
 | Diagnostic | Count (per TFM) | Owner |
 |---|---|---|
-| S2139 | 18 | Phase 4 (logging/observability) |
+| S2139 | 18 | Phase 6 (logging/observability — execution numbering; the plan's Phase 4) |
 | S6444 | 6 | Phase 3 (input handling) |
 | MA0009 | 6 | Phase 3 (configuration/input handling) |
 | S4036 | 4 | Phase 5 (web/process launching) |

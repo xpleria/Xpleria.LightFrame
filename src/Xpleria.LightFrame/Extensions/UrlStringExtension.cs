@@ -14,6 +14,12 @@ using System.Text.RegularExpressions;
 public static class UrlStringExtension
 {
     /// <summary>
+    /// The shared timeout for the URL-friendly regex transformations: the patterns are static and
+    /// linear, but the runtime inputs are not trusted, so each call is bounded (S6444).
+    /// </summary>
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>
     /// A string extension method that converts the specified string to a URL friendly string.
     /// </summary>
     /// <param name="sourceString">The source string.</param>
@@ -25,7 +31,17 @@ public static class UrlStringExtension
             return string.Empty;
         }
 
-        return Regex.Replace(Regex.Replace(Regex.Replace(sourceString.ToLowerInvariant(), @"[^a-z0-9\s-]", string.Empty), @"\s+", " ").Trim(), @"\s", "-");
+        return Regex.Replace(
+            Regex.Replace(
+                Regex.Replace(sourceString.ToLowerInvariant(), @"[^a-z0-9\s-]", string.Empty, RegexOptions.None, RegexTimeout),
+                @"\s+",
+                " ",
+                RegexOptions.None,
+                RegexTimeout).Trim(),
+            @"\s",
+            "-",
+            RegexOptions.None,
+            RegexTimeout);
     }
 
     /// <summary>

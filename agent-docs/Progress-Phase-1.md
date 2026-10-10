@@ -63,7 +63,7 @@ untouched. The only new production types are `ILightFramePaths` and its implemen
 
 | Diagnostic | Count (per TFM) | Owner |
 |---|---|---|
-| S2139 | 18 | Phase 4 (logging/observability) |
+| S2139 | 18 | Phase 6 (logging/observability — execution numbering; the plan's Phase 4) |
 | MA0134 | 16 | Phase 2 (hosting/DI) |
 | S3881 | 8 | Phase 2 (lifetimes) |
 | S6444 | 6 | Phase 3 (input handling) |

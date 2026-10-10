@@ -1,6 +1,7 @@
 # Progress — Phase 4: Configuration system
 
-> Status: **P4 complete and gated. P5 not started.**
+> Status: **P4 complete and gated; the external review round (2026-10-09) applied — see §Review
+> round below for the fixes and the tracked remainder. P5 not started.**
 
 Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/upgrade/03-Configuration-System.md`
 (§3.2 target state, §3.2.4 load→bind, §3.2.7 write path, §3.2.8 shared paths, §3.2.9 the bridge,
@@ -74,9 +75,53 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/
 
 | Check | Result |
 |---|---|
-| `dotnet build -c Release -t:Rebuild` (whole solution incl. examples) | **0 errors; warning counts identical to P3** (S2139 32, S6444 12, S1133 12, MA0009 12, S4036 8 — i.e. 38/TFM; the new package adds zero findings, Release enforces warnings-as-errors on src/) |
+| `dotnet build -c Release -t:Rebuild` (whole solution incl. examples) | **0 errors; warning counts identical to P3** (S2139 32, S6444 12, S1133 12, MA0009 12, S4036 8 — i.e. 38/TFM; the new package adds zero findings, Release enforces warnings-as-errors on src/). Superseded by the review round below: the regex fixes clear S6444/MA0009 entirely — the gate is now **26 warnings/TFM** (S2139 16, S1133 6, S4036 4) |
 | `dotnet test -c Release` | **60/60 passed** (30 prior + 30 new: 8 lifecycle, 8 write-path, 7 compose-bridge, 6 migrator, 1 scanner-registration) |
 | Example-app smoke run (net8, the full spine: compose → config → scan → module init → web host start) | **Application started, no failures** (previously crashed; see the defects below) |
+
+## Review round (external review of the P2–P4 work, 2026-10-09)
+
+Verified all claims; resolutions per item. Fixed in this round:
+- **Config bridge read the wrong configuration** (review #1, confirmed): the binder's
+  `fallbackRootPath` came from `LightFramePaths(builder.Configuration)` — the host builder's
+  chain, which has no command-line provider — so `--instance`/`--config-root` never reached the
+  component-config pass, and paths had two sources of truth. Fixed: `InitApplicationAsync` builds
+  `DefaultConfiguration.BuildConfiguration()` once, chains it into the host builder
+  (`AddConfiguration`), and paths/compose/binder all read that one chain.
+  Spine-level regression test added (`GenericServiceSpineTests`): through
+  `GenericService.StartAsync`, the component file lands in the root given via
+  `LightFrame_config-root` (env; the command line drives the same chain).
+- **`ModuleLoadContext` step 2 broke isolation** (review #2, confirmed): it returned any
+  process-loaded assembly by simple name, whatever context — another module's private copy could
+  satisfy this module's bind. Fixed: step 2 now considers only default-context assemblies.
+  Tests: a foreign collectible copy is not handed out (the host copy is); a module-folder copy of
+  a host-shipped dependency still unifies with the host (policy pinned — see the tracked list).
+- **Tests only ran on net10** (review #3, confirmed): `test/Directory.Build.props` now
+  multi-targets net8.0;net10.0 — the net8 leg is the compat-TFM safety net that would have caught
+  both P3 regressions. 128 tests, both TFMs.
+- **Migrator was never called outside tests** (review #5, confirmed): the compose pass now runs
+  the one-time legacy migration over `dev-config.json`/`user-settings.json` in the legacy config
+  folder (the fallback root) before the lifecycle pass; outcome (migrated entries, unmatched
+  keys, section errors, unreadable store) is logged through the framework binder logger.
+- **Regex findings** (review #6): `UrlStringExtension.ToUrlFriendly`'s three regexes got the
+  shared one-second timeout — S6444×12 and MA0009×12 cleared; the gate is now 26 warnings/TFM
+  (S2139 16, S1133 6, S4036 4).
+- **First caller's cancellation token was captured by the shared load** (review #6, confirmed):
+  `LoadAsync`'s single-flight task now carries the application's lifetime token; the caller
+  parameter cancels only the caller's wait.
+- **`Console.ReadKey()` in the three startup-failure paths** (review #4, partially): all three
+  sites are now interactive-only and best-effort (`Environment.UserInteractive`, redirected
+  streams, `InvalidOperationException` tolerated) — they can no longer hang a service/container
+  run or replace the exception being reported.
+- **Conflict diagnostics**: `FailFastOnConflicts` now names the config types, not just the
+  settings types (the old message made two different configs with one settings type look like a
+  duplicate registration).
+- **Test fixtures made spine-safe**: the whole test assembly is scanned by any spine test, so
+  deliberately-broken fixtures may not exist as scanned types — the YAML-reserved fixture became
+  a runtime `DispatchProxy` shape, and the conflicting-section fixture got a unique identity (its
+  test constructs the conflict locally).
+
+Tracked (not fixed here) — `agent-docs/Review-Findings-2026-10-09.md`.
 
 ## Defects found and fixed in this phase (P3 regressions, both from P3's commit `a3082ef`)
 

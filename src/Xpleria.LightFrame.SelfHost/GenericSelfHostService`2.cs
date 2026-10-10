@@ -95,7 +95,19 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
             this.Logger.LogError("Loading config failed due to an exception.");
             this.Logger.LogError(e, "{message}", e.Message);
             this.Logger.LogError("Press any key to exit...");
-            Console.ReadKey();
+            try
+            {
+                // Best-effort console wait: blocked under services/containers (the wait must
+                // never replace the exception being reported).
+                if (Environment.UserInteractive && !Console.IsOutputRedirected)
+                {
+                    Console.ReadKey();
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
             throw;
         }
 

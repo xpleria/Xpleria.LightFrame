@@ -95,12 +95,15 @@ public class ModuleLoadContext : AssemblyLoadContext
             return null;
         }
 
-        // 2. Prefer whatever the process has already loaded (framework and host-shipped
-        //    packages, other modules' assemblies), whatever context it came from. Identity
-        //    (simple name) matching is the same heuristic the old global resolver used when it
-        //    returned the first matching file from a recursive scan.
+        // 2. Prefer what the DEFAULT context has already loaded (framework and host-shipped
+        //    packages). Only default-context assemblies qualify: an assembly loaded into another
+        //    module's collectible context is that module's PRIVATE dependency — handing it out
+        //    would give this module the wrong copy (wrong version, wrong state) and couple two
+        //    modules' lifetimes.
         var loaded = AppDomain.CurrentDomain.GetAssemblies()
-            .FirstOrDefault(a => string.Equals(a.GetName().Name, simpleName, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(a =>
+                string.Equals(a.GetName().Name, simpleName, StringComparison.OrdinalIgnoreCase)
+                && AssemblyLoadContext.GetLoadContext(a) == AssemblyLoadContext.Default);
         if (loaded is not null)
         {
             return loaded;

@@ -131,11 +131,12 @@ public sealed class ComponentConfigBindingTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddComponentConfig(new TestUserConfig());
-        services.AddComponentConfig(new ConflictingConfig());
+        services.AddComponentConfig(new TestUserConfig());
         var configuration = new ConfigurationManager { ["config-root"] = this.rootPath };
 
         var exception = Assert.Throws<InvalidOperationException>(() => ComponentConfigBinder.ConfigureComponentConfigs(configuration, services));
         Assert.Contains("UserSettings", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("TestUserConfig", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -172,6 +173,31 @@ public sealed class ComponentConfigBindingTests : IDisposable
         Assert.Equal(this.rootPath, provider.GetRequiredService<IConfigRoot>().RootPath, ignoreCase: true);
     }
 
+    /// <summary>
+    /// Tests that the compose pass runs the one-time legacy-store migration against the legacy
+    /// config folder (the fallback root) before the lifecycle pass, so the bound values are the
+    /// migrated ones and the store renames to <c>.migrated</c>.
+    /// </summary>
+    [Fact]
+    public void ConfigureComponentConfigs_MigratesLegacyStore_InTheFallbackRoot()
+    {
+        Directory.CreateDirectory(this.rootPath);
+        File.WriteAllText(
+            Path.Combine(this.rootPath, "user-settings.json"),
+            "{\"list\":{\"xpleria.lightframe.tests.fixtures.migratedsettings, xpleria.lightframe.tests, version=9.9.9.9, culture=neutral, publickeytoken=null\":{\"configParameter\":\"from-legacy\"}}}");
+
+        var services = new ServiceCollection();
+        services.AddComponentConfig(new MigratedUserConfig());
+        var configuration = new ConfigurationManager();
+
+        ComponentConfigBinder.ConfigureComponentConfigs(configuration, services, this.rootPath);
+
+        var provider = services.BuildServiceProvider();
+        Assert.Equal("from-legacy", provider.GetRequiredService<IOptions<MigratedSettings>>().Value.ConfigParameter);
+        Assert.False(File.Exists(Path.Combine(this.rootPath, "user-settings.json")));
+        Assert.True(File.Exists(Path.Combine(this.rootPath, "user-settings.json.migrated")));
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {
@@ -205,11 +231,13 @@ public sealed class ComponentConfigBindingTests : IDisposable
     }
 
     /// <summary>
-    /// A config claiming the same (RelativePath, Format, SectionName) as <see cref="TestUserConfig"/>.
+    /// A config with an identity deliberately UNIQUE in the test assembly (the spine scan sweeps
+    /// the whole assembly, so fixtures must not collide with each other); the conflicting-section
+    /// test constructs the conflict locally by registering <see cref="TestUserConfig"/> twice.
     /// </summary>
     private sealed class ConflictingConfig : ComponentConfig<TestUserSettings>
     {
-        public override string RelativePath => "user/user-settings";
+        public override string RelativePath => "conflicting/user-settings";
 
         public override string SectionName => "UserSettings";
     }

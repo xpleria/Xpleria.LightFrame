@@ -102,7 +102,8 @@ adjacent rules (`MA0009`, `MA0134`, `S1699`, `S2139`, `S3881`, `S4036`, `S6444`)
 `WarningsNotAsErrors`: they print in Release without failing the gate. The other 37 rules stay
 in `NoWarn` as a style-debt inventory; suppressed diagnostics do **not** print. Exit: review
 MA0134/S1699/S3881 in Phase 2 (hosting/DI/lifetimes), MA0009/S6444 in Phase 3
-(configuration/input), S2139 in Phase 4 (logging), S4036 in Phase 5 (web/process launching),
+(configuration/input; executed in Phase 4 — the renumbered plan), S2139 in Phase 4 (logging;
+executed in Phase 6 — the renumbered plan), S4036 in Phase 5 (web/process launching),
 and remove the remaining style suppressions in Phase 5. Remove exemptions only after their findings are fixed.
 
 **2. Examples stay inside CPM.** The plan's `examples/Directory.Build.props` opt-out is honoured —

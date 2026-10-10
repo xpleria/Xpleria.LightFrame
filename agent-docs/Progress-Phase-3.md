@@ -72,7 +72,7 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 3, `docs/upgrade/02-Dependency-I
 
 | Diagnostic | Count (per TFM) | Owner |
 |---|---|---|
-| S2139 | 16 | Phase 4 (logging/observability) — 2 fewer than P2: the deleted `AssemblyResolver` rethrow |
+| S2139 | 16 | Phase 6 (logging/observability — execution numbering; the plan's Phase 4) — 2 fewer than P2: the deleted `AssemblyResolver` rethrow |
 | S6444 | 6 | Phase 3 (input handling) — unchanged |
 | MA0009 | 6 | Phase 4 (configuration/input handling) — unchanged |
 | S4036 | 4 | Phase 5 (web/process launching) — unchanged |

@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.Reflection;
 using Xunit;
 
@@ -151,6 +152,60 @@ public sealed class AssemblyLoadContextTests : IDisposable
         var context = new TestableModuleLoadContext(Path.Combine(this.root, "Modules", "Alpha"));
 
         Assert.Null(context.ExposeLoad(new AssemblyName("Zeta.DoesNotExist.Assembly")));
+    }
+
+    /// <summary>
+    /// Tests that step 2 of the resolution chain ignores copies loaded into <b>other</b> modules'
+    /// collectible contexts: a foreign context's copy of a dependency stays that module's private
+    /// copy, and this context gets the default-context (host) instance instead.
+    /// </summary>
+    [Fact]
+    public void ModuleLoadContext_IgnoresForeignContextCopy_UsesDefaultCopy()
+    {
+        // Arrange: a non-contract assembly the default context has already loaded, copied and
+        // loaded into a foreign collectible context — what another module's private dependency
+        // looks like once that module is loaded.
+        var foreignFolder = Directory.CreateDirectory(Path.Combine(this.root, "foreign"));
+        var copy = this.CopyAssembly(typeof(ConfigRoot).Assembly, foreignFolder.FullName, "Xpleria.LightFrame.Configuration.dll");
+        var foreign = new AssemblyLoadContext("lf-alc-tests-foreign", isCollectible: true);
+        var foreignCopy = foreign.LoadFromAssemblyPath(copy);
+
+        var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
+        var context = new TestableModuleLoadContext(moduleFolder.FullName);
+
+        // Act
+        var resolved = context.ExposeLoad(new AssemblyName("Xpleria.LightFrame.Configuration"));
+        foreign.Unload();
+
+        // Assert: the foreign copy was not handed out; the host's default-context copy was.
+        Assert.NotNull(resolved);
+        Assert.NotSame(foreignCopy, resolved);
+        Assert.Equal(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolved));
+    }
+
+    /// <summary>
+    /// Tests the unification policy for a dependency the host already ships: even with the
+    /// module shipping its own copy of the same assembly, the host's default-context copy wins
+    /// (module-private resolution applies only to dependencies the host does not have). Pinning
+    /// this deliberately: a strict private-version precedence would be a policy change, not a
+    /// bug fix.
+    /// </summary>
+    [Fact]
+    public void ModuleLoadContext_HostShippedDependency_UnifiesWithHostCopy()
+    {
+        var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
+        var simpleName = typeof(ConfigRoot).Assembly.GetName().Name!;
+        _ = this.CopyAssembly(typeof(ConfigRoot).Assembly, moduleFolder.FullName, simpleName + ".dll");
+
+        var context = new TestableModuleLoadContext(moduleFolder.FullName);
+
+        // Act
+        var resolved = context.ExposeLoad(new AssemblyName(simpleName));
+
+        // Assert: the host's copy, not the module-folder copy.
+        Assert.NotNull(resolved);
+        Assert.Same(typeof(ConfigRoot).Assembly, resolved);
+        Assert.Equal(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolved));
     }
 
     /// <inheritdoc/>
