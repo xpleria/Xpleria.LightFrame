@@ -123,6 +123,16 @@ Verified all claims; resolutions per item. Fixed in this round:
 
 Tracked (not fixed here) — `agent-docs/Review-Findings-2026-10-09.md`.
 
+**Round 2 (2026-10-10)** applied as well: the net8 CI leg (runtime install in
+`bitbucket-pipelines.yml` + the `TestHostRuntimeTests` roll-forward guard), the migrator renames
+the store only on a COMPLETE migration (partial migrations keep it for the legacy model), the
+same first-caller-token fix in `BaseModule`2.LoadAsync`, a spine instance-isolation test
+(instance-aware fallback → `Config/{instance}/`), and instance-name validation
+(`[A-Za-z0-9._-]{1,64}`, not `..`, fail-fast). The host-shipped unification policy is DECIDED
+(kept) and now proven against a real version skew on net9+ (`PersistedAssemblyBuilder` fixture);
+server-ordering/shutdown tests deferred to P5. 155/155 tests across both TFMs; gate unchanged
+(0 errors, 26 warnings/TFM); smoke run clean.
+
 ## Defects found and fixed in this phase (P3 regressions, both from P3's commit `a3082ef`)
 
 1. **`DefaultAssemblySource.LoadFrom` base-directory comparison never matched**

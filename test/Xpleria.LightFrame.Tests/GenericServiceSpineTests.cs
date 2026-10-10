@@ -85,6 +85,55 @@ public sealed class GenericServiceSpineTests
     }
 
     /// <summary>
+    /// Tests the instance-aware fallback: with <c>LightFrame_Instance</c> and
+    /// <c>LightFrame_ConfigFolderBasePath</c> set and NO <c>config-root</c>, the component file
+    /// lands under the instance's own <c>Config/{instance}/</c> folder — two instances must not
+    /// share config files.
+    /// </summary>
+    [Fact]
+    public async Task StartAsync_InstanceAwareFallback_PutsFilesUnderTheInstanceConfigFolder()
+    {
+        var basePath = Path.Combine(Path.GetTempPath(), "lf-spine-base-" + Guid.NewGuid().ToString("N"));
+        var instanceName = "spine-" + Guid.NewGuid().ToString("N").Substring(0, 12);
+        Environment.SetEnvironmentVariable("LightFrame_ConfigFolderBasePath", basePath);
+        Environment.SetEnvironmentVariable("LightFrame_Instance", instanceName);
+        try
+        {
+            using var service = new GenericService<SpineProbeApplication>();
+            IConfigRoot? configRoot = null;
+
+            var started = await service.StartAsync(
+                ServiceInfo.Default(),
+                HostingEnvironmentType.Development,
+                services => { },
+                provider => configRoot = provider.GetRequiredService<IConfigRoot>(),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            Assert.True(started);
+            var expectedRoot = Path.Combine(basePath, "Config", instanceName);
+            Assert.Equal(expectedRoot, configRoot!.RootPath, ignoreCase: true);
+            Assert.True(File.Exists(Path.Combine(expectedRoot, "probe", "probe-settings.json")));
+
+            await service.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LightFrame_ConfigFolderBasePath", null);
+            Environment.SetEnvironmentVariable("LightFrame_Instance", null);
+            try
+            {
+                if (Directory.Exists(basePath))
+                {
+                    Directory.Delete(basePath, recursive: true);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    /// <summary>
     /// The spine test's application: the framework <see cref="BaseApplication"/> with no extras —
     /// everything it needs comes from the spine's own registrations.
     /// </summary>

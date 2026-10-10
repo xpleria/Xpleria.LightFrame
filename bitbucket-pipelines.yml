@@ -10,6 +10,12 @@
 
 image: mcr.microsoft.com/dotnet/sdk:10.0
 
+# The sdk:10.0 image ships only the .NET 10 runtime; the test suite multi-targets
+# net8.0;net10.0 and the net8 leg needs the net8 runtime. Install it into the muxer's
+# directory so both runtimes are served; without it the leg fails outright, and with a
+# roll-forward it would silently run on net10 (the TestHostRuntimeTests assertion turns that
+# silent case loud).
+
 definitions:
   caches:
     dotnetcore: ~/.nuget/packages
@@ -20,6 +26,7 @@ definitions:
         caches:
           - dotnetcore
         script:
+          - curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && chmod +x /tmp/dotnet-install.sh && /tmp/dotnet-install.sh --channel 8.0 --runtime dotnet --install-dir /usr/share/dotnet
           - dotnet restore Xpleria.LightFrame.slnx
           # Release: TreatWarningsAsErrors is on for src/ and test/.
           - dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Release

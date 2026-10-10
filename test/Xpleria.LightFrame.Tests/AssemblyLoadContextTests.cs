@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame.Tests;
 using System;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.Loader;
 using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.Reflection;
@@ -184,12 +185,40 @@ public sealed class AssemblyLoadContextTests : IDisposable
     }
 
     /// <summary>
-    /// Tests the unification policy for a dependency the host already ships: even with the
-    /// module shipping its own copy of the same assembly, the host's default-context copy wins
-    /// (module-private resolution applies only to dependencies the host does not have). Pinning
-    /// this deliberately: a strict private-version precedence would be a policy change, not a
-    /// bug fix.
+    /// Tests the unification policy for a dependency the host already ships: even when the
+    /// module ships its own copy, the host's default-context copy wins — module-private
+    /// resolution applies only to dependencies the host does not have. Decided in review round 2
+    /// (default-first, then the module's own folders); this is the policy proof, not a
+    /// negotiable detail. On net9+ the module-folder copy is a GENUINELY different version
+    /// (compiled at runtime with System.Reflection.Emit.PersistedAssemblyBuilder, the doc 8.F
+    /// fixture policy); net8 has no persisted-emit API and pins the identity shape.
     /// </summary>
+#if NET9_0_OR_GREATER
+    [Fact]
+    public void ModuleLoadContext_HostShippedDependency_UnifiesWithHostCopy_EvenWithVersionSkew()
+    {
+        var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
+        var skewPath = Path.Combine(moduleFolder.FullName, "Xpleria.LightFrame.Configuration.dll");
+        var skewBuilder = new PersistedAssemblyBuilder(
+            new AssemblyName("Xpleria.LightFrame.Configuration") { Version = new Version(9, 9, 9, 9) },
+            typeof(object).Assembly);
+        var skewModule = skewBuilder.DefineDynamicModule("SkewModule");
+        var marker = skewModule.DefineType("SkewMarker", TypeAttributes.Public | TypeAttributes.Class);
+        marker.CreateType();
+        skewBuilder.Save(skewPath);
+        Assert.True(File.Exists(skewPath), "The skew fixture assembly must compile.");
+
+        var context = new TestableModuleLoadContext(moduleFolder.FullName);
+
+        // Act
+        var resolved = context.ExposeLoad(new AssemblyName("Xpleria.LightFrame.Configuration"));
+
+        // Assert: the host's copy, not the module-folder copy.
+        Assert.NotNull(resolved);
+        Assert.Same(typeof(ConfigRoot).Assembly, resolved);
+        Assert.Equal(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolved));
+    }
+#else
     [Fact]
     public void ModuleLoadContext_HostShippedDependency_UnifiesWithHostCopy()
     {
@@ -207,6 +236,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
         Assert.Same(typeof(ConfigRoot).Assembly, resolved);
         Assert.Equal(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(resolved));
     }
+#endif
 
     /// <inheritdoc/>
     public void Dispose()

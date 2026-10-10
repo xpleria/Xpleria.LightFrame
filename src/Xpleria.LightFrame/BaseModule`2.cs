@@ -100,15 +100,20 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     /// else awaits it — no bool race when <see cref="InitAsync"/> and <see cref="LoadAsync"/>
     /// overlap. A faulted task stays cached, so a failed load is never retried.
     /// </summary>
-    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <param name="cancellationToken">A token used to cancel <b>waiting</b> for the load. The
+    /// shared load task itself is bound to the application context's lifetime token, never to the
+    /// first caller's token — later callers share the load and must not observe its
+    /// cancellation.</param>
     /// <returns>A task that completes once the module's load step has run to completion.</returns>
     public Task LoadAsync(CancellationToken cancellationToken = default)
     {
         // Single-flight: the first caller creates the task, everyone else awaits it. No bool race
-        // when InitAsync and LoadAsync overlap.
+        // when InitAsync and LoadAsync overlap. The shared task carries the application context's
+        // lifetime token, NOT the first caller's (same contract as BaseApplication.LoadAsync): the
+        // load outlives any one caller.
         lock (this.loadGate)
         {
-            return this.loadTask ??= this.LoadCoreAsync(cancellationToken);
+            return this.loadTask ??= this.LoadCoreAsync(this.ApplicationContext.CancellationToken);
         }
     }
 

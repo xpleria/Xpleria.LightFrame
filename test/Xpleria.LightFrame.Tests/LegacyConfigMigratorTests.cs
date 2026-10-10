@@ -80,6 +80,26 @@ public sealed class LegacyConfigMigratorTests : IDisposable
     }
 
     /// <summary>
+    /// Tests that a PARTIAL migration (an unmatched key) keeps the legacy store in place: its
+    /// remaining entries are still read there by the legacy model, and renaming would silently
+    /// empty the settings of components not on IComponentConfig yet (JsonConfig treats a missing
+    /// file as an empty store).
+    /// </summary>
+    [Fact]
+    public void Migrate_PartialMatch_KeepsStoreForTheLegacyModel()
+    {
+        this.WriteLegacyStore("{\"list\":{\"" + LegacyKey + "\":{\"configParameter\":\"from-legacy\"},\"xpleria.unknown.config, other, version=1.0.0.0\":{}}}");
+
+        var result = this.migrator.Migrate([new MigratedUserConfig()], this.legacyStorePath);
+
+        Assert.True(result.Migrated);
+        Assert.NotEmpty(result.UnmatchedKeys);
+        Assert.Null(result.LegacyBackupPath);
+        Assert.True(File.Exists(this.legacyStorePath));
+        Assert.False(File.Exists(this.legacyStorePath + ".migrated"));
+    }
+
+    /// <summary>
     /// Tests that a legacy value that does not bind to the settings type is reported and nothing
     /// is written — and that the store is not renamed when nothing migrated.
     /// </summary>

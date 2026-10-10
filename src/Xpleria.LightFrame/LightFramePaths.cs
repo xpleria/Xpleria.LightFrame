@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using System.IO;
+using System.Text.RegularExpressions;
 using Xpleria.LightFrame.Config;
 
 /// <summary>
@@ -25,6 +26,8 @@ using Xpleria.LightFrame.Config;
 /// </remarks>
 public sealed class LightFramePaths : ILightFramePaths
 {
+    private static readonly Regex InstanceNamePattern = new(@"^[A-Za-z0-9._-]{1,64}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
     private readonly IConfiguration configuration;
     private readonly ConstantsConfig defaults;
 
@@ -56,13 +59,13 @@ public sealed class LightFramePaths : ILightFramePaths
             var configured = this.configuration["LightFrame:Instance"];
             if (!string.IsNullOrEmpty(configured))
             {
-                return configured;
+                return ValidateInstanceName(configured);
             }
 
             var unprefixed = this.configuration["Instance"];
             if (!string.IsNullOrEmpty(unprefixed))
             {
-                return unprefixed;
+                return ValidateInstanceName(unprefixed);
             }
 
             return string.IsNullOrEmpty(this.defaults.Instance) ? "default" : this.defaults.Instance;
@@ -70,7 +73,32 @@ public sealed class LightFramePaths : ILightFramePaths
     }
 
     /// <inheritdoc/>
-    public string InstanceFolderName => this.configuration["LightFrame:Instance"] ?? this.configuration["Instance"] ?? this.defaults.Instance ?? string.Empty;
+    public string InstanceFolderName => ValidateInstanceName(this.configuration["LightFrame:Instance"] ?? this.configuration["Instance"] ?? this.defaults.Instance ?? string.Empty);
+
+    /// <summary>
+    /// Validates the resolved instance name. The name becomes a path segment in both the
+    /// single-instance lock file and the config folder, so an unsanitized value (e.g.
+    /// <c>--instance=../x</c>) escapes both. The legal shape is <c>[A-Za-z0-9._-]{1,64}</c>,
+    /// with <c>..</c> rejected explicitly (the pattern alone would admit it); an empty value
+    /// (no instance) passes. Violations fail fast at composition.
+    /// </summary>
+    /// <param name="instanceName">The resolved instance name.</param>
+    /// <returns>The validated name, unchanged.</returns>
+    private static string ValidateInstanceName(string instanceName)
+    {
+        if (string.IsNullOrEmpty(instanceName))
+        {
+            return instanceName;
+        }
+
+        if (instanceName == ".." || !InstanceNamePattern.IsMatch(instanceName))
+        {
+            throw new InvalidOperationException(
+                $"The instance name '{instanceName}' is not a valid path segment (allowed: 1-64 characters of letters, digits, '.', '_' and '-', and not '..').");
+        }
+
+        return instanceName;
+    }
 
     /// <inheritdoc/>
     public string ModulesFolderPath => this.configuration["LightFrame:ModulesFolderPath"] ?? this.configuration["ModulesFolderPath"] ?? this.defaults.ModulesFolderPath;

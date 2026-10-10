@@ -142,9 +142,14 @@ public sealed class LegacyConfigMigrator
         }
 
         string? backupPath = null;
-        if (migratedEntries > 0)
+        if (migratedEntries > 0 && unmatchedKeys.Count == 0 && sectionErrors.Count == 0)
         {
-            // Keep the legacy store for rollback; the rename makes a re-run a no-op.
+            // Rename only on a COMPLETE migration: it makes a re-run a no-op. A PARTIAL
+            // migration (unmatched keys, or a section whose merged value failed to bind) keeps
+            // the store in place — its remaining entries are still read there by the legacy
+            // model (JsonConfig treats a missing file as an empty store), so a rename would
+            // silently empty components that are not on IComponentConfig yet. Re-runs of a
+            // partial migration re-merge the same values, so they are harmless.
             backupPath = legacyStorePath + ".migrated";
             File.Move(legacyStorePath, backupPath, overwrite: true);
         }
