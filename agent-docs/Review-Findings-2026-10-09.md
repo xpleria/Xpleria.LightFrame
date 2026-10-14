@@ -14,7 +14,11 @@ decision awaiting approval or a deferred test-strength item.
    (`ModuleLoadContext_HostShippedDependency_UnifiesWithHostCopy_EvenWithVersionSkew`); the net8
    leg pins the identity shape (net8 has no persisted-emit API).
 2. **Server-ordering and shutdown tests — deferred to Phase 5**, where a real server hosted
-   service exists; agreed in round 2.
+   service exists; agreed in round 2. P5 (2026-10-10) covered the pipeline gate empirically:
+   owner-gate 404/sibling/restore tests, an SPA-fallback test, a live smoke serve check (SPA
+   index 200; `/framework/log-hub` reachable), and a scan-determinism test. Full server
+   hosted-service ordering/shutdown tests remain a P5 follow-up once a real server
+   `IHostedService` consumer exists.
 3. **Deferred items carried:** `configVersion` stamp (doc 3.3.0 §4), the `IApplicationContext.Root`
    throwing default (unreachable in the framework; removal is a breaking Abstractions change), and
    the S2139 owner label (corrected to the execution numbering this round; the findings themselves

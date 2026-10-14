@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.SignalR;
@@ -133,18 +134,15 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
         _ = this.ServiceProvider?.GetService<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsStore);
     }
 
-    private void ConfigureApp(IApplicationBuilder app)
+    private void ConfigureApp(WebApp app)
     {
         this.ConfigureAppInternal(app);
         this.webHostStartedTcs.TrySetResult();
 
-        app.UseEndpoints(endpoints =>
+        if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
         {
-                if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
-                {
-                    endpoints.AddFrameworkHubs(this.WebSettings.GetBaseHref());
-                    this.ApplicationContext.UserSettingsStoreUpdated += this.ApplicationContext_UserSettingsStoreUpdated;
-                }
-        });
+            app.AddFrameworkHubs(this.WebSettings.GetBaseHref());
+            this.ApplicationContext.UserSettingsStoreUpdated += this.ApplicationContext_UserSettingsStoreUpdated;
+        }
     }
 }

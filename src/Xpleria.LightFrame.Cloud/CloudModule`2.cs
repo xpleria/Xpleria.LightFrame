@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame.Cloud;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -61,7 +62,7 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
     /// Configures the application.
     /// </summary>
     /// <param name="applicationBuilder">The application builder.</param>
-    public void ConfigureApp(IApplicationBuilder applicationBuilder)
+    public void ConfigureApp(WebApp applicationBuilder)
     {
         this.ConfigureAppInternal(applicationBuilder);
         this.webHostStartedTcs.TrySetResult();

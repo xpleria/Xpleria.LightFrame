@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.SelfHost;
 
 using Microsoft.AspNetCore.Builder;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.SelfHost.Settings;
@@ -47,7 +48,7 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     public virtual ISelfHostSettings? SelfHostSettings { get; protected set; }
 
     /// <inheritdoc/>
-    public void ConfigureApp(IApplicationBuilder app)
+    public void ConfigureApp(WebApp app)
     {
         if (this.WebSettings == null)
         {
@@ -74,29 +75,26 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 
         app.UseRouting();
 
-        app.UseEndpoints(endpoints =>
+        foreach (var signalRMapping in this.WebSettings.GetSignalRMappings())
         {
-            foreach (var signalRMapping in this.WebSettings.GetSignalRMappings())
-            {
-                signalRMapping.Map(endpoints);
-            }
+            signalRMapping.Map(app);
+        }
 
-            foreach (var mvcRouteMapping in this.WebSettings.GetMvcRouteMappings())
-            {
-                mvcRouteMapping.Map(endpoints);
-            }
+        foreach (var mvcRouteMapping in this.WebSettings.GetMvcRouteMappings())
+        {
+            mvcRouteMapping.Map(app);
+        }
 
-            endpoints.MapFallback(async context => await context.ReturnIndexFile(this.GetType().Assembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
+        app.MapFallback(async context => await context.ReturnIndexFile(this.GetType().Assembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
 
-            if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
+        if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
+        {
+            app.AddFrameworkHubs(this.WebSettings.GetBaseHref());
+            if (this.SelfHostSettings.LaunchBrowser)
             {
-                endpoints.AddFrameworkHubs(this.WebSettings.GetBaseHref());
-                if (this.SelfHostSettings.LaunchBrowser)
-                {
-                    Browser.Launch(this.SelfHostSettings.Url, this.CancellationToken, this.SelfHostSettings.BrowserTitle);
-                }
+                Browser.Launch(this.SelfHostSettings.Url, this.CancellationToken, this.SelfHostSettings.BrowserTitle);
             }
-        });
+        }
 
         this.Configure(app);
     }

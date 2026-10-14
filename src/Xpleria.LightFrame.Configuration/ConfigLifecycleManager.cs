@@ -194,7 +194,7 @@ public sealed class ConfigLifecycleManager
     /// <param name="owner">The component config.</param>
     /// <param name="payloadJson">The payload to merge into the section.</param>
     /// <returns>The outcome; on failure nothing was written.</returns>
-    internal ConfigUpdateResult UpdateSection(IComponentConfig owner, string payloadJson)
+    public ConfigUpdateResult UpdateSection(IComponentConfig owner, string payloadJson)
     {
         ArgumentNullException.ThrowIfNull(owner);
         var path = this.ResolvePath(owner);

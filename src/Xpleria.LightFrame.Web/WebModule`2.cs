@@ -1,4 +1,4 @@
-﻿// -------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------
 // <copyright file="WebModule`2.cs" company="Xpleria.com">
 //   Copyright (c) 2024 Neil Patrao. All rights reserved.
 // </copyright>
@@ -10,14 +10,20 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Web.DependencyInjection;
-using Xpleria.LightFrame.Web.Settings;
 using Xpleria.LightFrame.Web.Extensions;
+using Xpleria.LightFrame.Web.Hosting;
+using Xpleria.LightFrame.Web.Settings;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 
 /// <summary>
 /// The abstract class for an application module.
@@ -74,27 +80,45 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
     protected override void AddLogging(IServiceCollection services) => DefaultWebConfiguration.AddLogging(services);
 
     /// <summary>
-    /// Configures the ASP .NET Core app.
+    /// Configures the ASP .NET Core app. The single pipeline-moment composition point: the loaded
+    /// modules'/plugins' declarations (the load moment) are applied to the built
+    /// <see cref="WebApplication"/>. Mappings are static; <b>availability is dynamic</b> - every
+    /// mapped endpoint is tagged with its owner and the <see cref="WebOwnerGateMiddleware"/>
+    /// (immediately after routing) answers 404 for a disabled owner, so
+    /// <c>DisableAsync</c>/<c>EnableAsync</c> never remap the pipeline.
     /// </summary>
-    /// <param name="app">The application builder object that is used to configure the application's request pipeline.</param>
-    protected void ConfigureAppInternal(IApplicationBuilder app)
+    /// <param name="app">The web application built by the host, after the load moment completes.</param>
+    protected void ConfigureAppInternal(WebApp app)
     {
-        this.ServiceProvider = app.ApplicationServices;
+        this.ServiceProvider = app.Services;
 
         if (this.WebSettings.CorsPolicy != null)
         {
             app.UseCors(this.WebSettings.CorsPolicy.Name);
         }
 
-        app.UseDefaultFiles();
-        app.UseStaticFiles(new StaticFileOptions()
-        {
-            FileProvider = new EmbeddedFileProvider(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace),
-            RequestPath = this.WebSettings.GetBaseHref(),
-        });
+        app.UseRouting();
 
-        foreach (var plugin in this.LoadedPluginsList.OfType<IWebPlugin>())
+        // The owner gate sits immediately after UseRouting, before the static mounts and the
+        // endpoint mapping, so a disabled owner's assets and routes all answer 404.
+        app.UseMiddleware<WebOwnerGateMiddleware>();
+
+        // Deterministic order (sorted by full type name): directory enumeration order is not
+        // guaranteed, so the same plugin set must produce the same pipeline on any machine.
+        var webPlugins = this.LoadedPluginsList.OfType<IWebPlugin>()
+            .OrderBy(static plugin => plugin.GetType().FullName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var registry = app.Services.GetRequiredService<WebOwnerRegistry>();
+        var moduleOwnerName = this.GetType().FullName ?? this.Name;
+        registry.Add(moduleOwnerName, this.WebSettings.GetBaseHref(), () => true);
+        foreach (var plugin in webPlugins)
         {
+            // The plugin's IsEnabled is the live availability probe: IPlugin.DisableAsync /
+            // EnableAsync flip it, and the gate reads it per request - mappings never change.
+            var pluginOwnerName = plugin.GetType().FullName ?? plugin.Name;
+            registry.Add(pluginOwnerName, plugin.WebSettings.GetBaseHref(), () => plugin.IsEnabled);
+
             if (plugin.WebSettings.WebRootAssembly != null && !string.IsNullOrWhiteSpace(plugin.WebSettings.WebRootNamespace?.Trim()))
             {
                 app.UseStaticFiles(new StaticFileOptions()
@@ -115,47 +139,64 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
             });
         }
 
-        app.UseRouting();
-        app.UseEndpoints(endpoints =>
+        // Endpoint mapping at the top level (the retired UseEndpoints block, re-typed): MVC
+        // conventional routes, per-plugin SPA index + mappings, then the module's own.
+        app.MapControllers();
+
+        foreach (var plugin in webPlugins)
         {
-            endpoints.MapDefaultControllerRoute();
+            var pluginOwnerName = plugin.GetType().FullName ?? plugin.Name;
 
-            foreach (var plugin in this.LoadedPluginsList.OfType<IWebPlugin>())
+            if (plugin.WebSettings.ConfigureSpaIndex)
             {
-                if (plugin.WebSettings.ConfigureSpaIndex)
-                {
-                    endpoints.MapGet(plugin.WebSettings.GetBaseHref(), async context => await context.ReturnIndexFile(plugin.WebSettings.WebRootAssembly, plugin.WebSettings.WebRootNamespace).ConfigureAwait(false));
-                }
-
-                foreach (var signalRMapping in plugin.WebSettings.GetSignalRMappings())
-                {
-                    signalRMapping.Map(endpoints);
-                }
-
-                foreach (var mvcRouteMapping in plugin.WebSettings.GetMvcRouteMappings())
-                {
-                    mvcRouteMapping.Map(endpoints);
-                }
+                TaggedMapGet(app, plugin.WebSettings.GetBaseHref(), pluginOwnerName, context => context.ReturnIndexFile(plugin.WebSettings.WebRootAssembly, plugin.WebSettings.WebRootNamespace));
             }
 
-            foreach (var signalRMapping in this.WebSettings.GetSignalRMappings())
+            foreach (var signalRMapping in plugin.WebSettings.GetSignalRMappings())
             {
-                signalRMapping.Map(endpoints);
+                TaggedMap(signalRMapping.Map(app), pluginOwnerName);
             }
 
-            foreach (var mvcRouteMapping in this.WebSettings.GetMvcRouteMappings())
+            foreach (var mvcRouteMapping in plugin.WebSettings.GetMvcRouteMappings())
             {
-                mvcRouteMapping.Map(endpoints);
+                TaggedMap(mvcRouteMapping.Map(app), pluginOwnerName);
             }
+        }
 
-            if (this.WebSettings.ConfigureSpaIndex)
-            {
-                endpoints.MapGet(this.WebSettings.GetBaseHref(), async context => await context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
-                endpoints.MapFallback(async context => await context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
-            }
+        foreach (var signalRMapping in this.WebSettings.GetSignalRMappings())
+        {
+            TaggedMap(signalRMapping.Map(app), moduleOwnerName);
+        }
 
-            this.Configure(app);
-        });
+        foreach (var mvcRouteMapping in this.WebSettings.GetMvcRouteMappings())
+        {
+            TaggedMap(mvcRouteMapping.Map(app), moduleOwnerName);
+        }
+
+        if (this.WebSettings.ConfigureSpaIndex)
+        {
+            TaggedMapGet(app, this.WebSettings.GetBaseHref(), moduleOwnerName, context => context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace));
+            app.MapFallback(async context => await context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
+        }
+
+        this.Configure(app);
+    }
+
+    /// <summary>
+    /// Maps the SPA index endpoint, tagged with its owner for the gate.
+    /// </summary>
+    private static void TaggedMapGet(WebApp app, string pattern, string ownerName, Func<HttpContext, Task> handler)
+    {
+        app.MapGet(pattern, handler).Add(endpointBuilder => endpointBuilder.Metadata.Add(new WebOwnerMetadata(ownerName)));
+    }
+
+    /// <summary>
+    /// Tags a mapped route with its owner for the gate. The mapping's own convention builder may
+    /// be <see langword="null"/> when the mapping produced no conventionable endpoints.
+    /// </summary>
+    private static void TaggedMap(IEndpointConventionBuilder? mapping, string ownerName)
+    {
+        mapping?.Add(endpointBuilder => endpointBuilder.Metadata.Add(new WebOwnerMetadata(ownerName)));
     }
 
     /// <summary>
@@ -173,6 +214,7 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
         mvcBuilder.AddApplicationPart(this.WebSettings.WebRootAssembly);
 
         services.AddRouting();
+        services.AddSingleton<WebOwnerRegistry>();
 
         this.ConfigureBaseServices(services);
 

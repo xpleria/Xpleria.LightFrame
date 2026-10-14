@@ -86,21 +86,26 @@ public static class SelfHost
     /// <param name="options">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configureApp, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<WebApplication> configureApp, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
     {
         var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
 
         options ??= (o) => { };
         try
         {
-            var webHostBuilder = new HostBuilder()
-                .ConfigureServices(configureServices)
-                .ConfigureWebHost(CreateWebHostConfigurator(url, hostingEnvironment, options, configureHost, configureApp))
-                .UseEnvironment(hostingEnvironment.ToString());
+            // Minimal hosting (Phase 5): the host owns the server; the caller gets the built
+            // WebApplication as the IHost (it implements both) and `configureApp` composes the
+            // pipeline on it after the load moment.
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = hostingEnvironment.ToString() });
+            configureHost?.Invoke(builder.WebHost);
+            builder.WebHost.UseUrls(url.ToString()).UseKestrel(options);
+            builder.Logging.ClearProviders();
+            configureServices(builder.Services);
 
-            var host = webHostBuilder.Build();
-            _ = host.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
-            return host;
+            var app = builder.Build();
+            configureApp(app);
+            _ = app.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
+            return app;
         }
         catch (TargetInvocationException e)
         {
@@ -136,7 +141,7 @@ public static class SelfHost
     /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(Uri url, IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<WebApplication> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
     {
         return RunAsync(url, applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken, kestrelServerOptions, configureHost);
     }
@@ -151,26 +156,9 @@ public static class SelfHost
     /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection> configureServices, Action<WebApplication> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
     {
         return RunAsync(url, applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken, kestrelServerOptions, configureHost);
-    }
-
-    private static Action<IWebHostBuilder> CreateWebHostConfigurator(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions> options, Action<IWebHostBuilder>? configureHost = null, Action<IApplicationBuilder>? configureApp = null)
-    {
-        return builder =>
-        {
-            configureHost?.Invoke(builder);
-            builder.UseUrls(url.ToString())
-                .ConfigureLogging(options => options.ClearProviders())
-                .UseKestrel(options)
-                .UseEnvironment(hostingEnvironment.ToString());
-
-            if (configureApp != null)
-            {
-                builder.Configure(configureApp);
-            }
-        };
     }
 
     private static Action<IWebHostBuilder> CreateWebHostConfigurator<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions> options, Action<IWebHostBuilder>? configureHost = null)

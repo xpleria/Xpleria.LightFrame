@@ -120,7 +120,8 @@ public class MvcRouteMapping : IMvcRouteMapping
     }
 
     /// <inheritdoc/>
-    public void Map(IEndpointRouteBuilder endpoints)
+    /// <returns>The mapped route's convention builder (for owner metadata tagging).</returns>
+    public IEndpointConventionBuilder? Map(IEndpointRouteBuilder endpoints)
     {
         if (endpoints is null)
         {
@@ -129,14 +130,14 @@ public class MvcRouteMapping : IMvcRouteMapping
 
         if (this.Constraints == null)
         {
-            endpoints.MapControllerRoute(
+            return endpoints.MapControllerRoute(
                 name: this.Name,
                 defaults: this.Defaults,
                 pattern: this.Template);
         }
         else
         {
-            endpoints.MapControllerRoute(
+            return endpoints.MapControllerRoute(
                 name: this.Name,
                 defaults: this.Defaults,
                 pattern: this.Template,

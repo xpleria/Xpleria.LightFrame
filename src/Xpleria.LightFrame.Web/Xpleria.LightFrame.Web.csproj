@@ -5,9 +5,6 @@
 		<Description>The LightFrame extension for Web Applications.</Description>
 	</PropertyGroup>
 
-	<ItemGroup>
-		<PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" />
-	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />

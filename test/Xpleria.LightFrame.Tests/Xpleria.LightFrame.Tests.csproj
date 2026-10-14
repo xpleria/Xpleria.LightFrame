@@ -1,8 +1,15 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Web\Xpleria.LightFrame.Web.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.SelfHost\Xpleria.LightFrame.SelfHost.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="WebRoot\index.html" />
   </ItemGroup>
 
 </Project>

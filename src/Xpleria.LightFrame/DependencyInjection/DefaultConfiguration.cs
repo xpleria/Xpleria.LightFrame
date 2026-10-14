@@ -207,7 +207,9 @@ public static class DefaultConfiguration
 
         // 3. Modules/{module_name} & Modules/{module_name}/{plugin_name}
         // [Dependencies: Modules/{module_name}/Dependencies & Modules/{module_name}/{plugin_name}/Dependencies]
-        var moduleFolders = Directory.GetDirectories(paths.ModulesFolderPath); // Modules/{**module_name}
+        // Sorted for deterministic load order: the same folder set must produce the same
+        // pipeline on any machine (web-path conflicts resolve by load order).
+        var moduleFolders = Directory.GetDirectories(paths.ModulesFolderPath).OrderBy(static path => path, StringComparer.OrdinalIgnoreCase); // Modules/{**module_name}
         foreach (var moduleFolder in moduleFolders)
         {
             ScanFolder(services, moduleFolder, ModuleElementKinds, assemblySource, deferFrameworkAssemblies: false);
@@ -215,7 +217,8 @@ public static class DefaultConfiguration
             // Compare the leaf folder name: GetDirectories returns full paths, so comparing the
             // full path to the bare "Dependencies" name never matched and the folder was scanned.
             var pluginFolders = Directory.GetDirectories(moduleFolder)
-                .Where(f => !Path.GetFileName(f).Equals(paths.DependenciesFolderName, StringComparison.OrdinalIgnoreCase));
+                .Where(f => !Path.GetFileName(f).Equals(paths.DependenciesFolderName, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(static path => path, StringComparer.OrdinalIgnoreCase);
             foreach (var pluginFolder in pluginFolders)
             {
                 ScanFolder(services, pluginFolder, PluginElementKinds, assemblySource, deferFrameworkAssemblies: false);
@@ -244,7 +247,7 @@ public static class DefaultConfiguration
 
         var logger = LogFactory.GetLogger(typeof(DefaultConfiguration).FullName!);
 
-        foreach (var dll in Directory.GetFiles(folder, "*.dll"))
+        foreach (var dll in Directory.GetFiles(folder, "*.dll").OrderBy(static path => path, StringComparer.OrdinalIgnoreCase))
         {
             // Contract assemblies are unified with the host and never loaded a second time;
             // framework assemblies are deferred to the default load context (which already has

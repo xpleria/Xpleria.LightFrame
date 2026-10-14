@@ -61,24 +61,22 @@ public static class CloudHost
     /// <param name="configure">The action that configures the application.</param>
     /// <param name="cancellationToken">The cancellation tokenof the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
+    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<WebApplication> configure, CancellationToken cancellationToken)
     {
         var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
         {
-            var webHostBuilder = Host.CreateDefaultBuilder()
-                .ConfigureWebHostDefaults(webHost =>
-                {
-                    webHost.ConfigureServices(services => configureServices?.Invoke(services));
-                    webHost.Configure(app => configure(app));
-                    webHost.UseEnvironment(hostingEnvironment.ToString());
-                });
+            // Minimal hosting (Phase 5): the host owns the server; the built WebApplication is
+            // the IHost the caller holds (it implements both).
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = hostingEnvironment.ToString() });
+            configureServices?.Invoke(builder.Services);
 
-            var host = webHostBuilder.Build();
-            _ = host.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
-            return host;
+            var app = builder.Build();
+            configure(app);
+            _ = app.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
+            return app;
         }
         catch (Exception e)
         {
@@ -94,7 +92,7 @@ public static class CloudHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure)
+    public static IHost RunAsync(IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<WebApplication> configure)
     {
         return applicationContext is null ? throw new ArgumentNullException(nameof(applicationContext)) : RunAsync(applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken);
     }

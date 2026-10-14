@@ -13,6 +13,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Microsoft.Extensions.Hosting;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.DependencyInjection;
@@ -46,12 +47,12 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     /// container is the application's provider.
     /// </remarks>
     /// <param name="app">The application builder object that is used to configure the application's request pipeline.</param>
-    protected virtual void Configure(IApplicationBuilder app)
+    protected virtual void Configure(WebApp app)
     {
-        var application = app.ApplicationServices.GetService<TApplication>();
+        var application = app.Services.GetService<TApplication>();
         if (application is BaseApplication baseApplication)
         {
-            baseApplication.BindServiceProvider(app.ApplicationServices);
+            baseApplication.BindServiceProvider(app.Services);
         }
 
         application?.ConfigureApp(app);
