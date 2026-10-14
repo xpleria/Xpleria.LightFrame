@@ -203,6 +203,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// <c>AddWindowsService()</c>/<c>AddSystemd()</c> unconditionally, so console, Windows-service
     /// and systemd executions run off this one host path without branching.
     /// </summary>
+    /// <remarks>
+    /// This is also the host-level logging configuration point: use <c>builder.Logging</c> to add
+    /// or replace providers (replacing the obsolete static <c>LightFrameLogging.Configure</c>),
+    /// while levels continue to come from the configuration's <c>Logging</c> section.
+    /// </remarks>
     /// <param name="builder">The host application builder.</param>
     protected virtual void ConfigureHost(IHostApplicationBuilder builder)
     {
@@ -250,6 +255,14 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         // own — chaining LightFrame's is what carries --instance/--config-root through.)
         var applicationConfiguration = DefaultConfiguration.BuildConfiguration();
         builder.Configuration.AddConfiguration(applicationConfiguration);
+
+        // Logging levels are configuration-driven — the "Logging" section in appsettings.json or
+        // LightFrame_-prefixed environment variables — because the host builder already registers
+        // AddConfiguration(builder.Configuration.GetSection("Logging")) for its own logging, and
+        // the chain above feeds that section. Phase 6's change is the removal of every
+        // Trace-everything default filter, which is what used to override those rules; do NOT add
+        // a second AddConfiguration here (measured: the spine test passes with and without it, so
+        // a duplicate would only be a false claim of ownership).
 
         // Compose moment: base services (paths, application, scanner, logging) first, then the
         // caller's registrations — all on the host's one service collection.

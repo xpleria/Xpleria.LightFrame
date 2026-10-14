@@ -37,6 +37,7 @@
     <Project Path="src/Xpleria.LightFrame.Abstractions/Xpleria.LightFrame.Abstractions.csproj" />
     <Project Path="src/Xpleria.LightFrame.Configuration/Xpleria.LightFrame.Configuration.csproj" />
     <Project Path="src/Xpleria.LightFrame.Cloud/Xpleria.LightFrame.Cloud.csproj" />
+    <Project Path="src/Xpleria.LightFrame.Logging.Serilog/Xpleria.LightFrame.Logging.Serilog.csproj" />
     <Project Path="src/Xpleria.LightFrame.NLog/Xpleria.LightFrame.NLog.csproj" Id="245c462d-0e51-4e5e-837c-ee6204ccee5a" />
     <Project Path="src/Xpleria.LightFrame.SelfHost.Topshelf/Xpleria.LightFrame.SelfHost.Topshelf.csproj" />
     <Project Path="src/Xpleria.LightFrame.SelfHost/Xpleria.LightFrame.SelfHost.csproj" />

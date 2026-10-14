@@ -168,6 +168,22 @@ This will make onboarding significantly easier.
     / log4net 1.2.10, failing restore. `CentralPackageTransitivePinningEnabled` is left **off**
     for the same reason. The plan's `examples/Directory.Build.props` opt-out is therefore
     `Directory.Build.props` only, with no `Directory.Packages.props` shadow.
-- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — Phase 0 landed; **Phase 1 (the resolution
-  seam: `ILightFramePaths` / `IApplicationContext.Root`) is next**, and it needs no
-  design-gate phase first.
+- [x] **Phase 6 Part A (logging) — done** (2026-10-14). Result, verified gates and open
+  limitations: `agent-docs/Progress-Phase-6.md`. The `AddFilter("*", LogLevel.Trace)` default is
+  gone; levels come from the configuration `Logging` section — the host builder already registers
+  `AddConfiguration(...GetSection("Logging"))`, so the fix was removing the filter that overrode
+  it, and a spine test pins the end-to-end behaviour. `LightFrameLogging.Configure` is `[Obsolete]`
+  in favour of host configuration; `LogFactory` gained DI-sourced overloads;
+  `AddLightFrameJsonConsole()` is the structured-output opt-in; the new
+  `Xpleria.LightFrame.Logging.Serilog` package ships `AddLightFrameSerilog`.
+  - CA2254/CA2017 enabled at `warning` with **0 findings**. CA1727/CA1848 are enabled but left
+    `suggestion` — measured ~380 and ~488 findings per TFM leg, i.e. a repo-wide refactor (a
+    placeholder rename, a `LoggerMessage` rewrite), not this phase's change.
+  - **Still open from the S2139 exemption:** `Directory.Build.targets` labels S2139 (rethrow with
+    context, or log and handle) as logging/observability, and lists the exit as "Phase 4 (logging/
+    observability)". Part A did **not** address those findings; they remain exempted and visible.
+- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — Phase 6 **Part A** landed; **Part B
+  (observability) is next**: the `Xpleria.LightFrame.Observability` package,
+  `LightFrameHealthCheck` + `/health`, framework `ActivitySource`/`Meter`, OTLP export from
+  configuration, and `SettingsHub` ↔ `IOptionsMonitor`. Breakdown in
+  `agent-docs/Phase-6-Plan.md`.

@@ -222,4 +222,26 @@ dotnet_style_prefer_conditional_expression_over_return=true:silent
 dotnet_style_coalesce_expression=true:warning
 dotnet_style_explicit_tuple_names=true:error
 
+# Logging analyzer rules (Phase 6, Level 4): log-template correctness and structure.
+# Covered by Microsoft.CodeAnalysis.NetAnalyzers (already referenced); there is no
+# Microsoft.Extensions.Logging.Analyzers package (it never shipped).
+#
+# CA2254 / CA2017 are enabled and CLEAN: measured 0 findings each across src+test on both TFMs
+# (Release build, 2026-10-14), so both are safe as hard warnings.
+dotnet_diagnostic.CA2254.severity = warning    # Template should be a constant expression
+dotnet_diagnostic.CA2017.severity = warning    # Parameter count should match the template placeholders
+#
+# CA1727 / CA1848 are enabled but left as suggestions, deliberately and with the counts measured:
+#   CA1727 "Use PascalCase for named placeholders"  -> 760 report lines (≈380 per TFM leg).
+#   CA1848 "Use LoggerMessage delegates"            -> 976 report lines (≈488 per TFM leg).
+# Both are repo-wide refactors (a PascalCase rename of every lowercase placeholder; a
+# source-generated LoggerMessage rewrite of every Log* call), not the Phase 6 body swap. At
+# `warning` they fail the Release gate outright; at `WarningsNotAsErrors` they print ~1700 lines
+# of noise per build. Raise them to warning when the refactor is scheduled as its own change.
+# NOTE: Level 4 §4.2/§4.3 describes CA1727 as "prefer named {Property} over ordinal {0}"; that is
+# wrong — CA1727 is the PascalCase rule and does not flag ordinal placeholders (verified by the
+# rule's own title in the build output).
+dotnet_diagnostic.CA1727.severity = suggestion # Use PascalCase for named placeholders
+dotnet_diagnostic.CA1848.severity = suggestion # Use LoggerMessage delegates (hot paths)
+
 [*.cs]

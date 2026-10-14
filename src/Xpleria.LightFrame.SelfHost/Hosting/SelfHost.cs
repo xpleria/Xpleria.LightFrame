@@ -60,7 +60,7 @@ public static class SelfHost
 
                 logger.LogError("Error starting Web Service, access is denied.");
 #if _WINDOWS
-                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
+                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={Url} user={User}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
                 logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
 #endif
             }
@@ -100,6 +100,10 @@ public static class SelfHost
             configureHost?.Invoke(builder.WebHost);
             builder.WebHost.UseUrls(url.ToString()).UseKestrel(options);
             builder.Logging.ClearProviders();
+
+            // No AddConfiguration here: WebApplicationBuilder already registers the "Logging"
+            // section for its own logging, so levels are configuration-driven by construction
+            // (Phase 6's change was removing the Trace-everything default that overrode them).
             configureServices(builder.Services);
 
             var app = builder.Build();
@@ -116,7 +120,7 @@ public static class SelfHost
 
                 logger.LogError("Error starting Web Service, access is denied.");
 #if _WINDOWS
-                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
+                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={Url} user={User}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
                 logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
 #endif
             }

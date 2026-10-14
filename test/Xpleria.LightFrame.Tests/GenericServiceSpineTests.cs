@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xpleria.LightFrame.Configuration;
@@ -130,6 +131,43 @@ public sealed class GenericServiceSpineTests
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
             }
+        }
+    }
+
+    /// <summary>
+    /// The spine configures logging levels from the application configuration: a
+    /// <c>LightFrame_Logging__LogLevel__&lt;Category&gt;</c> variable raises exactly that category
+    /// on the host's own <see cref="ILoggerFactory"/>, and an unlisted category keeps the logging
+    /// default. This pins the host-level wiring in <c>InitApplicationAsync</c> (Phase 6 A1/A2),
+    /// which is a different code path from calling <c>DefaultConfiguration.AddLogging</c>
+    /// directly — without it, no configuration filter rules are registered at all.
+    /// </summary>
+    [Fact]
+    public async Task StartAsync_LoggingSection_DrivesTheHostsLoggerFactory()
+    {
+        Environment.SetEnvironmentVariable("LightFrame_Logging__LogLevel__SpineRaised", "Trace");
+        try
+        {
+            using var service = new GenericService<SpineProbeApplication>();
+            ILoggerFactory? factory = null;
+
+            var started = await service.StartAsync(
+                ServiceInfo.Default(),
+                HostingEnvironmentType.Development,
+                services => { },
+                provider => factory = provider.GetRequiredService<ILoggerFactory>(),
+                TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            Assert.True(started);
+            Assert.NotNull(factory);
+            Assert.True(factory.CreateLogger("SpineRaised").IsEnabled(LogLevel.Trace));
+            Assert.False(factory.CreateLogger("SpineUnraised").IsEnabled(LogLevel.Trace));
+
+            await service.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LightFrame_Logging__LogLevel__SpineRaised", null);
         }
     }
 

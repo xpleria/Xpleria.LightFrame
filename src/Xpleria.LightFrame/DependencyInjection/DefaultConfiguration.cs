@@ -54,13 +54,39 @@ public static class DefaultConfiguration
     /// Adds logging provided in <see cref="LightFrameLogging.Configure"/> if not null, else adds a simple console logger.
     /// </summary>
     /// <param name="services">The service registry.</param>
-    public static void AddLogging(IServiceCollection services)
+    public static void AddLogging(IServiceCollection services) => AddLogging(services, null);
+
+    /// <summary>
+    /// Adds logging provided in <see cref="LightFrameLogging.Configure"/> if not null, else adds a
+    /// simple console logger, and drives category levels from the configuration's
+    /// <c>Logging</c> section instead of a hardcoded Trace-everything default.
+    /// </summary>
+    /// <param name="services">The service registry.</param>
+    /// <param name="configuration">The application configuration whose <c>Logging</c> section
+    /// supplies level/category filters (the standard <c>AddConfiguration</c> shape). May be null,
+    /// in which case the logging default is used.</param>
+    public static void AddLogging(IServiceCollection services, IConfiguration? configuration)
     {
         services.AddLogging(logging =>
         {
             logging.ClearProviders();
-            logging.AddFilter("*", LogLevel.Trace);
-            if (LightFrameLogging.Configure is null)
+
+            // Levels are configuration-driven (the "Logging" section in appsettings.json or
+            // LightFrame_-prefixed environment variables), not a Trace-everything default. The
+            // framework default is the logging default (Information); an operator raises a
+            // category from configuration, which reloads on change with the config chain.
+            if (configuration is not null)
+            {
+                logging.AddConfiguration(configuration.GetSection("Logging"));
+            }
+
+            // The static hook is obsolete but still honoured: read it once so its getter is not
+            // touched again, and let the obsolete marker stay the only behaviour change.
+#pragma warning disable CS0618
+            var configure = LightFrameLogging.Configure;
+#pragma warning restore CS0618
+
+            if (configure is null)
             {
                 logging.AddSimpleConsole(o =>
                 {
@@ -70,7 +96,7 @@ public static class DefaultConfiguration
             }
             else
             {
-                LightFrameLogging.Configure(logging);
+                configure(logging);
             }
         });
     }
