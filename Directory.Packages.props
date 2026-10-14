@@ -81,6 +81,19 @@
 		<PackageVersion Include="Serilog" Version="4.4.0" />
 		<PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
 		<PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.1" />
+		<!--
+			Observability (Phase 6, Level 7): the Xpleria.LightFrame.Observability extension
+			package. Only OpenTelemetry 1.19.1 exists at that patch (the instrumentation packages
+			stop at 1.19.0), so the two numbers differ deliberately. All six ship a net8.0
+			assembly that floors Microsoft.Extensions.* at 8.0.0/8.0.2, so one version serves both
+			TFMs without touching this repo's pinned net8.0 versions.
+		-->
+		<PackageVersion Include="OpenTelemetry" Version="1.19.1" />
+		<PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
+		<PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.19.0" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.19.0" />
 	</ItemGroup>
 
 	<!-- Analyzers. PrivateAssets is applied where they are referenced. -->

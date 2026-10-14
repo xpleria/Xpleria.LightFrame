@@ -1,8 +1,9 @@
-# Progress — Phase 6 Part A: Logging
+# Progress — Phase 6: Logging (Part A) & Observability (Part B)
 
-> Status: **Part A implemented and gated; Part B (observability) not started.** Plan:
-> `agent-docs/Phase-6-Plan.md`. Spec: `docs/upgrade/04-Logging.md` (Level 4).
-> Phase 6 was split into Part A (logging) and Part B (observability); this file covers Part A.
+> Status: **both parts implemented and gated.** Plan: `agent-docs/Phase-6-Plan.md`. Specs:
+> `docs/upgrade/04-Logging.md` (Level 4) and `docs/upgrade/07-Observability.md` (Level 7).
+> Phase 6 was split into Part A (logging, first section below) and Part B (observability, last
+> section); the section order is the order they landed.
 
 ## What lands
 
@@ -124,9 +125,220 @@ New: `src/Xpleria.LightFrame/Logging/LightFrameConsoleLoggingExtensions.cs`,
 `src/Xpleria.LightFrame.Logging.Serilog/` (csproj + `LightFrameSerilogBuilderExtensions.cs`),
 `test/Xpleria.LightFrame.Tests/LoggingTests.cs`, `agent-docs/Phase-6-Plan.md`, this file.
 
+## Part B — Observability (implemented and gated)
+
+### What lands
+
+| Item | Where |
+|---|---|
+| New shipping package `Xpleria.LightFrame.Observability` (`0.1.0`): `AddLightFrameObservability(...)` on both `IServiceCollection` and `IHostApplicationBuilder`, `MapLightFrameHealth(...)` on `IEndpointRouteBuilder`, `LightFrameHealthCheck` | `src/Xpleria.LightFrame.Observability/` |
+| The health check reports the framework's **own** state: modules and plugins resolved from `IApplicationContext.ServiceProvider`. `Unhealthy` when a module's load step has not completed, `Degraded` when a plugin is disabled, otherwise `Healthy`; counts plus the names of the pending/disabled elements travel in `HealthReportEntry.Data` | `LightFrameHealthCheck.cs` |
+| `/health` is mapped with a JSON response writer (status, per-check status/description/`data`), so the endpoint reports loaded state instead of a bare word | `LightFrameObservabilityExtensions.cs` |
+| OpenTelemetry registration: `AddSource`/`AddMeter` with the framework wildcard, ASP.NET Core + HTTP client + runtime instrumentation, and the OTLP exporter for traces, metrics and logs | same |
+| Framework sources and meters, one per subsystem under `Xpleria.LightFrame.*`: `LightFrameDiagnostics` (Hosting, Logging; Hosting meter with `lf.modules.loaded` / `lf.module.load.duration`), `LightFrameConfigurationDiagnostics` (Configuration, `lf.component-configs.bound`), `LightFrameWebDiagnostics` (Web, `lf.web.pipelines.configured`). Real emission points: module load, the component-config compose pass, the web pipeline, the bootstrap logger factory | `Diagnostics/` in core, `Xpleria.LightFrame.Configuration`, `Xpleria.LightFrame.Web` |
+| Log↔trace correlation: `LoggerFactoryOptions.ActivityTrackingOptions` (TraceId, SpanId, ParentId) registered by `AddLogging`, OR-ed so an application that assigns the option itself still wins | `DependencyInjection/DefaultConfiguration.cs` |
+
+### Gate (verified)
+
+- `dotnet build -c Release -t:Rebuild` → **0 errors, 28 warnings**, unchanged in family and count
+  from Part A (S1133 16, S2139 32, S4036 8 across both TFM legs; all in `WarningsNotAsErrors`).
+- `dotnet test -c Release` → **215/215** on net8.0 and net10.0 (181 prior + 17 new × 2 TFMs).
+- `dotnet pack -c Release` → **12** shipping packages + a `.snupkg` each (11 before; the new
+  package included, both TFMs, with the framework reference and the six OTel dependencies in the
+  nuspec).
+- `/health` exercised end to end over a real server (`WebApplication` + `TestServer`): 200, JSON
+  body with `"status":"Healthy"`, the check name `application` and the module/plugin counts.
+- Negative checks (delete the line, re-run, restore):
+  - Removing the `LoggerFactoryOptions` registration fails **exactly** the two correlation tests
+    (`AddLogging_EnablesActivityTracking`, `JsonConsoleInsideAnActivity_EmitsTraceIdAndSpanId`).
+  - Removing the `services.Configure<OtlpExporterOptions>(...)` registration fails exactly the
+    OTLP binding test — which is also what proves the *other* registration (the configure action
+    handed to `AddOtlpExporter`) does not carry the binding on its own.
+  - Altering the settings-change broadcast's key fails exactly the payload test, so the wire
+    contract in B5 below is pinned to the test rather than described.
+  - Removing the `lf.modules.loaded` increment fails the load-moment emission test — the emissions
+    are asserted, not just the source names.
+
+### Decisions recorded (with the rejected option)
+
+1. **The health check reads modules and plugins from the container**, not from a new framework
+   surface. Rejected: adding `LoadedModules`/`LoadedComponents`/`LoadedPlugins` to
+   `IApplicationContext` — **those members do not exist there at all** (they are `protected` on
+   `BaseApplication`, and per-module typed lists on `BaseModule<,>`; `docs/upgrade/07-Observability.md`
+   §7.2.A claims otherwise and has been corrected). Modules and plugins are DI registrations
+   (`GetServices<IModule>()` is exactly how `BaseApplication.GetModule<T>` resolves them), so the
+   container is the only enumeration surface that exists without an Abstractions contract change —
+   and this repo defers breaking Abstractions changes deliberately (see the `Root` shim).
+2. **Components are not reported.** `IComponent` has no generic enumeration surface:
+   `BaseModule<TComponent>.GetLoadedComponents()` is typed per module and unreachable through
+   `IApplicationContext`. A `/health` that claimed to cover components would need that breaking
+   addition. Recorded as a limitation below.
+3. **`/health` is mapped by the consumer at the pipeline-moment seam**, not auto-mapped inside
+   `WebModule`. The P5 seam hands the consumer an `Action<WebApplication>` — and a `WebApplication`
+   *is* an `IEndpointRouteBuilder`, so `app.MapLightFrameHealth()` is the whole wiring.
+   Rejected: presence-detecting `HealthCheckService` inside `WebModule.ConfigureAppInternal` and
+   mapping implicitly. It would put health-check types into the core web package and break the
+   first Part B gate ("core + abstractions build without any health-check reference"); it would
+   also add an endpoint to an app that never asked for one. The returned
+   `IEndpointConventionBuilder` is deliberate: a caller can tag the endpoint the same way the
+   framework tags module-owned endpoints.
+4. **The Observability package carries `FrameworkReference Microsoft.AspNetCore.App`** and **no**
+   `Microsoft.Extensions.Diagnostics.HealthChecks` package reference. `Xpleria.LightFrame.Web.Abstractions`
+   already ships a framework reference, so this is the repo's own precedent; and a package
+   reference would put the health-check types in two places and fight the pinned
+   `Microsoft.Extensions.*` versions of the net8.0 leg (the Scrutor 7.0.0 lesson). Consequence,
+   documented in the csproj: this is a web-host package by construction.
+5. **The configuration subsystem owns its own diagnostics type** (`LightFrameConfigurationDiagnostics`)
+   rather than sharing core's `LightFrameDiagnostics`. `Xpleria.LightFrame.Configuration` references
+   **no** other LightFrame package — it is usable standalone — so it cannot see the shared prefix
+   constant and spells `Xpleria.LightFrame.Configuration` out. The name is the contract a
+   registration matches, so it is pinned by a test.
+6. **One `Observability:Otlp` section serves all three signals.** Rejected: per-signal sections —
+   no requirement asks for separate collectors, and it is more surface for no behaviour.
+7. **`Observability:Otlp:Enabled=false` disables only the exporter**, leaving sources, meters and
+   instrumentation registered. Rejected: disabling everything — a test or local run wants the
+   instrumentation composed but must not contact a collector, and a consumer can still add its own
+   processor. (This was written wrong first and caught before gating; the switch is pinned by a
+   test that shows the exported options keep their default endpoint when it is off.)
+8. **`ActivityTrackingOptions` is OR-ed with `Configure`, not `PostConfigure`.** Rejected:
+   `PostConfigure` — it would re-add tracking over an application that deliberately assigned the
+   option itself. `Configure` runs in registration order, so the framework's default is only a
+   default.
+
+### Things a reviewer must not take on trust
+
+- **The platform default is `ActivityTrackingOptions.None`.** Measured: with an `Activity` active
+  and `IncludeScopes=true`, no TraceId/SpanId appears anywhere until the option is set; the
+  framework's `04-Logging.md`/`07-Observability.md` claim that the ids appear "automatically once
+  tracing is active" is **false** and the code change here is what makes it true. Both halves are
+  required — the option *and* a formatter with `IncludeScopes=true` (Part A's JSON console).
+- **`AddOtlpExporter`'s configure action is not observable through `IOptions<OtlpExporterOptions>`.**
+  Measured: the action is not invoked at all until the exporter itself is built, and no
+  `IConfigureOptions<OtlpExporterOptions>` descriptor exists. The section is therefore bound onto
+  the default-name options as well, and that registration is what the test pins. Both apply the
+  same values. Do not "simplify" either one away without re-measuring.
+- **OpenTelemetry 1.19.1 has no `OtlpExportProtocol` overload** of `AddOtlpExporter`, and the
+  instrumentation packages stop at **1.19.0** while the core packages are at 1.19.1. Both numbers
+  are in `Directory.Packages.props` deliberately. Their net8.0 dependency groups floor
+  `Microsoft.Extensions.*` at 8.0.0/8.0.2, which is why they do not disturb the net8 pins.
+- **The assembly scan registers every `IModule`/`IPlugin` in the test assembly.** Test doubles for
+  those interfaces must keep their constructor parameters optional (the existing fixtures do) or
+  `EnsureScanned()` fails to resolve them and unrelated spine tests break. This cost a debugging
+  round; the fakes follow the convention.
+- **The "guarded by trimming/AOT annotations" wording in `07-Observability.md` §7.3 is
+  aspirational.** There is no reflection in the diagnostics types, so no `RequiresUnreferencedCode`
+  is warranted. The real hazard is that a registration matches sources by **name**, which the
+  linker cannot see: the extension touches `LightFrameDiagnostics` statically to defeat it, and the
+  Configuration/Web packages keep their own sources alive by raising them.
+- **No collector is contacted in CI.** The exporter's *sending* is not exercised anywhere; what is
+  pinned is the options binding and the disabled switch. Do not read the OTLP gate as "spans
+  arrive at a collector".
+
+### Test coverage audit (per Part B source file)
+
+| Source | Tests |
+|---|---|
+| `LightFrameHealthCheck.cs` | Healthy with counts; Unhealthy with the pending module named; Degraded with the disabled plugin named; pending outranks disabled; empty container is Healthy with zero counts (5) + the `/health` end-to-end test |
+| `LightFrameObservabilityExtensions.cs` | OTLP section binds endpoint/protocol/headers/timeout; `Enabled=false` leaves the exporter unconfigured; the check is registered under `application`; `/health` over a real server (4) |
+| `LightFrameDiagnostics` / `LightFrameConfigurationDiagnostics` / `LightFrameWebDiagnostics` | the wildcard registration matches all four subsystem sources, including the standalone package's literal name (1) |
+| `DefaultConfiguration.AddLogging` (correlation) | the option is set (1); a real JSON console capture inside an `Activity` contains `TraceId` and `SpanId` (1) |
+| `LightFrameConsoleLoggingExtensions` | `IncludeScopes`/`UseUtcTimestamp` (1) |
+| `SettingsChangeBroadcaster` (B5) | the bridge is registered by `ConfigureWebServices` (1); a changed section is broadcast on the documented method with the settings key and the new values (1); stopping the host stops following the settings (1) |
+| Emission points | **two of four asserted**: a real module load step produces the `module.load` span (tags included) plus both hosting instruments, and the component-config compose pass produces `component-configs.compose` plus its counter. Not asserted: `web.pipeline.configure` (needs a hosted `WebModule`) and `logging.bootstrap-factory` (a process-wide `Lazy`, so a test could see another test's initialisation order) — code-reviewed only, recorded rather than skipped silently |
+
+### Files touched by Part B
+
+`src/Xpleria.LightFrame/Diagnostics/LightFrameDiagnostics.cs` (new),
+`src/Xpleria.LightFrame.Configuration/Diagnostics/LightFrameConfigurationDiagnostics.cs` (new),
+`src/Xpleria.LightFrame.Web/Diagnostics/LightFrameWebDiagnostics.cs` (new),
+`src/Xpleria.LightFrame.Observability/` (new package: csproj, `LightFrameHealthCheck.cs`,
+`LightFrameObservabilityExtensions.cs`), `src/Xpleria.LightFrame/BaseApplication.cs`,
+`src/Xpleria.LightFrame/Logging/LogFactory.cs`, `src/Xpleria.LightFrame/DependencyInjection/DefaultConfiguration.cs`,
+`src/Xpleria.LightFrame.Configuration/ComponentConfigBinder.cs`, `src/Xpleria.LightFrame.Web/WebModule`2.cs`,
+`src/Xpleria.LightFrame.Web/SignalR/SettingsChangeBroadcaster.cs` (new, B5),
+`src/Xpleria.LightFrame.Web/DependencyInjection/DefaultWebConfiguration.cs` (B5),
+`Directory.Packages.props`, `Xpleria.LightFrame.slnx`,
+`test/Xpleria.LightFrame.Tests/ObservabilityTests.cs` (new),
+`test/Xpleria.LightFrame.Tests/SettingsBroadcastTests.cs` (new, B5),
+`test/Xpleria.LightFrame.Tests/DiagnosticsEmissionTests.cs` (new),
+`test/Xpleria.LightFrame.Tests/Xpleria.LightFrame.Tests.csproj`.
+
+### Deferred — decided to stay open, each with its reason
+
+These are decisions, not omissions. Each has the evidence that says why now is the wrong moment.
+
+1. **`/health` does not report components** (decision 2 above). `IComponent` has no generic
+   enumeration surface — `BaseModule<TComponent>.GetLoadedComponents()` is typed per module — so
+   covering components needs an addition to the Abstractions contract. The repo defers breaking
+   Abstractions changes deliberately (the precedent is the `Root` shim), and no consumer has asked
+   for a component-level health signal. Revisit with the next contract revision.
+2. **`SettingsHub.GetSchemaList()` still serves the legacy store's schema list.** P5 deferred this
+   as "a wire contract with no defined format"; the *measured* reason is harder than that — the
+   legacy schema is a hand-authored JSON Schema shipped as a **per-config embedded resource**
+   (`JsonConfig.Schema` is populated from `assembly.GetManifestResourceStream(schemaFileName)`,
+   `src/Xpleria.LightFrame/Config/JsonConfig.cs:49`), and the new system's settings types are plain
+   POCOs with no schema artifact at all. Serving a schema for them therefore means deciding *who
+   authors it* — a component-supplied embedded resource mirroring the legacy pattern, or a
+   generator with its own dialect. That is a component-authoring contract (Level 3/10), not Part B
+   wiring, so it stays open on the user's call.
+3. **The OTLP exporter's sending is not exercised anywhere.** No collector is contacted in CI, so
+   the exported *options* and the `Enabled` switch are what is pinned. Closing it means running an
+   in-memory OTLP receiver in the suite; that is worth doing when something depends on the wire
+   actually leaving the process.
+4. **The `S2139` findings stay exempted.** `Directory.Build.targets` labels S2139 (rethrow with
+   context, or log and handle) as logging/observability — 8 sites per TFM leg in `CloudHost`,
+   `GenericSelfHostService`, `SelfHost` and the Topshelf `ServiceFactory`. Both parts touched the
+   logging/observability surface and neither addressed them, deliberately: the fix means changing
+   rethrow semantics (and therefore the exception types consumers catch) at hosting call sites,
+   which is a behavioural change wanting its own decision. It remains visible in the gate, and
+   Phase 4's "exit" for it is still open.
+5. **No service resource is configured** by the package (no `ResourceBuilder`/`service.name`), so a
+   collector sees the exporter's default resource; `OTEL_SERVICE_NAME` covers the common case. A
+   configuration-driven resource is deferred until a collector actually needs to distinguish
+   services.
+6. **The settings broadcast is fire-and-forget** (recorded inside B5): a failed send is logged and
+   a client that has gone away is not retried, and only settings types with a component config and
+   an options registration are followed.
+
+Not deferred, for the record: the health check resolves modules and plugins from the root provider
+on every call, which is correct for the singleton registrations the scan produces; it would need
+revisiting only if a subsystem ever registered a module as scoped.
+
+### B5. `SettingsHub` ↔ `IOptionsMonitor` — **implemented**
+
+The browser follows configuration changes: `SettingsChangeBroadcaster`, a hosted service, subscribes
+to the options monitor of every registered component config's settings type and broadcasts each
+change to every connected client.
+
+Why the shape is what it is:
+
+- **A hosted service, not a compose-time hook.** P5 deferred this as needing "a post-`Build()`
+  seam"; hosted-service startup is exactly that seam, and it is where the settings types (runtime
+  types) can be closed over the generic monitor by reflection.
+- **`IOptionsMonitor<T>.OnChange` is the signal**, and it is the whole reason this works: measured,
+  it fires both on `IConfigurationRoot.Reload()` and on a real JSON-file rewrite with
+  `reloadOnChange` — so a write from the settings hub and an external edit both surface. No file
+  watcher of our own.
+- **The wire contract** (which the future TypeScript project implements; the TS package does not
+  exist yet, so this is ours to define): method **`SettingsChanged`**, two arguments — the fully
+  qualified name of the settings type (the same key `SettingsHub.GetSchemaList()` uses) and the new
+  settings object, serialized by the hub protocol's `System.Text.Json` options (camelCase, named
+  enums, ignore-null — the P5 contract). Pinned by a test that asserts the literal method name and
+  key.
+- **A new method name rather than reusing `SettingsUpdated`.** `SettingsUpdated` already carries the
+  *legacy store* on connect (`SettingsHub.OnConnectedAsync`) and on `SelfHostModule`'s enable path;
+  the two payloads are different shapes, so overloading one name would be a trap for the client.
+- **Registered in `DefaultWebConfiguration.ConfigureWebServices`**, next to `AddSignalR` — the place
+  where `IHubContext<SettingsHub>` becomes resolvable. A container that replaces SignalR resolves
+  no hub context and the service logs and no-ops instead of failing startup.
+- **One settings type that cannot be monitored does not cost the others**: the per-type subscription
+  is wrapped, logged and skipped.
+
+Deferred *within* B5, recorded rather than hidden: the broadcast is fire-and-forget (a failed send
+is logged, and a client that has gone away is not retried), and only the settings types that have a
+component config and an `IOptionsMonitor` registration are followed.
+
 ## Next
 
-Part B (`Phase-6-Plan.md` §Part B): the `Xpleria.LightFrame.Observability` package,
-`LightFrameHealthCheck` + `/health`, framework `ActivitySource`/`Meter`, OTLP export from
-configuration, and the `SettingsHub` ↔ `IOptionsMonitor` wiring that overlaps P5's deferred
-`SettingsUpdated` item.
+- Phase 7 of the plan (`agent-docs/Phase-Plan.md`); the `S2139` exemption exit is still open from
+  Phase 4.

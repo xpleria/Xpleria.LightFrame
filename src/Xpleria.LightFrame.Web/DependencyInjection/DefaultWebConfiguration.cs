@@ -11,6 +11,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json.Serialization;
 using Xpleria.LightFrame.DependencyInjection;
+using Xpleria.LightFrame.Web.SignalR;
 
 /// <summary>
 /// A class that contains methods for default configurations.
@@ -35,6 +36,12 @@ public static class DefaultWebConfiguration
             options.PayloadSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
             options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
+
+        // The settings-change bridge (Level 7, "hubs as a monitoring surface"): composed here
+        // because this is where SignalR — and therefore IHubContext<SettingsHub> — is registered.
+        // It is a hosted service because the settings types are runtime types and the hub context
+        // only resolves once the container is built.
+        services.AddHostedService<SettingsChangeBroadcaster>();
 
         var mvcBuilder = services.AddControllersWithViews();
         if (assembly != null)

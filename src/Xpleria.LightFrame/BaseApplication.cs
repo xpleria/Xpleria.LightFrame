@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -20,6 +21,7 @@ using Mono.Options;
 using Newtonsoft.Json;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.Diagnostics;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Service;
 
@@ -617,8 +619,19 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     /// <returns>A task that completes once the module has been initialized and enabled.</returns>
     protected virtual async Task InitModuleAsync(IModule module, CancellationToken cancellationToken = default)
     {
+        // The load moment's telemetry: one span and one duration sample per module. The
+        // instruments carry no dimensions (a module name is an unbounded dimension); the name
+        // goes on the span, where cardinality is the point.
+        using var activity = LightFrameDiagnostics.Hosting.StartActivity("module.load");
+        activity?.SetTag("lf.module.name", module.Name);
+        activity?.SetTag("lf.module.type", module.GetType().FullName);
+
+        var started = Stopwatch.GetTimestamp();
         await module.InitAsync(cancellationToken).ConfigureAwait(false);
         this.LoadedModules.Add(module);
+
+        LightFrameDiagnostics.ModuleLoadDuration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        LightFrameDiagnostics.ModulesLoaded.Add(1);
     }
 
     /// <summary>

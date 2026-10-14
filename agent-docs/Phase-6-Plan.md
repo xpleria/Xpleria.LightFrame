@@ -1,9 +1,9 @@
 # Phase 6 Plan — Logging & observability
 
-> Status: **Part A implemented and gated; Part B not started.** This is the task breakdown for
+> Status: **Part A and Part B implemented and gated.** This is the task breakdown for
 > plan Phase 6 (`agent-docs/Phase-Plan.md` §Phase 6). Specs: `docs/upgrade/04-Logging.md`
 > (Level 4) and `docs/upgrade/07-Observability.md` (Level 7).
-> Part A's result, its verified gates and its open limitations are recorded in
+> Both parts' results, verified gates, decisions and open limitations are recorded in
 > `agent-docs/Progress-Phase-6.md`.
 >
 > Plan gate (`Phase-Plan.md`): *structured logs carry `TraceId`/`SpanId`; `/health` reflects
@@ -98,37 +98,62 @@
 - **Gate:** the package builds on both TFMs and packs; `AddLightFrameSerilog` wires Serilog from
   configuration; `dotnet pack` still emits one package + `.snupkg` per shipping project.
 
-## Part B — Observability (`07-Observability.md`, all opt-in)
+## Part B — Observability (`07-Observability.md`, all opt-in) — **implemented and gated**
 
 ### B1. `Xpleria.LightFrame.Observability` extension package
 OpenTelemetry (`OpenTelemetry`, `OpenTelemetry.Exporter.OpenTelemetryProtocol`,
 `OpenTelemetry.Extensions.Hosting`) + `Microsoft.Extensions.Diagnostics.HealthChecks`. Core and
 Abstractions untouched.
 
-### B2. `LightFrameHealthCheck` + `/health`
-A `IHealthCheck` reporting the union of loaded module/plugin/component state from
-`IApplicationContext` (Healthy/Degraded/Unhealthy), mapped to `/health` behind the P5
-`ConfigureAppInternal(WebApplication)` seam.
+### B2. `LightFrameHealthCheck` + `/health` — **implemented; mechanism corrected**
+A `IHealthCheck` reporting loaded module/plugin state as Healthy/Degraded/Unhealthy, mapped to
+`/health` at the P5 pipeline-moment seam.
+- **Correction (measured):** `IApplicationContext` does **not** expose `LoadedModules`,
+  `LoadedComponents` or `LoadedPlugins`; those are `protected`/per-module-typed members. Modules
+  and plugins are read from `IApplicationContext.ServiceProvider` (`GetServices<IModule>()` /
+  `GetServices<IPlugin>()` — how `BaseApplication.GetModule<T>` already resolves them). Components
+  have no generic surface and are not reported.
+- The `/health` mapping is the consumer's, via `MapLightFrameHealth()` on the `WebApplication` the
+  seam hands them; core `Web` stays free of health-check types (see the progress doc's decision 3).
 
-### B3. Framework `ActivitySource`/`Meter`
-One source per subsystem (hosting, config, web, logging), named `Xpleria.LightFrame.*`, guarded
-with trimming/AOT annotations.
+### B3. Framework `ActivitySource`/`Meter` — **implemented; annotation wording corrected**
+One source per subsystem (hosting, config, web, logging), named `Xpleria.LightFrame.*`, raised by
+the package that owns each subsystem, plus meters for hosting/configuration/web.
+- **Correction:** there is no reflection, so no trimming annotation is warranted. The real hazard
+  is that registrations match sources by **name**; the extension keeps the core sources alive with
+  static references, and the Configuration/Web packages keep theirs alive by raising them.
 
-### B4. OTLP export from configuration
-Endpoint, protocol (gRPC/HTTP) and headers from `appsettings`/env, not hardcoded; verify
-`TraceId`/`SpanId` appear in the structured log sink (completes A5's correlation clause).
+### B4. OTLP export from configuration — **implemented; A5's "no code change" corrected**
+Endpoint, protocol (gRPC/HTTP), headers and timeout from the `Observability:Otlp` section, with
+`Observability:Otlp:Enabled=false` registering everything except the exporter.
+- **Correction to A5:** the correlation clause did need code. `LoggerFactoryOptions.ActivityTrackingOptions`
+  defaults to `None`, so with an active `Activity` no `TraceId`/`SpanId` reaches any sink until it
+  is set — and the sink also needs `IncludeScopes=true` (Part A's JSON console has it). Both halves
+  are now set and measured end to end.
 
-### B5. Hubs as a monitoring surface
-Wire `SettingsHub` to `IOptionsMonitor` so the browser follows config changes. This overlaps P5's
-deferred `SettingsUpdated` re-broadcast item — decide in Part B whether it closes there or stays
-deferred.
+### B5. Hubs as a monitoring surface — **implemented**
+`SettingsChangeBroadcaster` (a hosted service, registered by `DefaultWebConfiguration.ConfigureWebServices`
+beside `AddSignalR`) subscribes to the options monitor of every registered `IComponentConfig.SettingsType`
+— closing `IOptionsMonitor<TSettings>` over each runtime type by reflection, which is why it needs
+the post-`Build()` seam P5 identified — and broadcasts each change through `IHubContext<SettingsHub>`.
+`IOptionsMonitor<T>.OnChange` is the signal (measured: it fires on a configuration reload and on a
+real file rewrite, so both a settings-hub write and an external edit surface).
+**Wire contract** (for the TypeScript project, which does not exist yet): method `SettingsChanged`,
+arguments (settings-type full name, new settings object), serialized with the P5 hub JSON contract.
+`SettingsUpdated` is deliberately **not** reused — it carries the legacy store on connect.
 
-## Part B gates
-- Core + Abstractions build without any OTel/health-check reference.
-- `/health` reports real loaded state.
-- `.AddOpenTelemetry()` compiles with sources `Xpleria.LightFrame.*`.
-- Structured JSON logs contain `TraceId`/`SpanId` when tracing is active.
-- OTLP exporter sends spans/metrics/logs to a configured endpoint.
+## Part B gates — all verified except the last, whose scope is narrowed
+- Core + Abstractions build without any OTel/health-check reference. **Verified** — the observability
+  package is the only one with them, and the `/health` mapping lives there.
+- `/health` reports real loaded state. **Verified** — statuses and data pinned per state, and the
+  endpoint exercised over a real server (200, JSON, `"status":"Healthy"`, check name, counts).
+- `.AddOpenTelemetry()` compiles with sources `Xpleria.LightFrame.*`. **Verified** — the wildcard
+  matches all four subsystem sources, including the standalone configuration package's literal name.
+- Structured JSON logs contain `TraceId`/`SpanId` when tracing is active. **Verified** — a real
+  JSON-console capture inside an `Activity` contains both.
+- OTLP exporter sends spans/metrics/logs to a configured endpoint. **Narrowed, not proven:** no
+  collector is contacted in CI, so the exported *options* are asserted and the exporter's sending
+  is not. Treating this as met would be taking it on trust.
 
 ## Sequencing notes
 - Part A items A1–A3 touch the compose path; land and gate them before A4's analyzer promotion so

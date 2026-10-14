@@ -8,6 +8,7 @@ namespace Xpleria.LightFrame.Logging;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xpleria.LightFrame.Diagnostics;
 
 /// <summary>
 /// The default, DI-independent log factory used for bootstrap logging
@@ -64,6 +65,10 @@ public static class LogFactory
 
     private static ILoggerFactory CreateFactory() => LoggerFactory.Create(builder =>
     {
+        // The bootstrap path runs before any provider exists, so it is the one logging
+        // operation that can never be observed from the container: the span is raised here.
+        using var activity = LightFrameDiagnostics.Logging.StartActivity("logging.bootstrap-factory");
+
         // No Trace-everything default: the bootstrap logger uses the logging default
         // (Information) and the provider hook, if set, can raise specific categories.
         builder.SetMinimumLevel(LogLevel.Information);

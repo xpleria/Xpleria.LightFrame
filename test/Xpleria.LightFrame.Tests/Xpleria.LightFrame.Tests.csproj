@@ -5,6 +5,7 @@
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Logging.Serilog\Xpleria.LightFrame.Logging.Serilog.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Observability\Xpleria.LightFrame.Observability.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Web\Xpleria.LightFrame.Web.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.SelfHost\Xpleria.LightFrame.SelfHost.csproj" />

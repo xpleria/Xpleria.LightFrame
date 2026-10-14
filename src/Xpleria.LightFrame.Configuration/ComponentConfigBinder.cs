@@ -14,6 +14,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xpleria.LightFrame.Configuration.Diagnostics;
 
 /// <summary>
 /// The host-tier compose bridge (doc 3.2.9(a) "component config is declared at host level"):
@@ -50,6 +51,9 @@ public static class ComponentConfigBinder
         {
             return;
         }
+
+        using var activity = LightFrameConfigurationDiagnostics.Configuration.StartActivity("component-configs.compose");
+        activity?.SetTag("lf.component-configs.count", configs.Count);
 
         var rootPath = configuration["config-root"];
         if (string.IsNullOrWhiteSpace(rootPath))
@@ -91,6 +95,7 @@ public static class ComponentConfigBinder
         foreach (var component in configs)
         {
             BindByType(services, component.SettingsType, configuration.GetSection(component.SectionName));
+            LightFrameConfigurationDiagnostics.ComponentConfigsBound.Add(1);
         }
     }
 

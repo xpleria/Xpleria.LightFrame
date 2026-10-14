@@ -182,8 +182,27 @@ This will make onboarding significantly easier.
   - **Still open from the S2139 exemption:** `Directory.Build.targets` labels S2139 (rethrow with
     context, or log and handle) as logging/observability, and lists the exit as "Phase 4 (logging/
     observability)". Part A did **not** address those findings; they remain exempted and visible.
-- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — Phase 6 **Part A** landed; **Part B
-  (observability) is next**: the `Xpleria.LightFrame.Observability` package,
-  `LightFrameHealthCheck` + `/health`, framework `ActivitySource`/`Meter`, OTLP export from
-  configuration, and `SettingsHub` ↔ `IOptionsMonitor`. Breakdown in
-  `agent-docs/Phase-6-Plan.md`.
+- [x] **Phase 6 Part B (observability) — done** (2026-10-14). Result, verified gates and open
+  limitations: `agent-docs/Progress-Phase-6.md`. New shipping package
+  `Xpleria.LightFrame.Observability`: `AddLightFrameObservability` + `MapLightFrameHealth` and a
+  `LightFrameHealthCheck` that reports the framework's own state (modules/plugins from the
+  container; unhealthy on a module that has not loaded, degraded on a disabled plugin). `/health`
+  returns JSON and is mapped by the consumer at the P5 seam, so core Web stays free of
+  health-check types. Framework sources/meters now exist per subsystem
+  (`Xpleria.LightFrame.*`) with real emission points, and OTLP endpoint/protocol/headers come from
+  the `Observability` configuration section.
+  - **Corrected twice-measured claim:** `ActivityTrackingOptions` defaults to `None`, so
+    `TraceId`/`SpanId` do *not* reach logs "automatically once tracing is active" — a code change
+    was needed, and the sink also needs `IncludeScopes=true`. Pinned by a real console capture.
+  - `SettingsHub` ↔ `IOptionsMonitor` closed here: `SettingsChangeBroadcaster` (a hosted service,
+    composed beside `AddSignalR`) follows every component config's settings type through
+    `IOptionsMonitor.OnChange` and broadcasts a change to all clients on `SettingsChanged` with the
+    settings key and the new values. The TS package does not exist yet, so the shape is defined here
+    and pinned by a test; `SettingsUpdated` is left alone because it carries the legacy store.
+  - Deferred with their reasons, in the progress doc: components in `/health` (needs an Abstractions
+    contract change), `GetSchemaList` (the legacy schema is a hand-authored embedded resource and the
+    new settings types have no such artifact), the OTLP exporter's sending (no collector in CI), the
+    `S2139` exemption exit, and a config-driven service resource.
+- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — Phase 6 landed in full (Parts A and B),
+  including the settings-change bridge; **Phase 7 is next**. Still open: the `S2139` exemption exit
+  from Phase 4. Breakdown in `agent-docs/Phase-6-Plan.md`.

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Version>0.1.0</Version>
+		<Description>The LightFrame OpenTelemetry and health-check extension.</Description>
+	</PropertyGroup>
+
+	<!-- The health-check and endpoint APIs used here (IHealthCheck, MapHealthChecks,
+	     IEndpointRouteBuilder) are part of the ASP.NET Core shared framework, so no
+	     Microsoft.Extensions.Diagnostics.HealthChecks package reference is added: a package
+	     reference would be the same type in two places and would fight the pinned
+	     Microsoft.Extensions.* versions of the net8.0 leg. That does make this package a
+	     web-host package by construction; core and Abstractions stay free of it. -->
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="OpenTelemetry" />
+		<PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+		<PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+		<PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+		<PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+		<PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
+	</ItemGroup>
+
+</Project>

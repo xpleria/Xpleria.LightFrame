@@ -67,6 +67,15 @@ public static class DefaultConfiguration
     /// in which case the logging default is used.</param>
     public static void AddLogging(IServiceCollection services, IConfiguration? configuration)
     {
+        // Log-to-trace correlation. Measured default: LoggerFactoryOptions.ActivityTrackingOptions
+        // is None, so while an Activity is active no TraceId/SpanId reaches any structured sink —
+        // a formatter with IncludeScopes=true has nothing to include. Registered with Configure
+        // (not PostConfigure) and OR-ed, so an application that assigns the option itself in
+        // ConfigureHost still wins; formatters that do not emit scopes are unaffected (the
+        // default single-line console does not).
+        services.Configure<LoggerFactoryOptions>(options => options.ActivityTrackingOptions |=
+            ActivityTrackingOptions.TraceId | ActivityTrackingOptions.SpanId | ActivityTrackingOptions.ParentId);
+
         services.AddLogging(logging =>
         {
             logging.ClearProviders();

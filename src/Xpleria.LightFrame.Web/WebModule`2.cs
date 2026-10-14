@@ -20,6 +20,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Web.DependencyInjection;
+using Xpleria.LightFrame.Web.Diagnostics;
 using Xpleria.LightFrame.Web.Extensions;
 using Xpleria.LightFrame.Web.Hosting;
 using Xpleria.LightFrame.Web.Settings;
@@ -90,6 +91,9 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
     /// <param name="app">The web application built by the host, after the load moment completes.</param>
     protected void ConfigureAppInternal(WebApp app)
     {
+        using var activity = LightFrameWebDiagnostics.Web.StartActivity("web.pipeline.configure");
+        activity?.SetTag("lf.module.name", this.Name);
+
         this.ServiceProvider = app.Services;
 
         if (this.WebSettings.CorsPolicy != null)
@@ -179,6 +183,7 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
             app.MapFallback(async context => await context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
         }
 
+        LightFrameWebDiagnostics.PipelinesConfigured.Add(1);
         this.Configure(app);
     }
 
