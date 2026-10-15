@@ -203,6 +203,20 @@ This will make onboarding significantly easier.
     contract change), `GetSchemaList` (the legacy schema is a hand-authored embedded resource and the
     new settings types have no such artifact), the OTLP exporter's sending (no collector in CI), the
     `S2139` exemption exit, and a config-driven service resource.
-- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — Phase 6 landed in full (Parts A and B),
-  including the settings-change bridge; **Phase 7 is next**. Still open: the `S2139` exemption exit
-  from Phase 4. Breakdown in `agent-docs/Phase-6-Plan.md`.
+- [x] **Phase 7 (packaging, versioning, publishing) — done** (2026-10-15). Result, verified gates,
+  decisions and the open items: `agent-docs/Progress-Phase-7.md`. Versions now come from git
+  (`GitVersion.yml` + `GitVersion.MsBuild`; the hand-edited `<Version>0.1.0</Version>` is gone from
+  all twelve csproj), SourceLink embeds the Bitbucket source mapping, `ContinuousIntegrationBuild`
+  and `EmbedUntrackedSources` only bite in CI, `Microsoft.CodeAnalysis.NetAnalyzers` no longer ships
+  as a dependency of every package, and the pipeline packs on `release/*` and publishes on a tag
+  using a secured `NUGET_API_KEY` (failing loudly when it is unset). Renovate replaces Dependabot,
+  which does not exist outside GitHub.
+  - **Publishing is deferred by decision** until the release checks and verification are complete,
+    and is off by an explicit switch (`PUBLISH_ENABLED`) rather than by the absence of a key: a tag
+    packs and stops today. No version has ever been published. What is verified is the pipeline YAML
+    and the push command; package signing and the two planned opt-in packages stay open.
+- [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — **all seven plan phases are landed** (P0–P7).
+  Still open: the publish step's first real release, package signing, the
+  `Configuration.Yaml`/`NewtonsoftJson` opt-in packages, and the `S2139` exemption exit from
+  Phase 4. Phase 6 breakdown in `agent-docs/Phase-6-Plan.md`; Phase 7 in
+  `agent-docs/Progress-Phase-7.md`.

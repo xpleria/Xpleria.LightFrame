@@ -14,6 +14,15 @@
 
 		<Deterministic>true</Deterministic>
 		<EnableNETAnalyzers>true</EnableNETAnalyzers>
+
+		<!--
+			Packaging (Phase 7). EmbedUntrackedSources keeps generated sources in the PDB, and
+			ContinuousIntegrationBuild makes the build fully deterministic - it is set only when CI
+			is, because it pins the source paths and that is wrong for an interactive local build.
+			Bitbucket Pipelines sets CI=true, so the pipeline gets the deterministic build for free.
+		-->
+		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+		<ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
 	</PropertyGroup>
 
 	<!--
@@ -51,8 +60,32 @@
 		Analyzers. NetAnalyzers is kept and aligned to the SDK; the unmaintained
 		StyleCop.Analyzers 1.2.0-beta.556 is replaced by maintained analyzers.
 	-->
+	<!--
+		Packaging (Phase 7). GitVersion.MsBuild derives the version from git at build time, so no
+		project carries a version constant. Microsoft.SourceLink.Bitbucket.Git embeds the source
+		mapping this repository's host needs: PublishRepositoryUrl alone sets the URL but produces
+		no mapping, because the mapping comes from the host-specific provider. Both are
+		build-time-only, hence PrivateAssets=all.
+	-->
 	<ItemGroup>
-		<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" />
+		<PackageReference Include="GitVersion.MsBuild">
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+		<PackageReference Include="Microsoft.SourceLink.Bitbucket.Git">
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+	</ItemGroup>
+
+	<ItemGroup>
+		<!--
+			PrivateAssets=all, or the analyzer ships as a dependency of every package: measured in
+			the nuspec of the packed output, where Microsoft.CodeAnalysis.NetAnalyzers appeared in
+			the dependency group of all twelve packages. The other three analyzers below already
+			had it; this one was the exception.
+		-->
+		<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers">
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
 		<PackageReference Include="Meziantou.Analyzer">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

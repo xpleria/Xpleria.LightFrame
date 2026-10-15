@@ -1,0 +1,39 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Central Package Management: every direct reference's version lives in",
+    "Directory.Packages.props, which Renovate's nuget manager reads directly. It can also bump",
+    "versions carried per TFM in the conditional groups, which is why minor and patch bumps are",
+    "grouped into one PR: the net8.0 and net10.0 groups must move together or a repair is needed.",
+    "Bitbucket Cloud is a supported Renovate platform; enable the Renovate app for this",
+    "repository for this file to take effect (there is no Dependabot outside GitHub)."
+  ],
+  "extends": ["config:recommended"],
+  "schedule": ["before 6am on monday"],
+  "packageRules": [
+    {
+      "description": "One PR for the analyzer set: they move together and each bump tends to surface new findings.",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": [
+        "Microsoft.CodeAnalysis.NetAnalyzers",
+        "Meziantou.Analyzer",
+        "Roslynator.Analyzers",
+        "SonarAnalyzer.CSharp"
+      ],
+      "groupName": "analyzers"
+    },
+    {
+      "description": "Grouped, because a Microsoft.Extensions.* bump is per-TFM and the two groups are edited together.",
+      "matchManagers": ["nuget"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "nuget minor and patch"
+    },
+    {
+      "description": "OpenTelemetry core and its instrumentation packages are versioned independently (1.19.1 vs 1.19.0) and are wired by API shape, so they want a deliberate look.",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["/^OpenTelemetry/"],
+      "groupName": "OpenTelemetry",
+      "dependencyDashboardApproval": true
+    }
+  ]
+}

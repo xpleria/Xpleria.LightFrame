@@ -1,0 +1,36 @@
+# GitVersion 6 - the single source of truth for every package version.
+#
+# The tags in this repository are progress markers (phase-0, phase-1), not releases, so there is no
+# SemVer tag to derive from: the base version lives here instead, and the hand-edited
+# <Version>0.1.0</Version> that used to sit in all twelve csproj files is gone. Releasing is then a
+# tag rather than an edit - tag v0.2.0 gives package 0.2.0, main gives 0.2.0-preview.N, and a
+# release/* branch gives a stable 0.2.N.
+#
+# Every branch entry needs a regex: GitVersion 6 rejects a branch configuration without one
+# (measured - the build fails with "Branch configuration 'x' is missing required configuration
+# 'regex'"), even when the key is one of its own defaults.
+#
+# Keep this file and the pack/publish steps of bitbucket-pipelines.yml in step with each other:
+# the pipeline publishes whatever this produces, and it only ever publishes on a tag.
+next-version: 0.2.0
+mode: ContinuousDelivery
+label: preview
+branches:
+  main:
+    regex: ^master$|^main$
+    label: preview
+    increment: Patch
+  release:
+    regex: ^releases?[/-](?<BranchName>.+)
+    label: ''
+    increment: Patch
+  feature:
+    regex: ^features?[/-](?<BranchName>.+)
+    label: preview
+    increment: Inherit
+  pull-request:
+    regex: ^(pull|pull-requests|pr)[/-]
+    label: preview
+    increment: Inherit
+ignore:
+  sha: []

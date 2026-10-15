@@ -34,6 +34,22 @@ Let version come from git tags/commits instead of a hand-edited props constant:
 <AssemblyVersion>$(GitVersion_MajorMinorPatch).0</AssemblyVersion>
 ```
 
+**Mechanism correction (measured 2026-10-15):** that snippet does not work as written.
+`Directory.Build.props` is evaluated before any target runs, so `$(GitVersion_*)` is still empty
+there — the values are produced by a target. `GitVersion.MsBuild` already sets `Version`,
+`PackageVersion`, `AssemblyVersion`, `FileVersion` and `InformationalVersion` itself, so the
+working form is to add the package and **delete** the per-project `<Version>` constants, letting
+it inject them; do not re-add a `$(GitVersion_*)` mapping in props. Measured with
+`GitVersion.MsBuild` 6.8.2: a `feature/*` branch yields `0.2.0-preview.N` from a
+`next-version: 0.2.0` base, with no version written in any project file.
+
+Another GitVersion 6 detail worth knowing before configuring it: **every** branch entry needs a
+`regex`, including keys that are GitVersion's own defaults — a branch block without one fails the
+build with `Branch configuration '<name>' is missing required configuration 'regex'`. And a branch
+entry whose *key* does not match how the branch is named (`feature/` rather than `feature`) is
+silently ignored, so the default label (`useBranchName`) is what you get instead of the one you
+configured.
+
 Branch-based semantics (`release/` → stable, `main` → `-preview`, PRs → `-preview.N`) remove the
 `0.1.3`-editing workflow. Alternate: **Nerdbank.GitVersioning** with `version.json` at the root
 (`"version": "0.1"`, `"publicReleaseRefSpec": ["^refs/heads/main"]`). Pick one and be consistent.
@@ -78,6 +94,14 @@ reproducible. Keep snupkg; add repository URL/type metadata to every package.
 
 - Analyzers (`Meziantou`, `Roslynator`, `Sonar`) are `<PrivateAssets>all</PrivateAssets>` so they
   never leak into consumers (Level 0).
+
+  **Correction (measured 2026-10-15):** that list was incomplete. `Microsoft.CodeAnalysis.NetAnalyzers`
+  is referenced in the root `Directory.Build.props` *without* `PrivateAssets`, so it shipped as a
+  `<dependency>` of all twelve packages — visible in each packed `.nuspec` — even though its
+  `exclude` attribute kept its analyzer assets out of consumers. It now carries
+  `<PrivateAssets>all</PrivateAssets>` like the other three, and the dependency no longer
+  appears. When auditing this, read the nuspec of a packed output rather than the props file: the
+  leak is invisible in `Directory.Build.props` and obvious in `.nuspec`.
 - **Optional:** a separate `Xpleria.LightFrame.Analyzers` package of public Roslyn analyzers for
   consumers — only if you want to ship rules to your users; not required by the core.
 
@@ -87,8 +111,13 @@ Bitbucket Pipelines:
 1. job `build`: restore + build net8/net10 (Release, `-p:TreatWarningsAsErrors=true`).
 2. job `test`: `dotnet test` with coverlet + ReportGenerator; enforce thresholds (Level 8).
 3. job `pack`: GitVersion → `dotnet pack` → snupkg.
-4. on tag/`release/` branch: publish packages to NuGet.org with the API key from a repository
-   variable. Add Dependabot/Renovate (or Bitbucket's own dep bot) for CPM bump PRs.
+4. on a tag: publish packages to NuGet.org with the API key from a **secured repository
+   variable**. `release/*` packs but does not publish, so a release can be inspected before the
+   tag. The step fails loudly when the variable is absent, rather than passing green with nothing
+   published. For CPM bump PRs: Dependabot is a GitHub product and this repository is on
+   Bitbucket Cloud, so the configurable bot here is **Renovate** (`renovate.json` at the root,
+   which reads `Directory.Packages.props` directly); the Renovate app has to be enabled for the
+   repository for that file to take effect.
 
 Growing the project? Mirror to GitHub Actions with the same matrix (`net8.0;net10.0`,
 `windows-latest` for the Windows/service paths). Keep one source of truth for versions (GitVersion).
