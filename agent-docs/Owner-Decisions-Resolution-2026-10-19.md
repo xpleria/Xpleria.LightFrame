@@ -8,7 +8,7 @@ These rulings resolve the remaining choices in `Owner-Decisions-2026-10-19.md` a
 
 **Rejected:** retaining a reserved `Yaml` enum member before an implementation exists. The public enum should not promise a format that the framework cannot use.
 
-**Implementation status at this docs commit:** the source/test removal edits are present in the working tree but are not included in this docs-only commit. The committed branch tip still contains the enum member; a separate code commit is required to make the API match this ruling.
+**Implementation status:** the enum member has been removed and unknown enum values fail fast. The decision record was committed separately before the implementation; this code commit carries the corresponding source and test changes.
 
 ## 2. Component configuration migrations
 

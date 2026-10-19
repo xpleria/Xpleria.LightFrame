@@ -52,7 +52,7 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/
    client's wire format); binding is case-insensitive, so legacy values merged over defaults bind.
 4. **`ValidateDataAnnotations().ValidateOnStart()` not wired** — the reflection binding path
    cannot add typed validators; recorded as deferred, not skipped silently.
-5. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml` for now. Keep `ConfigFileFormat` as the public extension point, document additional formats as future capability rather than available support, and revisit the extension contract before 1.0. The YAML package remains deferred until a real consumer validates the complete lifecycle. Source/test removal edits are in the working tree but are excluded from this docs-only commit; the committed code still contains the member. See `Owner-Decisions-Resolution-2026-10-19.md`.
+5. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml` for now. Keep `ConfigFileFormat` as the public extension point, document additional formats as future capability rather than available support, and revisit the extension contract before 1.0. The YAML package remains deferred until a real consumer validates the complete lifecycle. Implemented: the source removal leaves only JSON, and tests verify the enum surface and fail-fast unknown-format behavior. See `Owner-Decisions-Resolution-2026-10-19.md`.
 6. **Cross-process write lock deliberately not implemented** — in-process per-path
    `SemaphoreSlim` only; a second process on the same root is not a supported config-write
    deployment (3.2.7 wording followed; recorded).
@@ -193,7 +193,7 @@ server-ordering/shutdown tests deferred to P5. 155/155 tests across both TFMs; g
 
 The owner settled all three follow-up choices (see `Owner-Decisions-Resolution-2026-10-19.md`):
 
-- Owner decision: remove the unimplemented YAML enum member; retain the enum as a documented future extension point and review the format contract before 1.0. YAML itself remains unsupported. Source/test edits exist in the working tree but are excluded from this docs-only commit.
+- Owner decision implemented: removed the unimplemented YAML enum member; retain the enum as a documented future extension point and review the format contract before 1.0. YAML itself remains unsupported; tests pin the enum surface and unknown-format failure.
 - Components own future migrations of their own settings. LightFrame keeps loading/binding/repair and the one-time legacy-store migration, but adds no version metadata until an actual configuration-shape change requires it.
 - Hand-authored schema discovery is approved. Missing optional schema is omitted; invalid supplied schema fails fast with component/resource context. Implementation remains pending.
 

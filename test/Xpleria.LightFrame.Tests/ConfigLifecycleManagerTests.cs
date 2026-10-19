@@ -141,16 +141,24 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     }
 
     /// <summary>
-    /// Tests that a non-JSON format fails fast with a clear message instead of a deep
-    /// <see cref="NotImplementedException"/>.
+    /// Tests that the public format enum exposes only implemented formats.
     /// </summary>
     [Fact]
-    public void EnsureValidConfigFile_UnimplementedFormat_FailsFast()
+    public void ConfigFileFormat_ContainsOnlyJsonUntilAnAdditionalFormatIsImplemented()
     {
-        var yamlConfig = (IComponentConfig)DispatchProxy.Create<IComponentConfig, InlineComponentConfig>();
+        Assert.Equal([nameof(ConfigFileFormat.Json)], Enum.GetNames<ConfigFileFormat>());
+    }
 
-        var exception = Assert.Throws<NotSupportedException>(() => this.manager.EnsureValidConfigFile([yamlConfig]));
-        Assert.Contains("Xpleria.LightFrame.Configuration.Yaml", exception.Message, StringComparison.Ordinal);
+    /// <summary>
+    /// Tests that an unknown format fails fast.
+    /// </summary>
+    [Fact]
+    public void EnsureValidConfigFile_UnknownFormat_FailsFast()
+    {
+        var invalidConfig = (IComponentConfig)DispatchProxy.Create<IComponentConfig, InlineComponentConfig>();
+
+        var exception = Assert.Throws<NotSupportedException>(() => this.manager.EnsureValidConfigFile([invalidConfig]));
+        Assert.Contains("JSON is the only implemented format", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -204,7 +212,7 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     /// <summary>
     /// A runtime-shaped config (a <see cref="DispatchProxy"/> over the interface): deliberately
     /// broken fixtures must never exist as types in a scanned assembly — the spine scan sweeps
-    /// the whole test assembly, and a YAML-claiming fixture there would abort every compose.
+    /// the whole test assembly, and an invalid-format fixture there would abort every compose.
     /// </summary>
     private class InlineComponentConfig : DispatchProxy
     {
@@ -213,7 +221,7 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
             "get_RelativePath" => "user/user-settings",
             "get_SectionName" => "UserSettings",
             "get_SettingsType" => typeof(TestUserSettings),
-            "get_Format" => ConfigFileFormat.Yaml,
+            "get_Format" => (ConfigFileFormat)1,
             "get_UserEditable" => false,
             "get_ReloadOnChange" => false,
             _ => null,

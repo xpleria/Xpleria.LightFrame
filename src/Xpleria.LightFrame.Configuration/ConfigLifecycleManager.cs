@@ -418,12 +418,18 @@ public sealed class ConfigLifecycleManager
     {
         if (format != ConfigFileFormat.Json)
         {
-            throw new NotSupportedException(
-                $"Config file format '{format}' is reserved for the optional Xpleria.LightFrame.Configuration.Yaml package; JSON is the only implemented format.");
+            throw UnsupportedFormatException(format);
         }
     }
 
-    private static string Extension(ConfigFileFormat format) => format == ConfigFileFormat.Json ? ".json" : ".yaml";
+    private static string Extension(ConfigFileFormat format) => format switch
+    {
+        ConfigFileFormat.Json => ".json",
+        _ => throw UnsupportedFormatException(format),
+    };
+
+    private static NotSupportedException UnsupportedFormatException(ConfigFileFormat format) => new(
+        $"Config file format '{format}' is not supported. JSON is the only implemented format; additional formats may be introduced by optional extensions in a future release.");
 
     private SemaphoreSlim AcquireLock(string path) =>
         this.writeLocksByPath.GetOrAdd(Path.GetFullPath(path), static _ => new SemaphoreSlim(1, 1));

@@ -14,13 +14,9 @@ namespace Xpleria.LightFrame.Configuration;
 public enum ConfigFileFormat
 {
     /// <summary>
-    /// JSON, via System.Text.Json. The only format implemented by the framework.
+    /// JSON, via System.Text.Json. The only format implemented by the framework. The enum is
+    /// the public extension point for additional formats; no other format is currently available.
+    /// Reassess the extension contract before the first stable release.
     /// </summary>
     Json,
-
-    /// <summary>
-    /// YAML. Reserved for the optional <c>Xpleria.LightFrame.Configuration.Yaml</c> extension;
-    /// declaring it fails fast at compose with a clear message.
-    /// </summary>
-    Yaml,
 }

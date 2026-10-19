@@ -93,9 +93,8 @@ This is the design in `.NET-Config-System.md`, made concrete and grounded. Imple
 old store model while new ones opt in.
 
 > **Owner decision (2026-10-19; clarified 2026-10-19):** JSON is the only currently implemented
-> format. `ConfigFileFormat` remains the public extension point. The owner decided to remove its YAML
-> member for now, but that source edit is not included in this docs-only commit; the committed code
-> still exposes it. Revisit the extension contract before 1.0; do not treat older YAML examples as
+> format. `ConfigFileFormat` remains the public extension point; its unimplemented YAML member has
+> been removed. Revisit the extension contract before 1.0; do not treat older YAML examples as
 > current implementation scope.
 
 ### 3.2.1 `IConfigRoot` (host-owned)

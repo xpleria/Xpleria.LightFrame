@@ -113,7 +113,7 @@ Management / Dependabot track forward.
 | DI scanning | `Scrutor` | `7.0.0` |
 | CLI | `System.CommandLine` | `2.0.12` |
 | Serialization | `System.Text.Json` | inbox (no package needed) |
-| YAML | — | Deferred; no package. Owner decided to remove the enum member; API removal is not included in this docs-only commit. Revisit the `ConfigFileFormat` extension contract before 1.0. |
+| YAML | — | Deferred; no package or enum member. Revisit the `ConfigFileFormat` extension contract before 1.0. |
 | Logging provider | `NLog.Extensions.Logging` | `6.2.1` |
 | Logging provider | `Serilog.Extensions.Hosting` | `10.0.0` |
 | Observability | OpenTelemetry / Exporter.OTLP / Extensions.Hosting | `1.19.1` |

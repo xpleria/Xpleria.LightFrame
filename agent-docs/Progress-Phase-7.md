@@ -122,7 +122,7 @@
 
 ## Owner decisions and deferred work
 
-1. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml`; retain `ConfigFileFormat` as a documented future extension point and revisit its extension contract before 1.0. Do not create `Xpleria.LightFrame.Configuration.Yaml` until a real consumer needs and can validate the complete read/write/repair/reload lifecycle. Source/test removal edits are present in the working tree but excluded from this docs-only commit; the committed code still contains the member.
+1. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml`; retain `ConfigFileFormat` as a documented future extension point and revisit its extension contract before 1.0. Do not create `Xpleria.LightFrame.Configuration.Yaml` until a real consumer needs and can validate the complete read/write/repair/reload lifecycle. Implemented: the enum exposes JSON only; tests pin the enum surface and fail-fast unknown-format behavior.
 2. **Newtonsoft extraction is deferred, not abandoned.** Keep current legacy functionality temporarily;
    make the core-versus-`Xpleria.LightFrame.NewtonsoftJson` dependency boundary a pre-1.0 decision.
    Inventory public legacy types, converters, and dependencies first; do not leave the boundary
