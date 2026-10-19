@@ -423,12 +423,14 @@ returns each config's embedded JSON-schema text so the UI can render a form.
    - **Type mismatch:** payload type incompatible with the settings property → reject the whole update
      (do not partially apply) and return a structured error to the hub.
 2. **Schemas.** Preserve hand-authored JSON Schemas through optional `IComponentConfig.SchemaResourceName`
-   metadata. The resource name is resolved in the assembly containing the config implementation; no
-   resource or absent optional resource is omitted, while invalid JSON Schemas fail fast under the
-   selected dialect with component/resource context. Draft 2020-12 is the fallback when `$schema` is
-   absent. `JsonSchema.Net` performs schema-build validation. `SettingsHub.GetSchemaList()` includes only `UserEditable` component schemas, keyed by
-   `SettingsType.FullName`, alongside legacy schemas, without making the Configuration package depend
-   on the legacy store. Automatic schema generation and broader provider abstractions are deferred.
+   metadata. The resource name is resolved in the assembly containing the config implementation. If
+   no resource is named or the optional resource is absent, it is omitted from discovery; a present
+   invalid JSON Schema fails fast under the selected dialect with component/resource context. Draft
+   2020-12 is the fallback when `$schema` is absent. Schema semantics are checked against that
+   dialect, not merely parsed as JSON. `SettingsHub.GetSchemaList()` includes only `UserEditable`
+   component schemas, keyed by `SettingsType.FullName`, alongside legacy schemas, without making the
+   Configuration package depend on the legacy store. Automatic schema generation and broader provider
+   abstractions are deferred.
 3. **Write-back, locking, and reload.** Browser edits must land in the file the host watches:
    - **Write lock (defined here — 3.2.9 refers to this).** A hub update is a **read-modify-write**:
      read the file, merge, write it back. Two concurrent updates (two browser sessions, or a hub

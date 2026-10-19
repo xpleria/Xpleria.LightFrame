@@ -123,10 +123,11 @@
 ## Owner decisions and deferred work
 
 1. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml`; retain `ConfigFileFormat` as a documented future extension point and revisit its extension contract before 1.0. Do not create `Xpleria.LightFrame.Configuration.Yaml` until a real consumer needs and can validate the complete read/write/repair/reload lifecycle. Implemented: the enum exposes JSON only; tests pin the enum surface and fail-fast unknown-format behavior.
-2. **Newtonsoft extraction is deferred, not abandoned.** Keep current legacy functionality temporarily;
-   make the core-versus-`Xpleria.LightFrame.NewtonsoftJson` dependency boundary a pre-1.0 decision.
-   Inventory public legacy types, converters, and dependencies first; do not leave the boundary
-   unresolved past 1.0.
+2. **Newtonsoft extraction remains deferred, not abandoned.** The required inventory is complete: the
+   new Configuration package is Newtonsoft-free, while core directly depends on Newtonsoft through
+   legacy serialization code and public types. No extraction was made. The owner boundary choice remains
+   a pre-1.0 decision; evidence and a non-owner recommendation are in
+   `Newtonsoft-Core-Boundary-Inventory.md`.
 3. **Package signing is deferred.** Do not block development on signing. Before publishing, assess
    registry, consumer, and organizational provenance requirements; this is not a permanent decision
    never to sign.
@@ -161,7 +162,7 @@ the twelve `src/*/*.csproj` (version constants removed), `docs/upgrade/09-Packag
   `NUGET_API_KEY` and `PUBLISH_ENABLED` repository variables, then cut `v0.2.0` on `master` (the
   remote's default branch, which GitVersion's `main` entry already covers via
   `^master$|^main$`). Until then a tag packs and stops.
-- Before the first stable release, settle the Newtonsoft/core dependency boundary and revisit the public configuration-format extension contract. YAML implementation remains deferred.
+- Before the first stable release, settle the Newtonsoft/core dependency boundary and revisit the public configuration-format extension contract. The Newtonsoft inventory is complete; its owner decision remains open (see `Newtonsoft-Core-Boundary-Inventory.md`). YAML implementation remains deferred.
 - Before enabling publication, assess signing requirements. Schema discovery is implemented; generated schemas remain deferred. The migration-ownership decision is settled (component-owned, with
   version metadata deferred until a real shape change). The S2139 exemption exit was resolved in
   the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`).

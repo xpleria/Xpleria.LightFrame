@@ -22,4 +22,4 @@ These rulings resolve the remaining choices in `Owner-Decisions-2026-10-19.md` a
 
 **Rejected:** treating an absent optional schema as an error, or silently omitting a malformed supplied schema. Missing means no schema was offered; invalid supplied content must not be mistaken for a valid schema.
 
-**Implementation status:** approved and specified; the metadata contract and discovery implementation remain pending.
+**Implementation status:** implemented in commit `1a9c85e`. `IComponentConfig.SchemaResourceName` is optional; `ComponentConfigSchemaCatalog` loads manifest resources, validates JSON Schemas with JsonSchema.Net 9.4.1 (declared dialect, Draft 2020-12 fallback), isolates each build in a fresh schema registry, omits absent resources, and wraps invalid content with component/resource context. `SettingsHub.GetSchemaList()` merges schemas only for `UserEditable` component configs with the legacy list. Tests cover valid/invalid schemas, absent resources, repeated discovery, filtering, and legacy fallback.

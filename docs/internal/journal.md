@@ -214,12 +214,13 @@ This will make onboarding significantly easier.
     and is off by an explicit switch (`PUBLISH_ENABLED`): a tag packs and stops today. No version
     has ever been published. Package signing is deferred pending distribution requirements; YAML
     remains unsupported, with `ConfigFileFormat` kept as a future extension point and its contract
-    to be revisited before 1.0; Newtonsoft extraction is a pre-1.0 boundary decision. Future
-    configuration migrations are component-owned, with version metadata deferred until a real
+    to be revisited before 1.0; Newtonsoft extraction is a pre-1.0 boundary decision. The required
+    core-boundary inventory is complete; the owner choice remains open (see
+    `agent-docs/Newtonsoft-Core-Boundary-Inventory.md`). Future configuration migrations are component-owned, with version metadata deferred until a real
     settings-shape change. Owner decisions, including the net8.0 support policy, are recorded in
     `agent-docs/Owner-Decisions-2026-10-19.md` and its resolution addendum.
 - [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — **all seven plan phases are landed** (P0–P7).
-  Remaining: first publication after verification; pre-1.0 Newtonsoft/core boundary and configuration-format extension-contract review. Approved hand-authored schema discovery is implemented; see `agent-docs/Progress-Phase-6.md`. `net8.0` remains for now and is to be
+  Remaining: first publication after verification; pre-1.0 Newtonsoft/core boundary (inventory complete; owner choice open) and configuration-format extension-contract review. Approved hand-authored schema discovery is implemented; see `agent-docs/Progress-Phase-6.md`. `net8.0` remains for now and is to be
   reviewed before the first stable release; end of support is not an automatic removal date. Phase
   details: `agent-docs/Progress-Phase-4.md`, `agent-docs/Progress-Phase-6.md`, and
   `agent-docs/Progress-Phase-7.md`.
