@@ -135,7 +135,7 @@ automatically by MSBuild from the repo root.
     <PackageVersion Include="NLog.Extensions.Logging" Version="6.2.1" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
     <PackageVersion Include="System.CommandLine" Version="2.0.12" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+
     <PackageVersion Include="Scrutor" Version="7.0.0" />
     <PackageVersion Include="OpenTelemetry" Version="1.19.1" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
@@ -154,6 +154,9 @@ automatically by MSBuild from the repo root.
   </ItemGroup>
 </Project>
 ```
+
+> YAML is not included in the current dependency set. Any future format package must follow the
+> pre-1.0 extension-contract review recorded in `Owner-Decisions-Resolution-2026-10-19.md`.
 
 > Because the library multi-targets `net8.0;net10.0`, the `Microsoft.Extensions.*` packages are
 > declared twice under `Condition="'$(TargetFramework)' == '<tfm>'"` (net8.0 → 8.0.3x,

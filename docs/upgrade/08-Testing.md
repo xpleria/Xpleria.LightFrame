@@ -39,7 +39,7 @@ test/
 ### C. Unit tests (fast, no I/O)
 
 - **Config (Level 3):** `IConfigRoot` path normalization; lifecycle manager missing-file →
-  defaults, corrupt-file → `.bad.{ext}` + regenerate; JSON vs YAML round-trip; `IOptions` static
+  defaults, corrupt-file → `.bad.{ext}` + regenerate; JSON round-trip; `IOptions` static
   vs `IOptionsMonitor` reload (touch file → assert update); **config data migration** (3.3.0 —
   legacy store → per-component files, unmatched keys logged, idempotent); **write path** (3.2.7 —
   partial update (merge/replace) → atomic write → monitor fires); **same-relative-path merge**
@@ -181,7 +181,7 @@ adding example projects (see the Examples policy in Level 10). Each of these is 
 ## 8.4 Verification checklist
 
 - [ ] `dotnet test` green on net10.0 with xunit.v3 + coverlet.
-- [ ] Config lifecycle tests cover create/quarantine/regenerate + reload for JSON and YAML.
+- [ ] Config lifecycle tests cover create/quarantine/regenerate + reload for JSON; additional formats require an approved extension and lifecycle tests.
 - [ ] Config **data-migration** + **write path** (partial update → atomic write → monitor) covered.
 - [ ] Per-module `ServiceProvider` isolation is asserted (registrations do not leak across modules).
 - [ ] DI discovery isolates a failing assembly; plugin `Unload()` test passes.

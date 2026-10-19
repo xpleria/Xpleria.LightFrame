@@ -52,9 +52,7 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/
    client's wire format); binding is case-insensitive, so legacy values merged over defaults bind.
 4. **`ValidateDataAnnotations().ValidateOnStart()` not wired** — the reflection binding path
    cannot add typed validators; recorded as deferred, not skipped silently.
-5. **YAML is reserved, not stubbed**: `ConfigFileFormat.Yaml` exists but every use fails fast
-   with "reserved for the optional Xpleria.LightFrame.Configuration.Yaml package" — no
-   `NotImplementedException` anywhere (3.2.3 note).
+5. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml` for now. Keep `ConfigFileFormat` as the public extension point, document additional formats as future capability rather than available support, and revisit the extension contract before 1.0. The YAML package remains deferred until a real consumer validates the complete lifecycle. Source/test removal edits are in the working tree but are excluded from this docs-only commit; the committed code still contains the member. See `Owner-Decisions-Resolution-2026-10-19.md`.
 6. **Cross-process write lock deliberately not implemented** — in-process per-path
    `SemaphoreSlim` only; a second process on the same root is not a supported config-write
    deployment (3.2.7 wording followed; recorded).
@@ -70,6 +68,7 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/
    consumers still build"); the `ElementConfig` family classification is already documented in
    `01-Core-Abstractions.md` §1.2.3 and its breaking edits land with the phase that removes the
    old model.
+10. **Schema discovery will preserve hand-authored JSON Schemas.** Owner ruling (2026-10-19): expose schemas through optional component-configuration metadata; a missing schema is omitted from discovery, while a supplied invalid schema fails fast with component/resource context. Automatic generation and elaborate provider abstractions are deferred. Implementation remains pending; this decision does not claim the API exists yet. See `Owner-Decisions-Resolution-2026-10-19.md`.
 
 ## Gate (verified from a clean tree)
 
@@ -117,7 +116,7 @@ Verified all claims; resolutions per item. Fixed in this round:
   settings types (the old message made two different configs with one settings type look like a
   duplicate registration).
 - **Test fixtures made spine-safe**: the whole test assembly is scanned by any spine test, so
-  deliberately-broken fixtures may not exist as scanned types — the YAML-reserved fixture became
+  deliberately-broken fixtures may not exist as scanned types — the unknown-format fixture became
   a runtime `DispatchProxy` shape, and the conflicting-section fixture got a unique identity (its
   test constructs the conflict locally).
 
@@ -162,7 +161,7 @@ server-ordering/shutdown tests deferred to P5. 155/155 tests across both TFMs; g
 - `ConfigLifecycleManagerTests` — missing file → defaults; absent section → defaults, no
   quarantine, other sections preserved; valid section → byte-for-byte untouched; unbindable
   section → `.bad.json` with the original, section repaired, siblings survive; unparseable file →
-  whole-file quarantine + regeneration; shared file → one file, two sections; YAML → fail-fast;
+  whole-file quarantine + regeneration; shared file → one file, two sections; unknown enum values → fail-fast;
   internal `InspectSection` classification.
 - `ConfigUpdateTests` — recursive merge, whole-array replace, null-property no-op, empty-payload
   no-op, type-mismatch rejects the whole update (file untouched), non-user-editable rejected,
@@ -182,15 +181,22 @@ server-ordering/shutdown tests deferred to P5. 155/155 tests across both TFMs; g
 
 ## Not exercised here (recorded honestly)
 
-- The **legacy store rename does not yet carry a `configVersion` stamp** in the migrated files
-  (3.3.0 #4): versioning the new format is a schema decision that belongs with the store-model
-  removal; the marker role is currently filled by the `.migrated` rename itself.
-- **No cross-process lock, no `ValidateOnStart`, no YAML, no schema-source member on
-  `IComponentConfig`** — all deliberate deferrals above.
+- **Configuration migrations:** owner ruling (2026-10-19) assigns future component-schema migrations to each component; LightFrame owns loading/binding/repair and the one-time legacy-store migration only. No version metadata or migration engine until an actual settings-shape change establishes the semantics.
+- **No cross-process lock or `ValidateOnStart`**; these remain deliberate deferrals.
+- **Schema metadata is approved but not implemented**: `IComponentConfig` still has no schema source member. Missing schema is omitted; invalid supplied schema fails fast with context. Automatic schema generation remains deferred.
 - **`Mono.Options` flags not migrated to System.CommandLine** (3.3.1 step 5 offers "or
   IConfiguration command-line provider" — the raw provider already carries `--config-root`; the
   `--instance/--constants` flag rebuild is deferred to the CLI/pipeline work).
 - Runtime Windows-service/systemd installs (P2 note) remain unexercised on this machine.
+
+## Owner decision follow-up — 2026-10-19 resolutions
+
+The owner settled all three follow-up choices (see `Owner-Decisions-Resolution-2026-10-19.md`):
+
+- Owner decision: remove the unimplemented YAML enum member; retain the enum as a documented future extension point and review the format contract before 1.0. YAML itself remains unsupported. Source/test edits exist in the working tree but are excluded from this docs-only commit.
+- Components own future migrations of their own settings. LightFrame keeps loading/binding/repair and the one-time legacy-store migration, but adds no version metadata until an actual configuration-shape change requires it.
+- Hand-authored schema discovery is approved. Missing optional schema is omitted; invalid supplied schema fails fast with component/resource context. Implementation remains pending.
+
 
 ## Where P5 starts
 

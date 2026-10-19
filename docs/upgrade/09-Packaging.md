@@ -85,8 +85,9 @@ reproducible. Keep snupkg; add repository URL/type metadata to every package.
 | `Xpleria.LightFrame.SelfHost.Topshelf` | library | `[Obsolete]` compat |
 
 **Planned new packages (opt-in):** `Xpleria.LightFrame.Configuration`,
-`Xpleria.LightFrame.Configuration.Yaml`, `Xpleria.LightFrame.Logging.Serilog`,
-`Xpleria.LightFrame.Observability`, `Xpleria.LightFrame.NewtonsoftJson` (compat).
+`Xpleria.LightFrame.Logging.Serilog`, `Xpleria.LightFrame.Observability`,
+`Xpleria.LightFrame.NewtonsoftJson` (compat). The YAML package is deferred; review the public
+format-extension contract before 1.0.
 
 `Abstractions` is the only package everyone depends on; keep its dependency set minimal (Level 0).
 

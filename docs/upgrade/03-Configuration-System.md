@@ -89,8 +89,14 @@ The target below fixes all of these by adopting the Modular Configuration System
 ## 3.2 Target state (the Modular Configuration System — per spec)
 
 This is the design in `.NET-Config-System.md`, made concrete and grounded. Implement it in a
-**new `Xpleria.LightFrame.Configuration` package** (net8.0;net10.0) so existing consumers keep
-the old store model while new ones opt in.
+**new `Xpleria.LightFrame.Configuration` package** (net8.0;net10.0) so existing consumers keep the
+old store model while new ones opt in.
+
+> **Owner decision (2026-10-19; clarified 2026-10-19):** JSON is the only currently implemented
+> format. `ConfigFileFormat` remains the public extension point. The owner decided to remove its YAML
+> member for now, but that source edit is not included in this docs-only commit; the committed code
+> still exposes it. Revisit the extension contract before 1.0; do not treat older YAML examples as
+> current implementation scope.
 
 ### 3.2.1 `IConfigRoot` (host-owned)
 
@@ -125,11 +131,11 @@ absolute path.
 Each component declares its relative path, section name, settings type, defaults, and format:
 
 ```csharp
-public enum ConfigFileFormat { Json, Yaml }  // extensible
+public enum ConfigFileFormat { Json }  // additional formats require a reviewed API extension
 
 public interface IComponentConfig
 {
-    string RelativePath { get; }        // e.g. "user/user-settings"  -> .json/.yaml appended
+    string RelativePath { get; }        // e.g. "user/user-settings" -> .json appended
     string SectionName { get; }         // configuration section for IOptions binding
     Type SettingsType { get; }          // strongly-typed settings POCO
     object CreateDefaultInstance();
@@ -182,7 +188,7 @@ but **per section, not per file** — because several components may share one f
      `.bad` quarantine.
    - **Valid** — present and binds to `SettingsType`. Leave it.
    - **Unbindable** — present but cannot bind (wrong type/shape). Only *this* is corruption.
-4. If the whole file is unparseable (not valid JSON/YAML at all), quarantine the whole file to
+4. If the whole file is unparseable (not valid JSON), quarantine the whole file to
    `{path}.bad.{ext}` (preserving *all* data for manual recovery) and regenerate every section.
 5. If only some sections are unbindable: quarantine a copy to `.bad.{ext}` **and merge** — rebuild the
    document from the good sections, replacing only the failing ones with defaults. **Never write a
@@ -202,7 +208,7 @@ public sealed class ConfigLifecycleManager
 
         if (!File.Exists(path)) { WriteDefaults(path, owners); return path; }
 
-        var doc = TryParse(path, component.Format);          // JsonNode / YAML root; null if unparseable
+        var doc = TryParse(path);                               // JSON root; null if unparseable
         if (doc is null)
         {
             File.Move(path, path + ".bad" + Extension(component.Format), overwrite: true); // whole file bad
@@ -247,8 +253,9 @@ public sealed class ConfigLifecycleManager
 > component's section in the same file**, and would also treat a **newly added** component (section
 > legitimately absent) as corruption. Validation and repair are per-section, and only a
 > *present-but-unbindable* section is quarantined; the whole-file quarantine is the fallback only when
-> the document itself cannot be parsed. Wire the real bodies to `System.Text.Json` (JSON) and
-> `YamlDotNet 18.1.0` (YAML) before shipping — no `NotImplementedException` stubs.
+> the document itself cannot be parsed. Wire the lifecycle to `System.Text.Json` (JSON) before
+> shipping — no `NotImplementedException` stubs. Additional formats are future extensions, not part
+> of the current implementation scope.
 
 ### 3.2.4 Load → add files to `IConfiguration`, then bind to `IOptions`
 
@@ -314,8 +321,8 @@ var configs = resolved.Select(c => c!).ToList();   // no nulls past this point
 var root = new ConfigRoot(builder.Configuration["config-root"]!);
 var lifecycle = new ConfigLifecycleManager(root);
 
-// Group by (RelativePath, Format): one file may carry several components' sections (3.2.8), but a
-// .json and a .yaml path with the same stem are different files and must not be merged.
+// Group by (RelativePath, Format): one file may carry several components' sections (3.2.8). Different
+// future formats would use distinct files; currently JSON is the only supported format.
 foreach (var group in configs.GroupBy(c => (c.RelativePath, c.Format)))
 {
     var owners = group.ToList();
@@ -350,11 +357,13 @@ static void BindByType(IServiceCollection services, Type settingsType, IConfigur
   `IOptionsSnapshot<TSettings>` (per-scope recompute) — both require `reloadOnChange: true` on the
   provider for that file. A component that sets `ReloadOnChange = false` must use `IOptions<T>`.
 
-### 3.2.5 YAML support (optional)
+### 3.2.5 Optional format extensions (deferred)
 
-Keep YAML behind the new `Xpleria.LightFrame.Configuration.Yaml` extension (`YamlDotNet 18.1.0`)
-with `AddYamlFile(...)` provider extensions mirroring the JSON ones, so core stays JSON-only and
-light.
+The current public `ConfigFileFormat` enum exposes only JSON. The enum is a future API extension
+point, not a runtime format-registration mechanism. YAML remains unsupported and its package is not
+planned for the current lifecycle. Revisit the format-extension contract before 1.0; add another
+enum value and optional package only when a real consumer can validate read, write, repair, and
+reload end to end.
 
 ### 3.2.6 CLI (`System.CommandLine` replaces `Mono.Options`)
 
@@ -456,7 +465,7 @@ Decide the behavior explicitly. Recommendation: keep the file single and let **`
 merge boundary** — N components may share one file, each owning its own top-level section; the
 lifecycle manager creates/repairs the file **once per distinct `(RelativePath, Format)`** (deduplicate
 by resolved absolute path before writing), and each component binds its own section. **`Format` is part
-of the identity**: `user/settings` as JSON and `user/settings` as YAML are different files and must
+of the identity**: `user/settings` as JSON and a future supported format would be different files and must
 never be merged. If two components declare the *same* `(RelativePath, Format, SectionName)`, that is a
 conflict: fail fast at startup with a clear message rather than last-writer-wins. If instead you intend same-relative-path to mean
 "merge these POCOs into one section," specify the merge precedence (registration order) — but the
@@ -628,7 +637,7 @@ lower-cased), which the journal already flags as fragile. Add an explicit migrat
    (CLI/env/appsettings), (b) that the root/config list are available without a DI provider, and
    (c) the write path (3.2.7). Otherwise Phase 1 has to be revisited.
 2. **Add the new `Xpleria.LightFrame.Configuration` package** (net8.0;net10.0) with
-   `IConfigRoot`, `IComponentConfig`, `ConfigLifecycleManager`, JSON/YAML providers — all new,
+   `IConfigRoot`, `IComponentConfig`, `ConfigLifecycleManager`, JSON provider — all new,
    additive.
 3. **Introduce `IApplicationContext.Root`** (an `IConfiguration`) in the abstractions package and
    have `BaseApplication` build it from the config root + the existing store files. Existing
@@ -681,6 +690,6 @@ lower-cased), which the journal already flags as fragile. Add an explicit migrat
       metadata; only `UserEditable` components are writable.
 - [ ] Multiple components sharing one relative path are handled — keyed by **`(RelativePath, Format)`**,
       section-per-component, conflicting `(path, format, section)` fails fast.
-- [ ] Optional YAML extension package (`YamlDotNet`) adds an `AddYamlFile` provider.
+- [ ] Any additional configuration format has an approved extension contract and complete lifecycle tests.
 - [ ] Existing store-based consumers still build via the compat `NewtonsoftJson` path.
 - [ ] TypeScript settings client still works against the new write path (see Level 6/10).

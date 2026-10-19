@@ -251,8 +251,8 @@ mount on it.
 **Goal:** the Modular Configuration System from `.NET-Config-System.md`, additive.
 
 1. Add **`Xpleria.LightFrame.Configuration`** (net8;net10) with `IConfigRoot`, `IComponentConfig`,
-   `ConfigFileFormat`, `ConfigLifecycleManager` (real `System.Text.Json`/`YamlDotNet` bodies —
-   not stubs), `IOptions` binding + `AddYamlFile` provider (YAML behind the `.Yaml` extension).
+   `ConfigFileFormat`, `ConfigLifecycleManager` (real `System.Text.Json` bodies — not stubs),
+   `IOptions` binding; YAML and any `AddYamlFile` provider are deferred.
 2. Add `IApplicationContext.Root` (`IConfiguration`) built by `BaseApplication` from the config
    root; keep old `DevConfigStore`/`UserSettingsStore` for compat.
 3. Mark static `Constants` `[Obsolete]`; new code reads layout from the config package.

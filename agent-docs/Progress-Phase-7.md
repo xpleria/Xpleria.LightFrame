@@ -76,9 +76,15 @@
    makes the published set depend on nobody cutting a tag by accident.
 6. **Renovate rather than Dependabot.** The spec allows either; Dependabot does not exist outside
    GitHub.
-7. **`net8.0` stays.** The plan's scheduling note says it is a temporary compat TFM; the spec's
-   migration step 3 ("reduce TFMs to `net8.0;net10.0`") is already satisfied, and dropping net8 is
-   its own decision with its own date (Nov 2026).
+7. **Retain `net8.0` for now; review the policy before the first stable release.** Owner decision
+   (2026-10-19): .NET 8 reaches end of support on November 10, 2026, but that date triggers review
+   and documentation, not automatic TFM removal. Keeping net8.0 lets legacy applications adopt
+   LightFrame without upgrading first; .NET 10 remains the current LTS target through November
+   2028. Continue targeting `net8.0;net10.0` and validating both library/test targets. The six
+   examples remain on their own `net8.0` target under the existing examples policy and are compiled
+   by the whole-solution CI. Reassess before the first stable release and periodically; remove net8.0
+   only if maintenance cost, dependency support, or consumer benefit justifies it. This supersedes the earlier recommendation to schedule removal immediately
+   after the support cutoff. See `Owner-Decisions-2026-10-19.md`.
 8. **Examples are left alone.** They sit outside the root `Directory.Build.props` by design
    (own TFM, no analyzers, `IsPackable=false`), so GitVersion does not version them and the
    `0.1.2` in one example csproj is inert — it is not packed.
@@ -114,23 +120,32 @@
   because it is wrong for an interactive build; a reviewer running the pipeline locally without
   `CI=true` will get a different (still valid) build.
 
-## Deferred — decided to stay open, each with its reason
+## Owner decisions and deferred work
 
-1. **Package signing.** The plan's line reads "SourceLink/signing"; only SourceLink is implemented.
-   Signing needs a code-signing certificate and its secret in the pipeline, which is a credential
-   decision rather than a build change — and the spec's level-9 checklist does not require it.
-2. **Publishing itself** — deferred by decision, and structurally off via `PUBLISH_ENABLED`
-   until the release checks are complete. The step is authored, not exercised; nothing has ever been
-   published.
-3. **`Xpleria.LightFrame.Configuration.Yaml` and `Xpleria.LightFrame.NewtonsoftJson`** appear in
-   the spec's "planned new packages" list. They are features, not packaging: the plan's Phase 7 is
-   "the plan Phase 6 remainder", and neither is in it. `ConfigFileFormat` already has a YAML member,
-   so the YAML package is a real gap — it just is not this phase.
-4. **`dotnet pack` output is not sorted into `outputs/packages` locally.** The pipeline's pack step
+1. **YAML remains unsupported.** Owner ruling (2026-10-19): remove `ConfigFileFormat.Yaml`; retain `ConfigFileFormat` as a documented future extension point and revisit its extension contract before 1.0. Do not create `Xpleria.LightFrame.Configuration.Yaml` until a real consumer needs and can validate the complete read/write/repair/reload lifecycle. Source/test removal edits are present in the working tree but excluded from this docs-only commit; the committed code still contains the member.
+2. **Newtonsoft extraction is deferred, not abandoned.** Keep current legacy functionality temporarily;
+   make the core-versus-`Xpleria.LightFrame.NewtonsoftJson` dependency boundary a pre-1.0 decision.
+   Inventory public legacy types, converters, and dependencies first; do not leave the boundary
+   unresolved past 1.0.
+3. **Package signing is deferred.** Do not block development on signing. Before publishing, assess
+   registry, consumer, and organizational provenance requirements; this is not a permanent decision
+   never to sign.
+4. **Publishing itself remains deferred** by the earlier owner decision and structurally off via
+   `PUBLISH_ENABLED` until release checks are complete. The step is authored, not exercised; nothing
+   has ever been published.
+5. **`dotnet pack` output is not sorted into `outputs/packages` locally.** The pipeline's pack step
    writes there; a local `dotnet pack` writes to each project's `bin/Release` unless `-o` is given.
    That mirrors P0's deliberate decoupling and needs no change, but it is why a local pack and a
    pipeline pack are in different places.
-5. **`net8.0` removal** (the plan's scheduling note) — unchanged from Phase 6.
+6. **Configuration schema discovery is approved for implementation.** Preserve hand-authored JSON
+   schemas through optional component-configuration metadata. Missing schema is omitted; invalid
+   supplied schema fails fast with component/resource context. Generated schemas and broad provider
+   abstractions are deferred. The interface and hub work remain unimplemented; see
+   `Progress-Phase-4.md` and `Owner-Decisions-Resolution-2026-10-19.md`.
+7. **Future component-config migrations are settled as component-owned.** LightFrame owns loading,
+   binding, repair and the existing one-time legacy migration; it adds no version metadata or
+   migration engine until an actual configuration-shape change establishes the needed semantics.
+   See `Owner-Decisions-Resolution-2026-10-19.md`.
 
 ## Files touched by Phase 7
 
@@ -141,10 +156,12 @@ the twelve `src/*/*.csproj` (version constants removed), `docs/upgrade/09-Packag
 
 ## Next
 
-- Publishing is the first thing to revisit once the release checks are done: set the
+- Publishing remains deferred until release checks are complete. When authorized, set the
   `NUGET_API_KEY` and `PUBLISH_ENABLED` repository variables, then cut `v0.2.0` on `master` (the
   remote's default branch, which GitVersion's `main` entry already covers via
   `^master$|^main$`). Until then a tag packs and stops.
-- Package signing and the two planned opt-in packages remain open. The S2139 exemption exit
-  was subsequently resolved in the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`). With
-  Phase 7 the plan's seven phases are all landed.
+- Before the first stable release, settle the Newtonsoft/core dependency boundary and revisit the public configuration-format extension contract. YAML implementation remains deferred.
+- Before enabling publication, assess signing requirements. The schema contract is approved but
+  still needs implementation; the migration-ownership decision is settled (component-owned, with
+  version metadata deferred until a real shape change). The S2139 exemption exit was resolved in
+  the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`).

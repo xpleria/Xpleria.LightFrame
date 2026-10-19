@@ -209,11 +209,16 @@ This will make onboarding significantly easier.
   as a dependency of every package, and the pipeline packs on `release/*` and publishes on a tag
   using a secured `NUGET_API_KEY` (failing loudly when it is unset). Renovate replaces Dependabot,
   which does not exist outside GitHub.
-  - **Publishing is deferred by decision** until the release checks and verification are complete,
-    and is off by an explicit switch (`PUBLISH_ENABLED`) rather than by the absence of a key: a tag
-    packs and stops today. No version has ever been published. What is verified is the pipeline YAML
-    and the push command; package signing and the two planned opt-in packages stay open.
+  - **Publishing is deferred by decision** until release checks and verification are complete,
+    and is off by an explicit switch (`PUBLISH_ENABLED`): a tag packs and stops today. No version
+    has ever been published. Package signing is deferred pending distribution requirements; YAML
+    remains unsupported, with `ConfigFileFormat` kept as a future extension point and its contract
+    to be revisited before 1.0; Newtonsoft extraction is a pre-1.0 boundary decision. Future
+    configuration migrations are component-owned, with version metadata deferred until a real
+    settings-shape change. Owner decisions, including the net8.0 support policy, are recorded in
+    `agent-docs/Owner-Decisions-2026-10-19.md` and its resolution addendum.
 - [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — **all seven plan phases are landed** (P0–P7).
-  Still open: the publish step's first real release, package signing, and the
-  `Configuration.Yaml`/`NewtonsoftJson` opt-in packages. Phase 6 breakdown in
-  `agent-docs/Phase-6-Plan.md`; Phase 7 in `agent-docs/Progress-Phase-7.md`.
+  Remaining: first publication after verification; pre-1.0 Newtonsoft/core boundary and configuration-format extension-contract review; implementation of approved hand-authored schema discovery. `net8.0` remains for now and is to be
+  reviewed before the first stable release; end of support is not an automatic removal date. Phase
+  details: `agent-docs/Progress-Phase-4.md`, `agent-docs/Progress-Phase-6.md`, and
+  `agent-docs/Progress-Phase-7.md`.

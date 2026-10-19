@@ -115,9 +115,20 @@ Five contracts, each landed by an early phase and consumed-only by later ones:
 | `IAssemblySource` seam | P0 | P3 |
 | Test harness + fixture policy | P0 | every phase |
 
-**Two things to hold the line on:**
+**Architecture rules and owner-approved guardrails:**
 
 1. **Exactly one writer per fact.** Config root, instance name, and folder layout each get one accessor in P1. If P3 or P4 introduces a second source of truth, that's the signal you've started to duplicate — the plan's own §3.2.9 "one-writer" rule applied to layout rather than config.
 2. **A phase that must edit a prior phase's *contract* has failed its gate.** Behavior changes behind a stable signature are fine; signature changes mean the earlier phase was landed wrong. Build that into review: the diff for each phase should show additions and body changes, not contract edits.
+3. **Make unsupported behavior explicit.** If a feature appears in the public API, callers must be able to tell whether it is supported, optional, or reserved. Do not silently ignore an option or return an incomplete result when it cannot be honored.
+4. **Keep extension points proportional to demonstrated variation.** Add interfaces where independent implementations, ownership boundaries, or testability justify them; do not add provider abstractions only because another implementation might exist someday. These are constraints, not new features. Owner record: `Owner-Decisions-2026-10-19.md`; final rulings: `Owner-Decisions-Resolution-2026-10-19.md`.
 
-**One scheduling note:** net8 EOL (Nov 2026) lands before these phases finish, so `net8.0` is a temporary compat TFM doubling inner builds across every phase's CI. Worth scheduling its removal now rather than letting it quietly persist.
+**`net8.0` support policy (owner decision, 2026-10-19):** retain `net8.0;net10.0` for now and
+reassess before the first stable release and periodically thereafter. .NET 8 reaches end of support
+on November 10, 2026; that is a review and documentation milestone, not an automatic removal date.
+Continue validating both library/test targets in CI. Examples remain on their explicitly configured
+`net8.0` target under the existing examples policy and are compiled by the whole-solution CI; keep
+that compatibility sample and the documentation aligned. After the cutoff, document that .NET 8
+receives no Microsoft security updates. Remove the TFM only
+if maintenance cost, dependency support, or consumer benefit justifies it. This supersedes the
+previous recommendation to schedule removal immediately after EOL. See
+`Owner-Decisions-2026-10-19.md`.

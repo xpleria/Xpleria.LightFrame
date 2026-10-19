@@ -51,7 +51,8 @@ code is a bug in these docs — please report it.
 1. **Grounded, not aspirational.** Every "current" claim must match the source. Target
    suggestions are prescriptive but never presented as if they already ship.
 2. **Minimal core dependencies.** The core and abstractions packages stay lean. Heavy or
-   optional capability (NLog, Serilog, observability, YAML) lives in extension packages.
+   optional capability (NLog, Serilog, observability) lives in extension packages. Additional
+   configuration formats are future extensions, not currently supported.
 3. **Modern .NET patterns.** `Microsoft.Extensions.Hosting` (generic host), `IConfiguration`
    + `IOptions`/`IOptionsMonitor` for reload, `System.Text.Json` by default,
    `System.CommandLine` for CLI, `AssemblyLoadContext` for loadable plugin contexts.
@@ -88,10 +89,12 @@ suite.
 | `Xpleria.LightFrame.SelfHost.Topshelf` | Extension (legacy) | Topshelf self-host — **mark `[Obsolete]`**, keep only for compat. |
 
 **Planned extensions (new, opt-in):** `Xpleria.LightFrame.Configuration` (modular
-`IConfigRoot`/`IOptions` layer per Level 3), `Xpleria.LightFrame.Configuration.Yaml`
-(`YamlDotNet`), `Xpleria.LightFrame.Logging.Serilog` (Serilog provider),
+`IConfigRoot`/`IOptions` layer per Level 3), `Xpleria.LightFrame.Logging.Serilog` (Serilog provider),
 `Xpleria.LightFrame.Observability` (OpenTelemetry + health checks),
 `Xpleria.LightFrame.NewtonsoftJson` (compat serialization only).
+
+**Deferred:** `Xpleria.LightFrame.Configuration.Yaml` is not in the planned package set. The public
+`ConfigFileFormat` enum exposes JSON only; its extension contract will be revisited before 1.0.
 
 ---
 
@@ -110,7 +113,7 @@ Management / Dependabot track forward.
 | DI scanning | `Scrutor` | `7.0.0` |
 | CLI | `System.CommandLine` | `2.0.12` |
 | Serialization | `System.Text.Json` | inbox (no package needed) |
-| YAML | `YamlDotNet` | `18.1.0` |
+| YAML | — | Deferred; no package. Owner decided to remove the enum member; API removal is not included in this docs-only commit. Revisit the `ConfigFileFormat` extension contract before 1.0. |
 | Logging provider | `NLog.Extensions.Logging` | `6.2.1` |
 | Logging provider | `Serilog.Extensions.Hosting` | `10.0.0` |
 | Observability | OpenTelemetry / Exporter.OTLP / Extensions.Hosting | `1.19.1` |
@@ -178,7 +181,7 @@ comparison and the early `return` that skipped the per-module scan.
 **Verification limits lifted.** The reviewer could not see `build/` or `test/`; both exist in the
 repo and the Level 0/8 current-state claims were re-checked against them (`build/common.props`,
 `common.prod.props`, `common.test.props` match). All NuGet baselines were checked against the live
-feed: `System.CommandLine 2.0.12`, `Scrutor 7.0.0`, `YamlDotNet 18.1.0`, `xunit.v3 4.0.1`,
+feed: `System.CommandLine 2.0.12`, `Scrutor 7.0.0`, `xunit.v3 4.0.1`,
 `Testcontainers 4.15.0`, `NLog.Extensions.Logging 6.2.1`, `Serilog.Extensions.Hosting 10.0.0`,
 `OpenTelemetry 1.19.1`, `Meziantou.Analyzer 3.0.290`, `Roslynator.Analyzers 5.0.0`,
 `SonarAnalyzer.CSharp 10.35.0` all resolve. The one correction: the net8 `Microsoft.Extensions.*`
@@ -213,7 +216,7 @@ A follow-up review found the deeper integration issues. All addressed:
 |-------|-----------|
 | Scan-registered `IComponentConfig`s are silently ignored (`AddSingleton(type, implType)` leaves `ImplementationInstance` null, which 3.2.4(b) read) | **3.2.9(a)** now requires the scan to **instantiate and register the instance** for configs; **3.2.4(b)** reads `ImplementationInstance` *or* materialises an `ImplementationType`, and **fails fast** on factory-registered configs. |
 | A **missing** section was treated as corruption (a new component would quarantine + repair the file) | **3.2.3** — sections are classified **Absent / Valid / Unbindable**; absent gets defaults silently, only unbindable (present-but-can't-bind) triggers quarantine. |
-| Grouping by `RelativePath` ignored `Format`, so a JSON and a YAML owner of one path merged wrongly | **3.2.3 / 3.2.4 / 3.2.8** — identity is now **`(RelativePath, Format)`**; `Format` is part of the identity and conflicts are `(path, format, section)`. |
+| Grouping by `RelativePath` ignored `Format`, so a JSON and a future-format owner of one path merged wrongly | **3.2.3 / 3.2.4 / 3.2.8** — identity is now **`(RelativePath, Format)`**; `Format` is part of the identity and conflicts are `(path, format, section)`. |
 | Lock file: `Path.GetTempPath()` is per-user (not machine-scoped); `AppName` undefined; `catch (IOException)` misreports any I/O failure as contention | **5.2** — a `MachineScopedDir()` helper (`ProgramData` / writable `/var/run`), a defined `appName`, and an `IsSharingViolation` filter (`ERROR_SHARING_VIOLATION` on Windows; message-based on Unix) with a separate branch for real I/O errors; ACL caveat added. |
 | 3.2.9 referenced a "write lock (Level 3.2.7)" that 3.2.7 never defined | **3.2.7** item 3 now **defines** the lock (per-path `SemaphoreSlim` in-process / OS file lock cross-process, held across the whole read-modify-write). |
 | 3.2.7 didn't say the merged document is validated before writing | **3.2.7** item 3 — re-validate against `SettingsType` after merging; that is how "type mismatch rejects the update" is enforced. |
