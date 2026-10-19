@@ -1,0 +1,26 @@
+# Coverage matrix — modernization audit
+
+Status terms: **Checked** = source and/or direct evidence examined; **In progress** = only initial evidence; **Not checked** = audit work remains. This describes audit coverage, not product completeness.
+
+| Phase / subsystem | Scope represented by plan | Audit status | Evidence still needed |
+|---|---|---|---|
+| P0 — build/test harness | CPM, solution/examples, MTP/xUnit, CI baseline | Checked | Release rebuild passed; direct net8 109/109 + net10 108/108. Plain `dotnet test Xpleria.LightFrame.slnx -c Release`, no-build plain, and the exact CI command with `--coverage` all pass 217/217 on fresh reruns. An earlier before-discovery failure did not recur (A-001); exact CI invocation also produces two coverage artifacts. |
+| P1 — resolution seam | paths, root, instance/config source | Checked (read-only) | Source reviewed; module/plugin paths are separate inputs. A-002 is a reproduced interaction defect: missing modules root prevents the independent plugins scan. |
+| P2 — hosting/ownership | host lifecycle, load timing, single-instance, shutdown | In progress | Direct tests cover startup readiness and lock acquisition/isolation/release. `ApplicationHostedService` forwards cancellation to init/shutdown, but cancellation during either path is not directly tested; Windows service/systemd install and shutdown remain unverified end-to-end. A-008 reproduced with the production `GenericService` then `StopAsync` before waiter subscription; the runner's wait remains incomplete. |
+| P3 — discovery/isolation | scanner, Scrutor, AssemblyLoadContext, service providers | In progress | A-002 reproduced: explicit plugin scan skipped if module root absent. ALC identity/dependency probing tests pass; `ModuleLoadContext_ProbesDependenciesFolder` tests `ProbeFolder` directly, not a dependency resolved by the entry assembly through the actual `Load` chain (`AssemblyLoadContextTests.cs:114–143` explicitly notes this limitation). Full module dependency-folder load remains unverified. |
+| P4 — configuration | component config binding, reload, file writes | In progress | Direct suites cover paths, section repair, updates, binding/reload and migration. A-009 reproduced: explicit JSON-null section is treated as absent and reset without quarantine. Multiple simultaneously unbindable owners sharing one file remain untested (`ConfigLifecycleManagerTests.cs:89–104, 130–141`). |
+| P5 — web | pipeline, ownership gate, routes, SignalR, static assets | In progress | A-003 reproduced path-prefix collision. Targeted `WebPipelineTests` pass (8/8 across net8/net10), but tests manually assemble gate/fallback paths rather than exercising `WebModule.ConfigureAppInternal`. No integrated production-composition test covers a plugin's embedded static files under a non-empty base href, owner tagging/gating of routes/assets/SPA fallback/SignalR, or hub negotiate/connect. These remain coverage gaps, not proven defects. |
+| P6A — logging | configuration, provider integrations, templates | Checked (source review) | Provider wiring/config paths present; sink output and some integration behavior remain unverified. |
+| P6B — observability | health, metrics/traces, OTLP, settings broadcast | In progress | A-005 cancellation token unused; OTLP send and two telemetry emission sites not directly tested. Health intentionally excludes components. |
+| P7 — packaging/release | GitVersion, SourceLink, pack, publication gate, Renovate | Checked (packaging gates; no live publish) | Fresh pack produced 12 `.nupkg` + 12 `.snupkg` at `0.2.0-preview.1`; inspected nuspecs and symbol PDBs; A-006 records missing README metadata. Pipeline/YAML and version config were reviewed; publish remains intentionally gated and unexercised. |
+| Cross-cutting | analyzer policy, dependencies/security, docs-vs-code | In progress | Vulnerability scan clean across 19 projects. Same-major NuGet index comparison found routine updates (A-014); no upgrades applied. 37 `NoWarn` entries match docs; A-007 records 8 visible IDs vs 7 claimed; A-010/A-011 record policy docs drift. A-012: five resolved IDs remain in `WarningsNotAsErrors`; A-013: Phase 6 family counts double-count log repeats. The docs/upgrade 00–10 mechanism/API sweep found no further concrete contradictions; historical baseline claims and live behavior remain outside that pass. |
+
+## Test run observed so far
+
+- Release solution rebuild: passed, zero errors (existing analyzer warning families present).
+- Net8 executable: 109/109 passed; net10 executable: 108/108 passed (217 total).
+- `dotnet test Xpleria.LightFrame.slnx -c Release`: passed 217/217 on fresh rerun; an earlier before-discovery failure did not recur (A-001; cause unknown).
+- `dotnet test Xpleria.LightFrame.slnx --no-build -c Release`: passed 217/217.
+- Exact CI command `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage`: passed 217/217 and produced two `.coverage` artifacts.
+- Vulnerability scan: `dotnet list Xpleria.LightFrame.slnx package --vulnerable --include-transitive` reported no vulnerable packages across 19 projects.
+- Outdated-package inventory completed; routine package updates are listed in `findings.md` as maintenance opportunities, not confirmed defects.
