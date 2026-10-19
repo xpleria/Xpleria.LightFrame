@@ -26,11 +26,12 @@
 	</PropertyGroup>
 
 	<!--
-		Libraries multi-target net8.0 (compatibility LTS) and net10.0 (active LTS, primary target).
-		test/Directory.Build.props overrides this to net10.0 only.
+		Libraries and tests target net8.0 (compatibility) and net10.0 (current LTS, primary target).
+		Examples remain on their explicitly configured net8.0 target outside this shared build file.
 
-		net8.0 is a TEMPORARY compat TFM: it leaves support in Nov 2026, which lands before the
-		upgrade phases finish, and doubles inner builds until it is dropped.
+		Owner decision (2026-10-19): retain net8.0 for now. Its November 10, 2026 end of support
+		triggers a policy review and documentation update, not automatic TFM removal. The extra TFM
+		adds a build/test leg; revisit before the first stable release and periodically thereafter.
 	-->
 	<PropertyGroup>
 		<TargetFrameworks>net8.0;net10.0</TargetFrameworks>

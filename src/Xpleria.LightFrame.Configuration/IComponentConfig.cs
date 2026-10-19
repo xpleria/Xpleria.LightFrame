@@ -58,4 +58,11 @@ public interface IComponentConfig
     /// components opt in explicitly.
     /// </summary>
     bool UserEditable { get; }
+
+    /// <summary>
+    /// Gets the optional fully qualified manifest-resource name of this component config's
+    /// hand-authored JSON Schema. The resource is read from the assembly containing the config's
+    /// implementation. A missing resource is omitted from schema discovery.
+    /// </summary>
+    string? SchemaResourceName => null;
 }

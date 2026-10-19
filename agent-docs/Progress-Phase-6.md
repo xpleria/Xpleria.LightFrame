@@ -272,15 +272,16 @@ These are decisions, not omissions. Each has the evidence that says why now is t
    covering components needs an addition to the Abstractions contract. The repo defers breaking
    Abstractions changes deliberately (the precedent is the `Root` shim), and no consumer has asked
    for a component-level health signal. Revisit with the next contract revision.
-2. **`SettingsHub.GetSchemaList()` still serves the legacy store's schema list.** P5 deferred this
-   as "a wire contract with no defined format"; the *measured* reason is harder than that — the
-   legacy schema is a hand-authored JSON Schema shipped as a **per-config embedded resource**
+2. **Schema discovery was deferred at the Phase 6 Part B checkpoint and is now implemented.** The
+   checkpoint finding was that the legacy schema is a hand-authored per-config embedded resource
    (`JsonConfig.Schema` is populated from `assembly.GetManifestResourceStream(schemaFileName)`,
-   `src/Xpleria.LightFrame/Config/JsonConfig.cs:49`), and the new system's settings types are plain
-   POCOs with no schema artifact at all. Serving a schema for them therefore means deciding *who
-   authors it* — a component-supplied embedded resource mirroring the legacy pattern, or a
-   generator with its own dialect. That is a component-authoring contract (Level 3/10), not Part B
-   wiring, so it stays open on the user's call.
+   `src/Xpleria.LightFrame/Config/JsonConfig.cs:49`), while new settings POCOs had no schema artifact.
+   The owner later approved the same hand-authored resource model for the new system. Optional
+   `IComponentConfig.SchemaResourceName` metadata feeds `ComponentConfigSchemaCatalog`; missing
+   resources are omitted, and invalid JSON Schemas fail fast with component/resource context.
+   `SettingsHub.GetSchemaList()` merges component schemas (settings type full name keys) with the
+   legacy schema list. Tests cover discovery, omission, invalid content, and the hub merge. Automatic
+   generation and broad provider abstractions remain deferred.
 3. **The OTLP exporter's sending is not exercised anywhere.** No collector is contacted in CI, so
    the exported *options* and the `Enabled` switch are what is pinned. Closing it means running an
    in-memory OTLP receiver in the suite; that is worth doing when something depends on the wire
@@ -370,7 +371,24 @@ across net8.0 and net10.0. `dotnet pack Xpleria.LightFrame.slnx -c Release --no-
 completed and produced packages for the packable projects; the example Cloud project is
 intentionally non-packable.
 
+## Approved schema-discovery follow-up — implemented
+
+The owner-approved hand-authored schema contract is implemented without coupling the Configuration
+package to the legacy store. `IComponentConfig.SchemaResourceName` is optional and resolved against
+the config implementation's assembly; `ComponentConfigSchemaCatalog` omits absent resources and
+validates each supplied resource with JsonSchema.Net 9.4.1 under its declared dialect (Draft
+2020-12 when `$schema` is absent), wrapping failures in an `InvalidOperationException` with
+component/resource context. The catalog preserves schema text and keys entries by `SettingsType.FullName`.
+`SettingsHub.GetSchemaList()` includes only `UserEditable` component schemas, merges them with
+legacy schemas, and lets a new component schema win on an identical key. Automatic schema generation and broader provider abstractions remain deferred.
+
+Verification after this follow-up: `dotnet build Xpleria.LightFrame.slnx --configuration Release
+--no-incremental` succeeded with 0 errors and 12 existing warnings; the checked-in CI test command
+`dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage` passed
+**233/233** tests across net8.0 and net10.0, including five schema-discovery tests.
+
 ## Next
 
-- Phase 7 of the plan (`agent-docs/Phase-Plan.md`); the S2139 exemption exit is closed by the
-  follow-up above. Remaining release work is listed in `agent-docs/Progress-Phase-7.md`.
+- Phase 7 is landed. Remaining release work (publication verification, the pre-1.0 Newtonsoft/core
+  boundary, signing assessment, and configuration-format extension-contract review) is listed in
+  `agent-docs/Progress-Phase-7.md`.

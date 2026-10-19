@@ -198,9 +198,10 @@ This will make onboarding significantly easier.
     settings key and the new values. The TS package does not exist yet, so the shape is defined here
     and pinned by a test; `SettingsUpdated` is left alone because it carries the legacy store.
   - Deferred with their reasons, in the progress doc: components in `/health` (needs an Abstractions
-    contract change), `GetSchemaList` (the legacy schema is a hand-authored embedded resource and the
-    new settings types have no such artifact), the OTLP exporter's sending (no collector in CI), the
-    `S2139` exemption exit (resolved in the follow-up recorded in `agent-docs/Progress-Phase-6.md`), and a config-driven service resource.
+    contract change), the OTLP exporter's sending (no collector in CI), the `S2139` exemption exit
+    (resolved in the follow-up recorded in `agent-docs/Progress-Phase-6.md`), and a config-driven
+    service resource. Schema discovery was deferred at the checkpoint and is now implemented, as
+    recorded in `agent-docs/Progress-Phase-6.md`.
 - [x] **Phase 7 (packaging, versioning, publishing) — done** (2026-10-15). Result, verified gates,
   decisions and the open items: `agent-docs/Progress-Phase-7.md`. Versions now come from git
   (`GitVersion.yml` + `GitVersion.MsBuild`; the hand-edited `<Version>0.1.0</Version>` is gone from
@@ -218,7 +219,7 @@ This will make onboarding significantly easier.
     settings-shape change. Owner decisions, including the net8.0 support policy, are recorded in
     `agent-docs/Owner-Decisions-2026-10-19.md` and its resolution addendum.
 - [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — **all seven plan phases are landed** (P0–P7).
-  Remaining: first publication after verification; pre-1.0 Newtonsoft/core boundary and configuration-format extension-contract review; implementation of approved hand-authored schema discovery. `net8.0` remains for now and is to be
+  Remaining: first publication after verification; pre-1.0 Newtonsoft/core boundary and configuration-format extension-contract review. Approved hand-authored schema discovery is implemented; see `agent-docs/Progress-Phase-6.md`. `net8.0` remains for now and is to be
   reviewed before the first stable release; end of support is not an automatic removal date. Phase
   details: `agent-docs/Progress-Phase-4.md`, `agent-docs/Progress-Phase-6.md`, and
   `agent-docs/Progress-Phase-7.md`.

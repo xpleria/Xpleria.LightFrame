@@ -137,10 +137,11 @@
    writes there; a local `dotnet pack` writes to each project's `bin/Release` unless `-o` is given.
    That mirrors P0's deliberate decoupling and needs no change, but it is why a local pack and a
    pipeline pack are in different places.
-6. **Configuration schema discovery is approved for implementation.** Preserve hand-authored JSON
-   schemas through optional component-configuration metadata. Missing schema is omitted; invalid
-   supplied schema fails fast with component/resource context. Generated schemas and broad provider
-   abstractions are deferred. The interface and hub work remain unimplemented; see
+6. **Configuration schema discovery is implemented.** `IComponentConfig.SchemaResourceName` optionally
+   names a hand-authored embedded JSON resource in the config implementation assembly. Missing
+   resources are omitted; invalid JSON Schemas fail fast under the selected dialect with
+   component/resource context. `SettingsHub.GetSchemaList()` merges schemas only for `UserEditable` configs with the legacy
+   list, keyed by settings type full name. Generated schemas and broad provider abstractions remain deferred; see
    `Progress-Phase-4.md` and `Owner-Decisions-Resolution-2026-10-19.md`.
 7. **Future component-config migrations are settled as component-owned.** LightFrame owns loading,
    binding, repair and the existing one-time legacy migration; it adds no version metadata or
@@ -161,7 +162,6 @@ the twelve `src/*/*.csproj` (version constants removed), `docs/upgrade/09-Packag
   remote's default branch, which GitVersion's `main` entry already covers via
   `^master$|^main$`). Until then a tag packs and stops.
 - Before the first stable release, settle the Newtonsoft/core dependency boundary and revisit the public configuration-format extension contract. YAML implementation remains deferred.
-- Before enabling publication, assess signing requirements. The schema contract is approved but
-  still needs implementation; the migration-ownership decision is settled (component-owned, with
+- Before enabling publication, assess signing requirements. Schema discovery is implemented; generated schemas remain deferred. The migration-ownership decision is settled (component-owned, with
   version metadata deferred until a real shape change). The S2139 exemption exit was resolved in
   the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`).

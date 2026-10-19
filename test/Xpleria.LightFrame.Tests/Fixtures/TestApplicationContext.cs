@@ -19,7 +19,7 @@ using Xpleria.LightFrame.Enums;
 /// Minimal <see cref="IApplicationContext"/> for element-lifecycle tests. Members the tests do not
 /// exercise return their empty default; the provider is whatever the test handed in.
 /// </summary>
-public sealed class TestApplicationContext(IServiceProvider serviceProvider) : IApplicationContext
+public sealed class TestApplicationContext(IServiceProvider serviceProvider, IDictionary<string, string>? userSettingsSchemas = null) : IApplicationContext
 {
     // Raised by no test path; implemented to satisfy the interface shape.
 #pragma warning disable CS0067 // The event is never used
@@ -66,7 +66,7 @@ public sealed class TestApplicationContext(IServiceProvider serviceProvider) : I
     public IDictionary<string, string> GetDevConfigSchemaList() => new Dictionary<string, string>();
 
     /// <inheritdoc/>
-    public IDictionary<string, string> GetUserSettingsSchemaList() => new Dictionary<string, string>();
+    public IDictionary<string, string> GetUserSettingsSchemaList() => userSettingsSchemas ?? new Dictionary<string, string>();
 
     /// <inheritdoc/>
     public Task NotifyAsync(string message, NotificationType notificationType) => Task.CompletedTask;

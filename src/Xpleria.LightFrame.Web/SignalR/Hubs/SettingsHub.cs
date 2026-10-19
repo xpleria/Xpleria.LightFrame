@@ -43,10 +43,22 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
     }
 
     /// <summary>
-    /// Gets the list of user config schemas.
+    /// Gets legacy schemas and schemas for user-editable component configs.
     /// </summary>
-    /// <returns>Returns the list of user config schemas.</returns>
-    public IDictionary<string, string> GetSchemaList() => this.applicationContext.GetUserSettingsSchemaList();
+    /// <returns>The schema text keyed by the settings type name used by the settings hub.</returns>
+    public IDictionary<string, string> GetSchemaList()
+    {
+        var schemas = new Dictionary<string, string>(this.applicationContext.GetUserSettingsSchemaList());
+        if (this.componentConfigs is not null)
+        {
+            foreach (var schema in ComponentConfigSchemaCatalog.GetSchemaList(this.componentConfigs.Where(static componentConfig => componentConfig.UserEditable)))
+            {
+                schemas[schema.Key] = schema.Value;
+            }
+        }
+
+        return schemas;
+    }
 
     /// <summary>
     /// A method called by SignalR client hub when user updates the settings.

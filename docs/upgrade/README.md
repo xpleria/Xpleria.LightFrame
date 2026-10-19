@@ -113,6 +113,7 @@ Management / Dependabot track forward.
 | DI scanning | `Scrutor` | `7.0.0` |
 | CLI | `System.CommandLine` | `2.0.12` |
 | Serialization | `System.Text.Json` | inbox (no package needed) |
+| JSON Schema validation | `JsonSchema.Net` | `9.4.1` (Configuration package) |
 | YAML | — | Deferred; no package or enum member. Revisit the `ConfigFileFormat` extension contract before 1.0. |
 | Logging provider | `NLog.Extensions.Logging` | `6.2.1` |
 | Logging provider | `Serilog.Extensions.Hosting` | `10.0.0` |

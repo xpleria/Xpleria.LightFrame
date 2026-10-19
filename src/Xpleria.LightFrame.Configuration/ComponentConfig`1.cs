@@ -39,4 +39,7 @@ public abstract class ComponentConfig<TSettings> : IComponentConfig<TSettings>
 
     /// <inheritdoc/>
     public virtual bool UserEditable => false;
+
+    /// <inheritdoc/>
+    public virtual string? SchemaResourceName => null;
 }

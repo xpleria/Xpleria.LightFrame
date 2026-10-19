@@ -13,6 +13,9 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="WebRoot\index.html" />
+    <EmbeddedResource Include="SchemaFixtures\*.schema.json">
+      <LogicalName>Xpleria.LightFrame.Tests.Schemas.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

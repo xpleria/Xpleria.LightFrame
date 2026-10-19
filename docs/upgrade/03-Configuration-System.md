@@ -127,7 +127,10 @@ absolute path.
 
 ### 3.2.2 `IComponentConfig` (self-description)
 
-Each component declares its relative path, section name, settings type, defaults, and format:
+Each component declares its relative path, section name, settings type, defaults, and format.
+`SchemaResourceName` defaults to `null`; when supplied, it names an embedded JSON resource in the
+assembly that contains the config implementation. An absent resource contributes no schema; a
+present resource must pass JSON Schema dialect validation or fails discovery with component/resource context.
 
 ```csharp
 public enum ConfigFileFormat { Json }  // additional formats require a reviewed API extension
@@ -141,6 +144,7 @@ public interface IComponentConfig
     ConfigFileFormat Format { get; }
     bool ReloadOnChange { get; }        // true => IOptionsMonitor; false => IOptions<T> snapshot
     bool UserEditable { get; }          // may the SettingsHub write this? default false (3.2.7)
+    string? SchemaResourceName => null; // optional manifest resource in this config's assembly
 }
 
 // Typed form used by the reflection-free registration path (3.2.4(a)).
@@ -170,6 +174,7 @@ public sealed class UserSettingsConfig : IComponentConfig<UserSettings>
     public ConfigFileFormat Format => ConfigFileFormat.Json;
     public bool ReloadOnChange => true;   // browser edits should take effect live
     public bool UserEditable => true;     // this is a user-settings section the hub may write
+    public string? SchemaResourceName => "MyApp.Config.UserSettings.schema.json";
 }
 ```
 
@@ -417,11 +422,13 @@ returns each config's embedded JSON-schema text so the UI can render a form.
    - **Missing root:** an empty/`{}` payload is a no-op.
    - **Type mismatch:** payload type incompatible with the settings property → reject the whole update
      (do not partially apply) and return a structured error to the hub.
-2. **Schemas.** Keep `Schema` first-class: `IComponentConfig` should also expose the schema source
-   (embedded resource or generated), and `SettingsHub.GetSchemaList()` should serve it from the new
-   metadata instead of the legacy `JsonConfig` embedded-resource lookup. Decide whether schemas are
-   hand-authored (as today) or generated from the settings POCO (e.g. `JsonSchemaExporter`, .NET 9+)
-   — the generated route removes the embedded-resource plumbing but changes schema fidelity.
+2. **Schemas.** Preserve hand-authored JSON Schemas through optional `IComponentConfig.SchemaResourceName`
+   metadata. The resource name is resolved in the assembly containing the config implementation; no
+   resource or absent optional resource is omitted, while invalid JSON Schemas fail fast under the
+   selected dialect with component/resource context. Draft 2020-12 is the fallback when `$schema` is
+   absent. `JsonSchema.Net` performs schema-build validation. `SettingsHub.GetSchemaList()` includes only `UserEditable` component schemas, keyed by
+   `SettingsType.FullName`, alongside legacy schemas, without making the Configuration package depend
+   on the legacy store. Automatic schema generation and broader provider abstractions are deferred.
 3. **Write-back, locking, and reload.** Browser edits must land in the file the host watches:
    - **Write lock (defined here — 3.2.9 refers to this).** A hub update is a **read-modify-write**:
      read the file, merge, write it back. Two concurrent updates (two browser sessions, or a hub

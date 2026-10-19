@@ -68,7 +68,7 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/
    consumers still build"); the `ElementConfig` family classification is already documented in
    `01-Core-Abstractions.md` §1.2.3 and its breaking edits land with the phase that removes the
    old model.
-10. **Schema discovery will preserve hand-authored JSON Schemas.** Owner ruling (2026-10-19): expose schemas through optional component-configuration metadata; a missing schema is omitted from discovery, while a supplied invalid schema fails fast with component/resource context. Automatic generation and elaborate provider abstractions are deferred. Implementation remains pending; this decision does not claim the API exists yet. See `Owner-Decisions-Resolution-2026-10-19.md`.
+10. **Schema discovery will preserve hand-authored JSON Schemas.** Owner ruling (2026-10-19): expose schemas through optional component-configuration metadata; a missing schema is omitted from discovery, while a supplied invalid schema fails fast with component/resource context. Automatic generation and elaborate provider abstractions are deferred. Implemented by optional `IComponentConfig.SchemaResourceName` metadata, `ComponentConfigSchemaCatalog`, and the SignalR schema-list merge; tests cover omitted resources and invalid content. See `Owner-Decisions-Resolution-2026-10-19.md`.
 
 ## Gate (verified from a clean tree)
 
@@ -183,7 +183,7 @@ server-ordering/shutdown tests deferred to P5. 155/155 tests across both TFMs; g
 
 - **Configuration migrations:** owner ruling (2026-10-19) assigns future component-schema migrations to each component; LightFrame owns loading/binding/repair and the one-time legacy-store migration only. No version metadata or migration engine until an actual settings-shape change establishes the semantics.
 - **No cross-process lock or `ValidateOnStart`**; these remain deliberate deferrals.
-- **Schema metadata is approved but not implemented**: `IComponentConfig` still has no schema source member. Missing schema is omitted; invalid supplied schema fails fast with context. Automatic schema generation remains deferred.
+- **Schema metadata is implemented**: optional `IComponentConfig.SchemaResourceName` points to a manifest resource in the config implementation assembly. Unavailable optional resources are omitted; invalid JSON Schemas fail under the selected dialect with component/resource context. `SettingsHub.GetSchemaList()` exposes only `UserEditable` component schemas, keyed by settings type full name, alongside the legacy list. Automatic generation remains deferred.
 - **`Mono.Options` flags not migrated to System.CommandLine** (3.3.1 step 5 offers "or
   IConfiguration command-line provider" — the raw provider already carries `--config-root`; the
   `--instance/--constants` flag rebuild is deferred to the CLI/pipeline work).
@@ -195,7 +195,7 @@ The owner settled all three follow-up choices (see `Owner-Decisions-Resolution-2
 
 - Owner decision implemented: removed the unimplemented YAML enum member; retain the enum as a documented future extension point and review the format contract before 1.0. YAML itself remains unsupported; tests pin the enum surface and unknown-format failure.
 - Components own future migrations of their own settings. LightFrame keeps loading/binding/repair and the one-time legacy-store migration, but adds no version metadata until an actual configuration-shape change requires it.
-- Hand-authored schema discovery is approved. Missing optional schema is omitted; invalid supplied schema fails fast with component/resource context. Implementation remains pending.
+- Hand-authored schema discovery is implemented. Missing optional schemas are omitted; invalid supplied schema documents fail fast with component/resource context. Automatic generation remains deferred.
 
 
 ## Where P5 starts
