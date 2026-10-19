@@ -145,5 +145,6 @@ the twelve `src/*/*.csproj` (version constants removed), `docs/upgrade/09-Packag
   `NUGET_API_KEY` and `PUBLISH_ENABLED` repository variables, then cut `v0.2.0` on `master` (the
   remote's default branch, which GitVersion's `main` entry already covers via
   `^master$|^main$`). Until then a tag packs and stops.
-- Package signing, the two planned opt-in packages, and the `S2139` exemption exit carried over
-  from Phase 6 remain open. With Phase 7 the plan's seven phases are all landed.
+- Package signing and the two planned opt-in packages remain open. The S2139 exemption exit
+  was subsequently resolved in the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`). With
+  Phase 7 the plan's seven phases are all landed.

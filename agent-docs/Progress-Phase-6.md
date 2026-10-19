@@ -26,7 +26,7 @@
 
 | Check | Result |
 |---|---|
-| `dotnet build -c Release -t:Rebuild` (whole solution incl. examples, new Serilog project) | **0 errors; 28 warnings** (was 26 at the Part A baseline). All three families are already in `WarningsNotAsErrors`: S2139, **S1133 6→16** (the new `[Obsolete]` on `LightFrameLogging.Configure`), S4036 |
+| `dotnet build -c Release -t:Rebuild` (whole solution incl. examples, new Serilog project) | **0 errors; 28 warnings** (was 26 at the Part A baseline). Families then in `WarningsNotAsErrors`: S2139 (resolved by the follow-up at the end of this document), **S1133 6→16** (the new `[Obsolete]` on `LightFrameLogging.Configure`), S4036 |
 | `dotnet test -c Release` (net8 + net10) | **181/181** (163 prior + 9 new tests × 2 TFMs: 6 in `LoggingTests`, 1 spine test, 2 Serilog) |
 | Negative check 1: the level tests pin the new behaviour | Re-adding `AddFilter("*", LogLevel.Trace)` makes the 3 `LoggingTests` level tests **and** the spine test fail — **8 failures** = 4 tests × 2 TFMs — then restored |
 | Negative check 2: the spine test pins the host wiring, not just the helper | Removing the spine-level `AddConfiguration` line did **not** fail any test — which is how the line was found to be **redundant** and removed (see the decisions below) |
@@ -285,13 +285,12 @@ These are decisions, not omissions. Each has the evidence that says why now is t
    the exported *options* and the `Enabled` switch are what is pinned. Closing it means running an
    in-memory OTLP receiver in the suite; that is worth doing when something depends on the wire
    actually leaving the process.
-4. **The `S2139` findings stay exempted.** `Directory.Build.targets` labels S2139 (rethrow with
-   context, or log and handle) as logging/observability — 8 sites per TFM leg in `CloudHost`,
-   `GenericSelfHostService`, `SelfHost` and the Topshelf `ServiceFactory`. Both parts touched the
-   logging/observability surface and neither addressed them, deliberately: the fix means changing
-   rethrow semantics (and therefore the exception types consumers catch) at hosting call sites,
-   which is a behavioural change wanting its own decision. It remains visible in the gate, and
-   Phase 4's "exit" for it is still open.
+4. **At the Phase 6 Part B checkpoint, the `S2139` findings were still exempted.** `Directory.Build.targets` then labelled S2139 (rethrow with
+   context, or log and handle) as logging/observability — 8 sites per TFM leg in
+   `CloudHost`, `GenericSelfHostService`, `SelfHost` and the Topshelf `ServiceFactory`. The fix
+   changes rethrow semantics (and therefore the exception types consumers catch), a behavioural
+   change that was deliberately held for its own decision. **This checkpoint was superseded by
+   the contextual-exception follow-up at the end of this document.**
 5. **No service resource is configured** by the package (no `ResourceBuilder`/`service.name`), so a
    collector sees the exporter's default resource; `OTEL_SERVICE_NAME` covers the common case. A
    configuration-driven resource is deferred until a collector actually needs to distinguish
@@ -338,7 +337,40 @@ Deferred *within* B5, recorded rather than hidden: the broadcast is fire-and-for
 is logged, and a client that has gone away is not retried), and only the settings types that have a
 component config and an `IOptionsMonitor` registration are followed.
 
+## Follow-up — S2139 contextual exception handling (resolved)
+
+This supersedes the earlier deferred S2139 note (#4 above and the prior `Next` line). The
+user clarified the required semantics: do not emit duplicate exception logs; instead throw a
+contextual exception containing the relevant input values and the original exception.
+
+`LightFrameHostStartException` now captures an immutable `Context` dictionary, names the host
+kind and operation, puts the original failure message in the outer message, and retains the
+original exception as `InnerException` (including its stack). Context is deliberately limited to
+non-secret values needed to identify the failure:
+
+- Cloud hosting (both entry points): hosting environment and hosting model; the Startup type
+  for the generic-host entry point, or callback-presence and cancellation-token capability for
+  minimal hosting.
+- SelfHost (both entry points): URL, hosting environment, hosting model, custom Kestrel-options
+  and configure-host indicators; Startup type on the generic-host path, or cancellation-token
+  capability on the minimal-host path. Access-denied failures also carry the URL-ACL next step
+  and nested cause in the exception context.
+- Development-config loading: configuration file path, settings type, and configuration
+  directory.
+- Topshelf service startup: service type, service name/display name/description, hosting
+  environment, single-instance setting, and process ID.
+
+All eight former log-then-rethrow sites now throw this type without logging the same exception.
+`S2139` was removed from `WarningsNotAsErrors`; the rule is consequently enforced by the normal
+warnings-as-errors gate. `HostingExceptionTests` exercise Cloud and SelfHost wrapping, verify the
+original exception identity and contextual values, and verify the captured context is stable.
+The full Release rebuild after removing the exemption has 0 errors and 12 remaining warnings
+(S1133 and S4036 only). `dotnet test Xpleria.LightFrame.slnx -c Release` passed **223/223**
+across net8.0 and net10.0. `dotnet pack Xpleria.LightFrame.slnx -c Release --no-restore`
+completed and produced packages for the packable projects; the example Cloud project is
+intentionally non-packable.
+
 ## Next
 
-- Phase 7 of the plan (`agent-docs/Phase-Plan.md`); the `S2139` exemption exit is still open from
-  Phase 4.
+- Phase 7 of the plan (`agent-docs/Phase-Plan.md`); the S2139 exemption exit is closed by the
+  follow-up above. Remaining release work is listed in `agent-docs/Progress-Phase-7.md`.

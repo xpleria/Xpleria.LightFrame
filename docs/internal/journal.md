@@ -179,9 +179,7 @@ This will make onboarding significantly easier.
   - CA2254/CA2017 enabled at `warning` with **0 findings**. CA1727/CA1848 are enabled but left
     `suggestion` — measured ~380 and ~488 findings per TFM leg, i.e. a repo-wide refactor (a
     placeholder rename, a `LoggerMessage` rewrite), not this phase's change.
-  - **Still open from the S2139 exemption:** `Directory.Build.targets` labels S2139 (rethrow with
-    context, or log and handle) as logging/observability, and lists the exit as "Phase 4 (logging/
-    observability)". Part A did **not** address those findings; they remain exempted and visible.
+  - **S2139 was still open at the Part A checkpoint** (the contextual exception follow-up is now recorded in `agent-docs/Progress-Phase-6.md`; it is resolved and removed from the build exemption).
 - [x] **Phase 6 Part B (observability) — done** (2026-10-14). Result, verified gates and open
   limitations: `agent-docs/Progress-Phase-6.md`. New shipping package
   `Xpleria.LightFrame.Observability`: `AddLightFrameObservability` + `MapLightFrameHealth` and a
@@ -202,7 +200,7 @@ This will make onboarding significantly easier.
   - Deferred with their reasons, in the progress doc: components in `/health` (needs an Abstractions
     contract change), `GetSchemaList` (the legacy schema is a hand-authored embedded resource and the
     new settings types have no such artifact), the OTLP exporter's sending (no collector in CI), the
-    `S2139` exemption exit, and a config-driven service resource.
+    `S2139` exemption exit (resolved in the follow-up recorded in `agent-docs/Progress-Phase-6.md`), and a config-driven service resource.
 - [x] **Phase 7 (packaging, versioning, publishing) — done** (2026-10-15). Result, verified gates,
   decisions and the open items: `agent-docs/Progress-Phase-7.md`. Versions now come from git
   (`GitVersion.yml` + `GitVersion.MsBuild`; the hand-edited `<Version>0.1.0</Version>` is gone from
@@ -216,7 +214,6 @@ This will make onboarding significantly easier.
     packs and stops today. No version has ever been published. What is verified is the pipeline YAML
     and the push command; package signing and the two planned opt-in packages stay open.
 - [ ] Upgrade plan (`docs/upgrade/`, Levels 0–10) — **all seven plan phases are landed** (P0–P7).
-  Still open: the publish step's first real release, package signing, the
-  `Configuration.Yaml`/`NewtonsoftJson` opt-in packages, and the `S2139` exemption exit from
-  Phase 4. Phase 6 breakdown in `agent-docs/Phase-6-Plan.md`; Phase 7 in
-  `agent-docs/Progress-Phase-7.md`.
+  Still open: the publish step's first real release, package signing, and the
+  `Configuration.Yaml`/`NewtonsoftJson` opt-in packages. Phase 6 breakdown in
+  `agent-docs/Phase-6-Plan.md`; Phase 7 in `agent-docs/Progress-Phase-7.md`.

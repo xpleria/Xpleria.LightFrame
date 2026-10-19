@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.SelfHost;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Reflection;
@@ -17,13 +18,13 @@ using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Microsoft.Extensions.Hosting;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.DependencyInjection;
+using Xpleria.LightFrame.Hosting;
 using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.SelfHost.Config;
 using Xpleria.LightFrame.SelfHost.Hosting;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.Web;
 using Xpleria.LightFrame.Web.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 /// <summary>
 /// A service class for the application with default settings.
@@ -93,23 +94,29 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
         }
         catch (Exception e)
         {
-            this.Logger.LogError("Loading config failed due to an exception.");
-            this.Logger.LogError(e, "{message}", e.Message);
-            this.Logger.LogError("Press any key to exit...");
-            try
+            if (Environment.UserInteractive && !Console.IsOutputRedirected)
             {
-                // Best-effort console wait: blocked under services/containers (the wait must
-                // never replace the exception being reported).
-                if (Environment.UserInteractive && !Console.IsOutputRedirected)
+                Console.WriteLine("Configuration loading failed. Press any key after reviewing the contextual exception...");
+                try
                 {
                     Console.ReadKey();
                 }
-            }
-            catch (InvalidOperationException)
-            {
+                catch (InvalidOperationException)
+                {
+                    // Keep the contextual configuration exception as the failure reported to callers.
+                }
             }
 
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "load development configuration",
+                new Dictionary<string, string?>
+                {
+                    ["ConfigurationFile"] = configFilePath,
+                    ["SettingsType"] = typeof(TSelfHostDevConfig).FullName,
+                    ["ConfigurationDirectory"] = configFolderPath,
+                },
+                e);
         }
 
         if (this.devConfig.IpAddress is null || this.devConfig.Port == 0)

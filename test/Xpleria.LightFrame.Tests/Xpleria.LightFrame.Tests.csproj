@@ -3,6 +3,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Cloud\Xpleria.LightFrame.Cloud.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Logging.Serilog\Xpleria.LightFrame.Logging.Serilog.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Observability\Xpleria.LightFrame.Observability.csproj" />

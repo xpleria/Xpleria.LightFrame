@@ -12,11 +12,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Hosting;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -33,7 +34,6 @@ public static class CloudHost
     public static IHost RunAsync<TStartup>(HostingEnvironmentType hostingEnvironment)
         where TStartup : class
     {
-        var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
@@ -48,8 +48,16 @@ public static class CloudHost
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "Cloud",
+                "Build and start web application",
+                new Dictionary<string, string?>
+                {
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["StartupType"] = typeof(TStartup).FullName,
+                    ["HostingModel"] = "generic host with Startup",
+                },
+                e);
         }
     }
 
@@ -63,7 +71,6 @@ public static class CloudHost
     /// <returns>The web host object.</returns>
     public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<WebApplication> configure, CancellationToken cancellationToken)
     {
-        var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
@@ -80,8 +87,18 @@ public static class CloudHost
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "Cloud",
+                "Build and start web application",
+                new Dictionary<string, string?>
+                {
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["HostingModel"] = "minimal hosting",
+                    ["ConfigureServicesProvided"] = (configureServices is not null).ToString().ToLowerInvariant(),
+                    ["ConfigureApplicationProvided"] = (configure is not null).ToString().ToLowerInvariant(),
+                    ["CancellationTokenCanCancel"] = cancellationToken.CanBeCanceled.ToString().ToLowerInvariant(),
+                },
+                e);
         }
     }
 

@@ -13,12 +13,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Hosting;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -38,7 +38,7 @@ public static class SelfHost
     public static IHost RunAsync<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
         where TStartup : class
     {
-        var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
+        var hasCustomKestrelOptions = options is not null;
 
         options ??= (o) => { };
         try
@@ -53,25 +53,39 @@ public static class SelfHost
         }
         catch (TargetInvocationException e)
         {
-            if (e.InnerException?.Message == "Access is denied")
-            {
-                var urlString = url.ToString();
-                urlString = urlString.ElementAt(urlString.Length - 1) != '/' ? urlString + '/' : urlString;
-
-                logger.LogError("Error starting Web Service, access is denied.");
-#if _WINDOWS
-                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={Url} user={User}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
-                logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
-#endif
-            }
-
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web host",
+                new Dictionary<string, string?>
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["StartupType"] = typeof(TStartup).FullName,
+                    ["HostingModel"] = "generic host with Startup",
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                    ["UnderlyingCause"] = e.InnerException?.Message,
+                    ["NextStep"] = e.InnerException?.Message == "Access is denied"
+                        ? "On Windows, run as Administrator: netsh http add urlacl url=<URL>/ user=<current user>. Windows 10 may require http://+:port/ instead of http://*:port/."
+                        : null,
+                },
+                e);
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web host",
+                new Dictionary<string, string?>
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["StartupType"] = typeof(TStartup).FullName,
+                    ["HostingModel"] = "generic host with Startup",
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                },
+                e);
         }
     }
 
@@ -88,7 +102,7 @@ public static class SelfHost
     /// <returns>The web host object.</returns>
     public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<WebApplication> configureApp, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
     {
-        var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
+        var hasCustomKestrelOptions = options is not null;
 
         options ??= (o) => { };
         try
@@ -113,25 +127,39 @@ public static class SelfHost
         }
         catch (TargetInvocationException e)
         {
-            if (e.InnerException?.Message == "Access is denied")
-            {
-                var urlString = url.ToString();
-                urlString = urlString.ElementAt(urlString.Length - 1) != '/' ? urlString + '/' : urlString;
-
-                logger.LogError("Error starting Web Service, access is denied.");
-#if _WINDOWS
-                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={Url} user={User}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
-                logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
-#endif
-            }
-
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web application",
+                new Dictionary<string, string?>
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["HostingModel"] = "minimal hosting",
+                    ["CancellationTokenCanCancel"] = cancellationToken.CanBeCanceled.ToString().ToLowerInvariant(),
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                    ["UnderlyingCause"] = e.InnerException?.Message,
+                    ["NextStep"] = e.InnerException?.Message == "Access is denied"
+                        ? "On Windows, run as Administrator: netsh http add urlacl url=<URL>/ user=<current user>. Windows 10 may require http://+:port/ instead of http://*:port/."
+                        : null,
+                },
+                e);
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web application",
+                new Dictionary<string, string?>
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["HostingModel"] = "minimal hosting",
+                    ["CancellationTokenCanCancel"] = cancellationToken.CanBeCanceled.ToString().ToLowerInvariant(),
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                },
+                e);
         }
     }
 

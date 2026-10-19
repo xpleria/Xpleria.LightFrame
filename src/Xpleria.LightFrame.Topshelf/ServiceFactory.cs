@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.Topshelf;
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -17,6 +18,7 @@ using global::Topshelf.Runtime.DotNetCore;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
+using Xpleria.LightFrame.Hosting;
 using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Service;
 using Microsoft.Extensions.Logging;
@@ -113,8 +115,20 @@ public static class ServiceFactory
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "Topshelf",
+                "configure and run service",
+                new Dictionary<string, string?>
+                {
+                    ["ServiceType"] = typeof(TService).FullName,
+                    ["ServiceName"] = serviceInfo.Name,
+                    ["ServiceDisplayName"] = serviceInfo.DisplayName,
+                    ["ServiceDescription"] = serviceInfo.Description,
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["SingleInstanceProcess"] = singleInstanceProcess.ToString().ToLowerInvariant(),
+                    ["ProcessId"] = Process.GetCurrentProcess().Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                },
+                e);
         }
 
         void ConfigureServices(IServiceCollection services)
