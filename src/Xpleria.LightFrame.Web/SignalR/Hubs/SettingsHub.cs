@@ -48,7 +48,7 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
     /// <returns>The schema text keyed by the settings type name used by the settings hub.</returns>
     public IDictionary<string, string> GetSchemaList()
     {
-        var schemas = new Dictionary<string, string>(this.applicationContext.GetUserSettingsSchemaList());
+        var schemas = new Dictionary<string, string>(this.applicationContext.GetUserSettingsSchemaList(), StringComparer.Ordinal);
         if (this.componentConfigs is not null)
         {
             foreach (var schema in ComponentConfigSchemaCatalog.GetSchemaList(this.componentConfigs.Where(static componentConfig => componentConfig.UserEditable)))
@@ -82,7 +82,7 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
             }
             else
             {
-                this.logger.LogError("Settings update failed for '{userSettingsFullyQualifiedName}': {error}", userSettingsFullyQualifiedName, result.Error);
+                this.logger.LogError("Settings update failed for '{UserSettingsFullyQualifiedName}': {Error}", userSettingsFullyQualifiedName, result.Error);
             }
 
             return;
@@ -95,6 +95,6 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
             return;
         }
 
-        this.logger.LogError("Settings key not found: {userSettingsFullyQualifiedName}", userSettingsFullyQualifiedName);
+        this.logger.LogError("Settings key not found: {UserSettingsFullyQualifiedName}", userSettingsFullyQualifiedName);
     }
 }

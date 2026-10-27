@@ -433,8 +433,8 @@
       "id": "guarded-structured-logging",
       "category": "style",
       "title": "Guard costly logging and use structured placeholders",
-      "rule": "Guard log calls with Logger.IsEnabled(LogLevel.X) when evaluating arguments has non-trivial cost. Always use structured placeholders rather than interpolated message strings.",
-      "pattern": "if (this.Logger.IsEnabled(LogLevel.Trace)) { this.Logger.LogTrace(\" -- Initializing Module: {module}\", module.Name); }",
+      "rule": "Guard log calls with Logger.IsEnabled(LogLevel.X) when evaluating arguments has non-trivial cost. Use PascalCase structured placeholders rather than interpolated message strings.",
+      "pattern": "if (this.Logger.IsEnabled(LogLevel.Trace)) { this.Logger.LogTrace(\" -- Initializing Module: {Module}\", module.Name); }",
       "tags": [
         "style",
         "logging",

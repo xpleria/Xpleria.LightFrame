@@ -41,7 +41,7 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public WebModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<WebModule<TComponent, TPlugin>> logger)
+    protected WebModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<WebModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(moduleName))
@@ -59,7 +59,7 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public WebModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<WebModule<TComponent, TPlugin>> logger)
+    protected WebModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<WebModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
         if (string.IsNullOrEmpty(moduleName))
@@ -115,6 +115,16 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
 
         var registry = app.Services.GetRequiredService<WebOwnerRegistry>();
         var moduleOwnerName = this.GetType().FullName ?? this.Name;
+
+        this.RegisterWebOwnersAndStaticFiles(app, registry, webPlugins, moduleOwnerName);
+        this.MapWebEndpoints(app, webPlugins, moduleOwnerName);
+
+        LightFrameWebDiagnostics.PipelinesConfigured.Add(1);
+        this.Configure(app);
+    }
+
+    private void RegisterWebOwnersAndStaticFiles(WebApp app, WebOwnerRegistry registry, List<IWebPlugin> webPlugins, string moduleOwnerName)
+    {
         registry.Add(moduleOwnerName, this.WebSettings.GetBaseHref(), () => true);
         foreach (var plugin in webPlugins)
         {
@@ -142,7 +152,10 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
                 RequestPath = string.Empty,
             });
         }
+    }
 
+    private void MapWebEndpoints(WebApp app, List<IWebPlugin> webPlugins, string moduleOwnerName)
+    {
         // Endpoint mapping at the top level (the retired UseEndpoints block, re-typed): MVC
         // conventional routes, per-plugin SPA index + mappings, then the module's own.
         app.MapControllers();
@@ -182,9 +195,6 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
             TaggedMapGet(app, this.WebSettings.GetBaseHref(), moduleOwnerName, context => context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace));
             app.MapFallback(async context => await context.ReturnIndexFile(this.WebSettings.WebRootAssembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
         }
-
-        LightFrameWebDiagnostics.PipelinesConfigured.Add(1);
-        this.Configure(app);
     }
 
     /// <summary>
@@ -212,7 +222,7 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Configuring service collection for Module: {module}", this.Name);
+            this.Logger.LogTrace(" -- Configuring service collection for Module: {Module}", this.Name);
         }
 
         var mvcBuilder = services.AddControllersWithViews();
@@ -276,7 +286,7 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
             var conflicted = p.WebSettings.WebPath.Equals(webPlugin.WebSettings.WebPath, StringComparison.InvariantCulture);
             if (conflicted && this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError("Could load '{pluginFullName}'. The Web Path for the plugin is conflicting with '{conflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
+                this.Logger.LogError("Could load '{PluginFullName}'. The Web Path for the plugin is conflicting with '{ConflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
             }
 
             return conflicted;

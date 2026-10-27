@@ -1,3 +1,5 @@
+> **Follow-up recheck (2026-10-27):** This report records the initial audit snapshot at HEAD `55277c5`. The analyzer-policy status has since changed; see [the dated recheck](recheck-2026-10-27.md). It supersedes the current analyzer-exemption and warning-count statements in A-007, A-012, and A-013; their original findings remain historical snapshot evidence. Other findings and verification limits below have not been revalidated by this limited recheck.
+
 # Modernization audit
 
 ## Scope and method

@@ -82,7 +82,7 @@ public sealed class HostingExceptionTests
     public void LightFrameHostStartException_CopiesContextAndRetainsOriginal()
     {
         var original = new FormatException("bad settings");
-        var context = new Dictionary<string, string?> { ["ConfigPath"] = "C:/app/settings.json" };
+        var context = new Dictionary<string, string?>(StringComparer.Ordinal) { ["ConfigPath"] = "C:/app/settings.json" };
 
         var exception = new LightFrameHostStartException("SelfHost", "Load configuration", context, original);
         context["ConfigPath"] = "mutated";

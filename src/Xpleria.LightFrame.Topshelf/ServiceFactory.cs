@@ -68,22 +68,8 @@ public static class ServiceFactory
         var type = typeof(ServiceFactory);
         var logger = LogFactory.GetLogger(type.FullName ?? type.AssemblyQualifiedName ?? type.Name);
 
-        if (singleInstanceProcess && Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1)
+        if (singleInstanceProcess && AbortIfAnotherInstanceIsRunning(logger))
         {
-            logger.LogError("Instance already running! Cannot start Application");
-            logger.LogError("Press any key to exit...");
-            try
-            {
-                // Best-effort console wait: blocked under services/containers.
-                if (Environment.UserInteractive && !Console.IsOutputRedirected)
-                {
-                    Console.ReadKey();
-                }
-            }
-            catch (InvalidOperationException)
-            {
-            }
-
             return;
         }
 
@@ -117,7 +103,7 @@ public static class ServiceFactory
             throw new LightFrameHostStartException(
                 "Topshelf",
                 "configure and run service",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["ServiceType"] = typeof(TService).FullName,
                     ["ServiceName"] = serviceInfo.Name,
@@ -138,16 +124,15 @@ public static class ServiceFactory
     }
 
     /// <summary>
-    /// Starts the service. This call is blocking.
+    /// Starts the application. This call is blocking.
     /// </summary>
     /// <typeparam name="TApplication">The type of application.</typeparam>
-    /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunApplication<TApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TApplication : BaseApplication, new()
     {
         Run<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
@@ -170,17 +155,16 @@ public static class ServiceFactory
     }
 
     /// <summary>
-    /// Starts the service asynchronously and waits until Topshelf stops.
+    /// Starts the application asynchronously and waits until Topshelf stops.
     /// </summary>
     /// <typeparam name="TApplication">The type of application.</typeparam>
-    /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     /// <returns>A task that completes when Topshelf stops.</returns>
-    public static Task RunAsync<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static Task RunApplicationAsync<TApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TApplication : BaseApplication, new()
     {
         return RunAsync<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
@@ -211,5 +195,30 @@ public static class ServiceFactory
     public static Task RunConsoleApplicationAsync(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
     {
         return RunAsync<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
+    }
+
+    private static bool AbortIfAnotherInstanceIsRunning(ILogger logger)
+    {
+        if (Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length <= 1)
+        {
+            return false;
+        }
+
+        logger.LogError("Instance already running! Cannot start Application");
+        logger.LogError("Press any key to exit...");
+        try
+        {
+            // Best-effort console wait: blocked under services/containers.
+            if (Environment.UserInteractive && !Console.IsOutputRedirected)
+            {
+                Console.ReadKey();
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // Input can become unavailable between the redirection check and ReadKey; continue exiting.
+        }
+
+        return true;
     }
 }

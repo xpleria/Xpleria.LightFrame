@@ -18,6 +18,8 @@ using Newtonsoft.Json;
 /// </summary>
 public abstract class JsonConfig : IJsonConfig
 {
+    private string schema = string.Empty;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="JsonConfig"/> class.
     /// </summary>
@@ -48,15 +50,21 @@ public abstract class JsonConfig : IJsonConfig
 
         using var stream = assembly.GetManifestResourceStream(schemaFileName) ?? throw new InvalidOperationException($"The JSON Schema file does not exist: {schemaFileName}");
         using var reader = new StreamReader(stream);
-        this.Schema = reader.ReadToEnd();
+        this.schema = reader.ReadToEnd();
     }
 
     /// <inheritdoc/>
     public event EventHandler<ConfigUpdatedEventArgs>? ConfigUpdated;
 
     /// <inheritdoc/>
+#pragma warning disable S2292 // The backing field allows resource initialization without virtual setter dispatch.
     [JsonIgnore]
-    public virtual string Schema { get; set; } = string.Empty;
+    public virtual string Schema
+    {
+        get => this.schema;
+        set => this.schema = value;
+    }
+#pragma warning restore S2292
 
     /// <summary>
     /// Gets the application dev config from the dev config file.
@@ -107,37 +115,46 @@ public abstract class JsonConfig : IJsonConfig
         {
             jsonConfig = configStore.List[assemblyQualifiedName] as TJsonConfig;
         }
-        else if (!string.Equals(jsonConfig.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal))
+        else if (!string.Equals(jsonConfig.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal)
+            && configStore is not null
+            && TryGetLegacyConfig<TJsonConfig>(configStore, assemblyQualifiedName, out var legacyJsonConfig))
         {
-            var assemblyInfo = assemblyQualifiedName.Split(',');
-            if (configStore is not null)
-            {
-                var keysFound = configStore.List.Keys
-                    .Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
-
-                if (keysFound.Length > 1)
-                {
-                    var matchingKeys = string.Join(
-                        Environment.NewLine,
-                        keysFound
-                            .OrderBy(key => key, StringComparer.Ordinal)
-                            .Select(key => $"  - {JsonConvert.ToString(key)}"));
-                    throw new InvalidOperationException(
-                        $"Multiple legacy config keys match type '{assemblyInfo[0]}':{Environment.NewLine}" +
-                        $"{matchingKeys}{Environment.NewLine}" +
-                        $"Keep one matching key or use the exact key '{assemblyQualifiedName}'.");
-                }
-
-                if (keysFound.Length == 1)
-                {
-                    // Retain legacy keys for now; cleanup semantics remain open (see agent-docs/Warning-Cleanup-OpenItems.md §2).
-                    jsonConfig = configStore.List[keysFound[0]] as TJsonConfig;
-                }
-            }
+            jsonConfig = legacyJsonConfig;
         }
 
         return jsonConfig ?? new TJsonConfig();
+    }
+
+    private static bool TryGetLegacyConfig<TJsonConfig>(ConfigStore configStore, string assemblyQualifiedName, out TJsonConfig? legacyJsonConfig)
+        where TJsonConfig : JsonConfig
+    {
+        var assemblyInfo = assemblyQualifiedName.Split(',');
+        var keysFound = configStore.List.Keys
+            .Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        if (keysFound.Length > 1)
+        {
+            var matchingKeys = string.Join(
+                Environment.NewLine,
+                keysFound
+                    .OrderBy(key => key, StringComparer.Ordinal)
+                    .Select(key => $"  - {JsonConvert.ToString(key)}"));
+            throw new InvalidOperationException(
+                $"Multiple legacy config keys match type '{assemblyInfo[0]}':{Environment.NewLine}" +
+                $"{matchingKeys}{Environment.NewLine}" +
+                $"Keep one matching key or use the exact key '{assemblyQualifiedName}'.");
+        }
+
+        if (keysFound.Length == 1)
+        {
+            // Retain legacy keys for now; cleanup semantics remain open (see agent-docs/Warning-Cleanup-OpenItems.md §2).
+            legacyJsonConfig = configStore.List[keysFound[0]] as TJsonConfig;
+            return true;
+        }
+
+        legacyJsonConfig = null;
+        return false;
     }
 
     /// <inheritdoc/>
@@ -149,9 +166,9 @@ public abstract class JsonConfig : IJsonConfig
     public virtual string Serialize() => JsonConvert.SerializeObject(this);
 
     /// <inheritdoc/>
-    public virtual IJsonConfig UpdateConfig(string config)
+    public virtual IJsonConfig UpdateConfig(string updatedJsonConfig)
     {
-        JsonConvert.PopulateObject(config, this);
+        JsonConvert.PopulateObject(updatedJsonConfig, this);
 
         foreach (var subscriber in (this.ConfigUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigUpdatedEventArgs>>())
         {

@@ -25,7 +25,7 @@ public static class NLogConfig
         if (!File.Exists(nlogFilePath))
         {
             var fileName = typeof(NLogConfig).Namespace + "." + (debug ? LoggingConstants.NLogDebugConfigFile : LoggingConstants.NLogConfigFile);
-            using var embeddedFileStream = typeof(NLogConfig).Assembly.GetManifestResourceStream(fileName) ?? throw new ApplicationException("Could not create default NLog config file. File not embedded");
+            using var embeddedFileStream = typeof(NLogConfig).Assembly.GetManifestResourceStream(fileName) ?? throw new InvalidOperationException("Could not create default NLog config file. File not embedded");
             using var stream = File.OpenWrite(nlogFilePath);
             embeddedFileStream.CopyTo(stream);
         }

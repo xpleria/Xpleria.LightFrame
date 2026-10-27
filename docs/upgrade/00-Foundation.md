@@ -1,5 +1,7 @@
 # Level 0 — Foundation: Project Structure & Build System
 
+> **Warning-policy status note (2026-10-27):** This document preserves the pre-modernization baseline and its Phase 0 acceptance checklist. The seven visible `WarningsNotAsErrors` IDs and 37 `NoWarn` IDs cited below are historical counts, not the active policy. On `feature/modernization` after warning-cleanup group 78, no custom project-level analyzer `NoWarn` IDs remain and only S1133 is listed in `WarningsNotAsErrors`. See the [current warning-policy recheck](../../agent-docs/modernization-audit/recheck-2026-10-27.md); do not read the frozen checklist as a current gate report.
+
 ## 0.1 Current state (verified)
 
 The repo does **not** use Central Package Management. Versioning and properties are centralized

@@ -24,7 +24,7 @@ public abstract class ConsoleComponent : BaseFirstClassElement, IComponent
     /// <param name="componentName">The name of the component.</param>
     /// <param name="applicationServiceProvider">The service provider of the application.</param>
     /// <param name="logger">The logging service.</param>
-    public ConsoleComponent(string componentName, IServiceProvider applicationServiceProvider, ILogger<ConsoleComponent> logger)
+    protected ConsoleComponent(string componentName, IServiceProvider applicationServiceProvider, ILogger<ConsoleComponent> logger)
         : base(componentName, ComponentType.Component)
     {
         if (string.IsNullOrEmpty(componentName))
@@ -66,7 +66,7 @@ public abstract class ConsoleComponent : BaseFirstClassElement, IComponent
     public sealed override Task ShutdownAsync(CancellationToken cancellationToken = default) => base.ShutdownAsync(cancellationToken);
 
     /// <inheritdoc/>
-    protected override void OnAlreadyInitialized() => this.Logger.LogError("Component has already been initialized: {name}", this.Name);
+    protected override void OnAlreadyInitialized() => this.Logger.LogError("Component has already been initialized: {Name}", this.Name);
 
     /// <summary>
     /// Performs component-specific pre-initialization checks.
@@ -82,7 +82,7 @@ public abstract class ConsoleComponent : BaseFirstClassElement, IComponent
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace("Initialising Component: {name}", this.Name);
+            this.Logger.LogTrace("Initialising Component: {Name}", this.Name);
         }
 
         return Task.CompletedTask;

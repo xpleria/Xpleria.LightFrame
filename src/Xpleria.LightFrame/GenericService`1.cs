@@ -92,17 +92,17 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     /// call <see cref="StartAsync"/> then <see cref="WaitForInitializationAsync"/>.
     /// </summary>
     /// <param name="serviceInfo">The service information.</param>
-    /// <param name="hostingEnvironment">The hosting environment.</param>
+    /// <param name="hostingEnvironmentType">The hosting environment.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
     /// <param name="cancellationToken">A token used to cancel waiting for start-up.</param>
     /// <returns>If the service started successfully.</returns>
-    public virtual async Task<bool> StartAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, CancellationToken cancellationToken = default)
+    public virtual async Task<bool> StartAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironmentType, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, CancellationToken cancellationToken = default)
     {
         this.ServiceInfo = serviceInfo;
 
         // Compose moment + the hosting spine's single Build() + the load moment.
-        await this.InitMethodAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
+        await this.InitMethodAsync(serviceInfo, hostingEnvironmentType, configureServices, onServiceProviderCreated).ConfigureAwait(false);
 
         // Start moment: the host runs its hosted services; the application's initialization is
         // mounted as the readiness gate (ApplicationHostedService). RunAsync returns when the
@@ -124,7 +124,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                     {
                         if (this.Logger.IsEnabled(LogLevel.Error))
                         {
-                            this.Logger.LogError(e, "{message}", e.Message);
+                            this.Logger.LogError(e, "{Message}", e.Message);
                         }
 
                         throw;
@@ -273,16 +273,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         this.ConfigureBaseServices(builder.Services, applicationConfiguration);
         configureServices?.Invoke(builder.Services);
 
-        // Component-config compose pass (Phase 4): the scan registered the IComponentConfig
-        // instances; before the single Build(), their files are ensured/repaired per section,
-        // added to the host configuration, and their settings bound to IOptions<T>. With no
-        // component configs registered this is a no-op. The legacy store model keeps working
-        // alongside it.
-        ComponentConfigBinder.ConfigureComponentConfigs(
-            builder.Configuration,
-            builder.Services,
-            new LightFramePaths(applicationConfiguration).ConfigFolderPath,
-            LogFactory.GetLogger("Xpleria.LightFrame.Configuration.ComponentConfigBinder"));
+        ConfigureComponentConfigs(builder, applicationConfiguration);
 
         // The init gate is registered last, so consumer hosted services (registered above via
         // configureServices) start before the application's initialization, by registration order.
@@ -311,6 +302,18 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         await this.Application.LoadAsync(this.applicationStartupConfig?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
 
         return this.serviceProvider;
+    }
+
+    private static void ConfigureComponentConfigs(HostApplicationBuilder builder, IConfiguration applicationConfiguration)
+    {
+        // The scan registered the IComponentConfig instances; ensure and repair their files,
+        // add them to the host configuration, and bind their settings before the single Build().
+        // With no component configs registered this is a no-op; the legacy store remains supported.
+        ComponentConfigBinder.ConfigureComponentConfigs(
+            builder.Configuration,
+            builder.Services,
+            new LightFramePaths(applicationConfiguration).ConfigFolderPath,
+            LogFactory.GetLogger("Xpleria.LightFrame.Configuration.ComponentConfigBinder"));
     }
 
     /// <summary>
@@ -358,7 +361,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
             this.Logger.LogError("Startup failed due to an exception.");
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "{message}", e.Message);
+                this.Logger.LogError(e, "{Message}", e.Message);
             }
 
             if (e is ReflectionTypeLoadException loadExcption)
@@ -368,7 +371,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 {
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(loaderException, "{message}", loaderException?.Message ?? "Unknown loader exception.");
+                        this.Logger.LogError(loaderException, "{Message}", loaderException?.Message ?? "Unknown loader exception.");
                     }
                 }
                 #pragma warning restore S3267
@@ -408,7 +411,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         if (ThreadPool.SetMinThreads(25, minIOC) && this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace("\n\nChanged minimum worker threads from {minWorker} to 25\n", minWorker);
+            this.Logger.LogTrace("\n\nChanged minimum worker threads from {MinWorker} to 25\n", minWorker);
         }
 
         this.cancellationTokenSource = new CancellationTokenSource();
@@ -424,7 +427,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "{message}", e.Message);
+                this.Logger.LogError(e, "{Message}", e.Message);
             }
 
             this.initializationTcs.TrySetException(e);
@@ -449,7 +452,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         // Observe host failures so an init-gate failure does not surface as an unobserved task
         // exception; the failure is already propagated through the initialization wait.
         _ = hostRunTask.ContinueWith(
-            t => this.Logger.LogError(t.Exception, "{message}", t.Exception?.Message ?? "The application host failed."),
+            t => this.Logger.LogError(t.Exception, "{Message}", t.Exception?.Message ?? "The application host failed."),
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted,
             TaskScheduler.Default);
@@ -482,7 +485,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                     {
                         if (this.Logger.IsEnabled(LogLevel.Error))
                         {
-                            this.Logger.LogError(e, "{message}", e.Message);
+                            this.Logger.LogError(e, "{Message}", e.Message);
                         }
 
                         throw;

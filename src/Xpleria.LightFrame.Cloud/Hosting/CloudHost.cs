@@ -51,7 +51,7 @@ public static class CloudHost
             throw new LightFrameHostStartException(
                 "Cloud",
                 "Build and start web application",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["HostingEnvironment"] = hostingEnvironment.ToString(),
                     ["StartupType"] = typeof(TStartup).FullName,
@@ -90,7 +90,7 @@ public static class CloudHost
             throw new LightFrameHostStartException(
                 "Cloud",
                 "Build and start web application",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["HostingEnvironment"] = hostingEnvironment.ToString(),
                     ["HostingModel"] = "minimal hosting",

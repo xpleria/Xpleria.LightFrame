@@ -130,6 +130,7 @@ public sealed class GenericServiceSpineTests
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                // Best-effort temp-directory cleanup; a remaining file handle must not mask test results.
             }
         }
     }

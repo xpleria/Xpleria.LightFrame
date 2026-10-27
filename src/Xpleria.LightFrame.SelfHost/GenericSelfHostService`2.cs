@@ -37,8 +37,6 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
     where TApplication : class, ISelfHostApplication, IApplicationContext
     where TSelfHostDevConfig : SelfHostDevConfig, new()
 {
-    private TSelfHostDevConfig? devConfig;
-
     /// <summary>
     /// The method that configures the web host.
     /// </summary>
@@ -88,9 +86,51 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
         var paths = new LightFramePaths(configuration);
         var configFolderPath = paths.ConfigFolderPath;
         var configFilePath = Path.Combine(configFolderPath, paths.ApplicationDevConfigFileName);
+        var devConfig = LoadDevConfig(configFilePath, configFolderPath);
+
+        if (devConfig.IpAddress is null || devConfig.Port == 0)
+        {
+            throw new InvalidOperationException($"Configure the IP Address and Port for the Self Host Application in {configFilePath}");
+        }
+
+        if (!IPAddress.TryParse(devConfig.IpAddress, out var _))
+        {
+            throw new FormatException($"Could not parse IP Address: {devConfig.IpAddress}");
+        }
+
+        if (devConfig.Port is < 1 or > 65535)
+        {
+            throw new InvalidOperationException($"Invalid Port Number: {devConfig.Port}");
+        }
+
+        var url = "http://" + devConfig.IpAddress + ":" + devConfig.Port;
+
+        // SelfHost.RunAsync fires its own RunAsync fire-and-forget, so this host is already
+        // running when it returns; the base's start moment must not start it a second time.
+        this.ServiceHost = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
+        this.HostStarted = true;
+        this.Application = this.ServiceHost.Services.GetService<TApplication>();
+        if (this.Application is BaseApplication baseApplication)
+        {
+            baseApplication.BindServiceProvider(this.ServiceHost.Services);
+        }
+
+        return this.ServiceHost.Services;
+
+        void ConfigureServices(IServiceCollection services)
+        {
+            DefaultWebConfiguration.ConfigureWebServices(services);
+            // Use the pre-built configuration to avoid building it twice
+            this.ConfigureBaseServices(services, configuration);
+            configureServices?.Invoke(services);
+        }
+    }
+
+    private static TSelfHostDevConfig LoadDevConfig(string configFilePath, string configFolderPath)
+    {
         try
         {
-            this.devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath);
+            return JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath);
         }
         catch (Exception e)
         {
@@ -110,50 +150,13 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
             throw new LightFrameHostStartException(
                 "SelfHost",
                 "load development configuration",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["ConfigurationFile"] = configFilePath,
                     ["SettingsType"] = typeof(TSelfHostDevConfig).FullName,
                     ["ConfigurationDirectory"] = configFolderPath,
                 },
                 e);
-        }
-
-        if (this.devConfig.IpAddress is null || this.devConfig.Port == 0)
-        {
-            throw new ApplicationException($"Configure the IP Address and Port for the Self Host Application in {configFilePath}");
-        }
-
-        if (!IPAddress.TryParse(this.devConfig.IpAddress, out var _))
-        {
-            throw new ApplicationException($"Could not parse IP Address: {this.devConfig.IpAddress}");
-        }
-
-        if (this.devConfig.Port is < 1 or > 65535)
-        {
-            throw new ApplicationException($"Invalid Port Number: {this.devConfig.Port}");
-        }
-
-        var url = "http://" + this.devConfig.IpAddress + ":" + this.devConfig.Port;
-
-        // SelfHost.RunAsync fires its own RunAsync fire-and-forget, so this host is already
-        // running when it returns; the base's start moment must not start it a second time.
-        this.ServiceHost = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure);
-        this.HostStarted = true;
-        this.Application = this.ServiceHost.Services.GetService<TApplication>();
-        if (this.Application is BaseApplication baseApplication)
-        {
-            baseApplication.BindServiceProvider(this.ServiceHost.Services);
-        }
-
-        return this.ServiceHost.Services.GetService<IServiceProvider>() ?? throw new ApplicationException("Could not fetch the service provider.");
-
-        void ConfigureServices(IServiceCollection services)
-        {
-            DefaultWebConfiguration.ConfigureWebServices(services);
-            // Use the pre-built configuration to avoid building it twice
-            this.ConfigureBaseServices(services, configuration);
-            configureServices?.Invoke(services);
         }
     }
 }

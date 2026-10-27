@@ -204,6 +204,7 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // Best-effort temp-directory cleanup; a remaining file handle must not mask test results.
         }
 
         this.disposed = true;
@@ -216,7 +217,7 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     /// </summary>
     private class InlineComponentConfig : DispatchProxy
     {
-        protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
         {
             "get_RelativePath" => "user/user-settings",
             "get_SectionName" => "UserSettings",

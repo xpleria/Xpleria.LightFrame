@@ -69,7 +69,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
                     succeeded = false;
                     if (this.Logger.IsEnabled(LogLevel.Warning))
                     {
-                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
+                        this.Logger.LogWarning("Plugin {Plugin} could not be successfully disabled.", plugin.Name);
                     }
                 }
             }
@@ -77,7 +77,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 throw;
@@ -164,7 +164,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);
@@ -227,7 +227,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when configuring service collection in plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when configuring service collection in plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);
@@ -246,7 +246,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Initialising Plugins of Module: {Name}", this.Name);
         }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
@@ -261,7 +261,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);
@@ -300,7 +300,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" ==== Loading Plugins for: {name} ==== ", this.Name);
+            this.Logger.LogTrace(" ==== Loading Plugins for: {Name} ==== ", this.Name);
         }
 
         ((List<TPlugin>)this.ScannedPluginsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IPlugin>().OfType<TPlugin>());
@@ -318,7 +318,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting up plugin: {name}", plugin.Name);
+            this.Logger.LogTrace(" -- Setting up plugin: {Name}", plugin.Name);
         }
 
         try
@@ -336,7 +336,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             this.FailedPluginsList.Add(plugin);
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", plugin.Name, e.Message);
+                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{Name}': {Message}", plugin.Name, e.Message);
             }
 
             throw;
@@ -355,7 +355,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting service provider Plugins of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Setting service provider Plugins of Module: {Name}", this.Name);
         }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
@@ -368,7 +368,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when setting the service provider of plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when setting the service provider of plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);

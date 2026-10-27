@@ -61,7 +61,7 @@ public sealed class LightFrameHealthCheck : IHealthCheck
         var pending = modules.Where(static module => !module.IsLoaded).Select(static module => module.Name).ToList();
         var disabled = plugins.Where(static plugin => !plugin.IsEnabled).Select(static plugin => plugin.Name).ToList();
 
-        var data = new Dictionary<string, object>
+        var data = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["instance"] = this.applicationContext.Instance,
             ["environment"] = this.applicationContext.HostingEnvironment.ToString(),

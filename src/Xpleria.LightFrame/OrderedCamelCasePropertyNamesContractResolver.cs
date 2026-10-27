@@ -21,6 +21,6 @@ public class OrderedCamelCasePropertyNamesContractResolver : CamelCasePropertyNa
         var @base = base.CreateProperties(type, memberSerialization);
         return [.. @base
             .OrderBy(p => p.Order ?? int.MaxValue)
-            .ThenBy(p => p.PropertyName)];
+            .ThenBy(p => p.PropertyName, StringComparer.CurrentCulture)];
     }
 }

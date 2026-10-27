@@ -63,7 +63,7 @@ public static class ConstantsInitializer
             return null;
         }
 
-        var settings = new Dictionary<string, string?>();
+        var settings = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var property in root.Properties())
         {
             if (JsonPropertyToConfigKey.TryGetValue(property.Name, out var configKey))
@@ -95,7 +95,7 @@ public static class ConstantsInitializer
             var resolved = Path.IsPathRooted(path) ? path : Path.Combine(Environment.CurrentDirectory, path);
             if (!File.Exists(resolved))
             {
-                logger.LogError("Constants file {file} not found.", path);
+                logger.LogError("Constants file {File} not found.", path);
                 return null;
             }
 
@@ -104,7 +104,7 @@ public static class ConstantsInitializer
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error reading constants file: {message}", ex.Message);
+            logger.LogError(ex, "Error reading constants file: {Message}", ex.Message);
             return null;
         }
     }

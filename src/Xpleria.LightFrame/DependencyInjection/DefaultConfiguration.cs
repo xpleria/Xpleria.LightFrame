@@ -140,7 +140,7 @@ public static class DefaultConfiguration
             // to the default folder and instance; log it so the operator can see why the argument
             // was ignored.
             var logger = LogFactory.GetLogger(typeof(DefaultConfiguration).FullName!);
-            logger.LogError(ex, "Error parsing command line arguments: {message}", ex.Message);
+            logger.LogError(ex, "Error parsing command line arguments: {Message}", ex.Message);
         }
 
         var builder = new ConfigurationBuilder()
@@ -162,7 +162,7 @@ public static class DefaultConfiguration
         }
 
         // Add command line args with switch mappings to LightFrame: prefix
-        var cmdLineDict = new Dictionary<string, string?>();
+        var cmdLineDict = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(instance))
         {
             cmdLineDict["LightFrame:Instance"] = instance;
@@ -301,7 +301,7 @@ public static class DefaultConfiguration
             {
                 // A broken assembly (BadImageFormatException, missing file, load failure) must
                 // not abort the scan — but it must be visible, not silently swallowed.
-                logger.LogWarning(e, "Skipped assembly {assembly}: {message}", dll, e.Message);
+                logger.LogWarning(e, "Skipped assembly {Assembly}: {Message}", dll, e.Message);
                 continue;
             }
 
@@ -351,7 +351,7 @@ public static class DefaultConfiguration
             {
                 logger.LogWarning(
                     e,
-                    "Skipped component config {type}: component configs must be stateless metadata with a parameterless constructor. {message}",
+                    "Skipped component config {Type}: component configs must be stateless metadata with a parameterless constructor. {Message}",
                     type.FullName,
                     e.Message);
             }

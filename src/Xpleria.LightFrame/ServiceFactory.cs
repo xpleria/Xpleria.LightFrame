@@ -37,16 +37,15 @@ public static class ServiceFactory
         where TService : class, IService, new() => RunAsync<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess).GetAwaiter().GetResult();
 
     /// <summary>
-    /// Starts the service. This call is blocking.
+    /// Starts the application. This call is blocking.
     /// </summary>
     /// <typeparam name="TApplication">The type of application.</typeparam>
-    /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static void RunApplication<TApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TApplication : BaseApplication, new()
     {
         Run<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
@@ -87,17 +86,16 @@ public static class ServiceFactory
     }
 
     /// <summary>
-    /// Starts the service asynchronously and waits until it stops.
+    /// Starts the application asynchronously and waits until it stops.
     /// </summary>
     /// <typeparam name="TApplication">The type of application.</typeparam>
-    /// <typeparam name="TApplicationDevConfig">The type of the service.</typeparam>
     /// <param name="serviceInfo">The service information.</param>
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     /// <returns>A task that completes when the service stops.</returns>
-    public static Task RunAsync<TApplication, TApplicationDevConfig>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    public static Task RunApplicationAsync<TApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TApplication : BaseApplication, new()
     {
         return RunAsync<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);

@@ -236,7 +236,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             {
                 if (logger.IsEnabled(LogLevel.Error))
                 {
-                    logger.LogError("{message}", errorMessage);
+                    logger.LogError("{Message}", errorMessage);
                 }
             }
             else
@@ -256,7 +256,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     /// <inheritdoc/>
     public IDictionary<string, string> GetDevConfigSchemaList()
     {
-        var devConfigSchemaList = new Dictionary<string, string>();
+        var devConfigSchemaList = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var item in this.DevConfigStore?.List ?? ImmutableDictionary<string, IJsonConfig>.Empty)
         {
@@ -290,7 +290,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             return ImmutableDictionary<string, string>.Empty;
         }
 
-        return this.UserSettingsStore.List.ToDictionary(item => item.Key, item => item.Value.Schema);
+        return this.UserSettingsStore.List.ToDictionary(item => item.Key, item => item.Value.Schema, StringComparer.Ordinal);
     }
 
     /// <inheritdoc/>
@@ -324,26 +324,26 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         switch (notificationType)
         {
             case NotificationType.Error:
-                this.Logger.LogError("{message}", message);
+                this.Logger.LogError("{Message}", message);
                 break;
             case NotificationType.Info:
                 if (this.Logger.IsEnabled(LogLevel.Information))
                 {
-                    this.Logger.LogInformation("{message}", message);
+                    this.Logger.LogInformation("{Message}", message);
                 }
 
                 break;
             case NotificationType.Success:
                 if (this.Logger.IsEnabled(LogLevel.Information))
                 {
-                    this.Logger.LogInformation("{message}", message);
+                    this.Logger.LogInformation("{Message}", message);
                 }
 
                 break;
             case NotificationType.Warning:
                 if (this.Logger.IsEnabled(LogLevel.Warning))
                 {
-                    this.Logger.LogWarning("{message}", message);
+                    this.Logger.LogWarning("{Message}", message);
                 }
 
                 break;
@@ -368,7 +368,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.FailedModules.Add(module);
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when shutting down module '{name}': {message}", module.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when shutting down module '{Name}': {Message}", module.Name, e.Message);
                 }
             }
         }
@@ -429,7 +429,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     {
         if (string.Equals(this.Root.ApplicationDevConfigFileName, this.Root.ApplicationUserSettingsFileName, StringComparison.Ordinal))
         {
-            throw new ApplicationException($"Dev Config and User Settings file have the same names: {this.Root.ApplicationDevConfigFileName}");
+            throw new InvalidOperationException($"Dev Config and User Settings file have the same names: {this.Root.ApplicationDevConfigFileName}");
         }
 
         await this.InitDevConfigAsync().ConfigureAwait(false);
@@ -467,45 +467,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         Directory.CreateDirectory(this.ConfigFolderPath);
 
         var configFilePath = Path.Combine(this.ConfigFolderPath, this.Root.ApplicationDevConfigFileName);
-        if (!File.Exists(configFilePath))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
-            }
-
-            await using var creationStream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true).ConfigureAwait(false);
-        }
-
-        var devConfigString = string.Empty;
-        var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
-        await using (stream.ConfigureAwait(false))
-        using (var reader = new StreamReader(stream))
-        {
-            devConfigString = await reader.ReadToEndAsync(this.CancellationToken).ConfigureAwait(false);
-        }
-
-        if (string.IsNullOrEmpty(devConfigString))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
-            }
-
-            this.DevConfigStore = new ConfigStore();
-        }
-        else
-        {
-            try
-            {
-                this.DevConfigStore = JsonConvert.DeserializeObject<ConfigStore>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigStore();
-            }
-            catch (JsonException)
-            {
-                BackupInvalidConfigFile(configFilePath);
-                this.DevConfigStore = new ConfigStore();
-            }
-        }
+        this.DevConfigStore = await this.ReadConfigStoreAsync(configFilePath).ConfigureAwait(false);
 
         var assemblyQualifiedName = this.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
@@ -546,45 +508,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         Directory.CreateDirectory(this.ConfigFolderPath);
 
         var configFilePath = Path.Combine(this.ConfigFolderPath, this.Root.ApplicationUserSettingsFileName);
-        if (!File.Exists(configFilePath))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
-            }
-
-            await using var creationStream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true).ConfigureAwait(false);
-        }
-
-        var userSettingsString = string.Empty;
-        var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
-        await using (stream.ConfigureAwait(false))
-        using (var reader = new StreamReader(stream))
-        {
-            userSettingsString = await reader.ReadToEndAsync(this.CancellationToken).ConfigureAwait(false);
-        }
-
-        if (string.IsNullOrEmpty(userSettingsString))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
-            }
-
-            this.UserSettingsStore = new ConfigStore();
-        }
-        else
-        {
-            try
-            {
-                this.UserSettingsStore = JsonConvert.DeserializeObject<ConfigStore>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigStore();
-            }
-            catch (JsonException)
-            {
-                BackupInvalidConfigFile(configFilePath);
-                this.UserSettingsStore = new ConfigStore();
-            }
-        }
+        this.UserSettingsStore = await this.ReadConfigStoreAsync(configFilePath).ConfigureAwait(false);
 
         var assemblyQualifiedName = this.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
@@ -611,6 +535,47 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         }
 
         await this.UpdateConfigFileAsync(configFilePath, this.UserSettingsStore).ConfigureAwait(false);
+    }
+
+    private async Task<ConfigStore> ReadConfigStoreAsync(string configFilePath)
+    {
+        if (!File.Exists(configFilePath))
+        {
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {FileName} does not exist. Creating new file.", configFilePath);
+            }
+
+            await using var creationStream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true).ConfigureAwait(false);
+        }
+
+        var configString = string.Empty;
+        var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
+        await using (stream.ConfigureAwait(false))
+        using (var reader = new StreamReader(stream))
+        {
+            configString = await reader.ReadToEndAsync(this.CancellationToken).ConfigureAwait(false);
+        }
+
+        if (string.IsNullOrEmpty(configString))
+        {
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {FileName} is empty. Generating default config.", configFilePath);
+            }
+
+            return new ConfigStore();
+        }
+
+        try
+        {
+            return JsonConvert.DeserializeObject<ConfigStore>(configString, JsonSettings.SerializerSettings) ?? new ConfigStore();
+        }
+        catch (JsonException)
+        {
+            BackupInvalidConfigFile(configFilePath);
+            return new ConfigStore();
+        }
     }
 
     /// <summary>
@@ -670,7 +635,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 {
                     if (this.Logger.IsEnabled(LogLevel.Trace))
                     {
-                        this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
+                        this.Logger.LogTrace(" -- Initializing Module: {Module}", module.Name);
                     }
 
                     await this.InitModuleAsync(module, cancellationToken).ConfigureAwait(false);
@@ -680,7 +645,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                     this.FailedModules.Add(module);
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        this.Logger.LogError(e, "{Message}", e.Message);
                     }
                 }
             }
@@ -689,7 +654,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.ConflictedModules.Add(module);
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(" xx Cannot load '{module}' due to conflicts", module.Name);
+                    this.Logger.LogError(" xx Cannot load '{Module}' due to conflicts", module.Name);
                 }
             }
         }
@@ -724,7 +689,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             using var writer = new StreamWriter(stream);
             if (this.Logger.IsEnabled(LogLevel.Trace))
             {
-                this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
+                this.Logger.LogTrace("Updating config in file: {FileName}", fileName);
             }
 
             await writer.WriteLineAsync(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings)).ConfigureAwait(false);
@@ -733,35 +698,35 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Unable to access file: {fileName}", fileName);
+                this.Logger.LogError(e, "Unable to access file: {FileName}", fileName);
             }
         }
         catch (ArgumentException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Argument exception for file path: {fileName}", fileName);
+                this.Logger.LogError(e, "Argument exception for file path: {FileName}", fileName);
             }
         }
         catch (PathTooLongException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Unable to access config file: {fileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
+                this.Logger.LogError(e, "Unable to access config file: {FileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
             }
         }
         catch (DirectoryNotFoundException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Directory not found for the file path: {fileName}. Please check if all folders in the path exist.", fileName);
+                this.Logger.LogError(e, "Directory not found for the file path: {FileName}. Please check if all folders in the path exist.", fileName);
             }
         }
         catch (NotSupportedException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Cannot access config file: {fileName}. NotSupportedException.", fileName);
+                this.Logger.LogError(e, "Cannot access config file: {FileName}. NotSupportedException.", fileName);
             }
         }
         catch (JsonSerializationException e)
@@ -859,7 +824,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 {
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        this.Logger.LogError(e, "{Message}", e.Message);
                     }
 
                     throw;
@@ -907,14 +872,14 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
         if (this.Logger.IsEnabled(LogLevel.Debug))
         {
-            this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
+            this.Logger.LogDebug(" -- Scanned modules: {Count} --", this.ScannedModules.Count);
         }
 
         this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
         ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
         if (this.Logger.IsEnabled(LogLevel.Debug))
         {
-            this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
+            this.Logger.LogDebug(" -- Scanned plugins: {Count} --", this.ScannedPlugins.Count);
         }
     }
 
@@ -934,7 +899,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
 
         if (this.Logger.IsEnabled(LogLevel.Information))
         {
-            this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
+            this.Logger.LogInformation("Application Instance: {Instance}", this.Instance);
         }
 
         this.EnsureScanned();
@@ -977,7 +942,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "An exception occurred during the initialization of the application: {message}", e.Message);
+                this.Logger.LogError(e, "An exception occurred during the initialization of the application: {Message}", e.Message);
             }
 
             this.initializationTcs.TrySetException(e);
@@ -1009,7 +974,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 {
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        this.Logger.LogError(e, "{Message}", e.Message);
                     }
 
                     throw;

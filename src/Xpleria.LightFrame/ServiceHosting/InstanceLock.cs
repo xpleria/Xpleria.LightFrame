@@ -73,12 +73,12 @@ public sealed class InstanceLock : IDisposable
         }
         catch (IOException ex) when (IsSharingViolation(ex))
         {
-            Logger.LogError(ex, "Another '{instance}' instance is already running (lock: {lockPath}).", instanceName, lockPath);
+            Logger.LogError(ex, "Another '{Instance}' instance is already running (lock: {LockPath}).", instanceName, lockPath);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Logger.LogError(ex, "Could not acquire the instance lock at '{lockPath}': {message}", lockPath, ex.Message);
+            Logger.LogError(ex, "Could not acquire the instance lock at '{LockPath}': {Message}", lockPath, ex.Message);
             return null;
         }
     }

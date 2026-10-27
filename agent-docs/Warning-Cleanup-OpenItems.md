@@ -1,6 +1,6 @@
 # Warning-cleanup open items
 
-**Status:** component alias/conflict semantics and legacy-store key persistence/migration remain open. Legacy-key matching ambiguity behavior is owner-decided below; this file preserves remaining deferrals after removing analyzer-triggering `TODO` markers.
+**Status:** component alias/conflict semantics, legacy-store key persistence/migration, and four intentional S1133 deprecation warnings remain open. Legacy-key matching ambiguity behavior is owner-decided below; the deprecated APIs' next-major removal timing has no owner decision to advance it. This file preserves remaining deferrals after removing analyzer-triggering `TODO` markers.
 
 ## 1. Component aliases and conflict detection
 
@@ -23,3 +23,13 @@ The interface has no alias contract, and `BaseModule<T>.IsComponentConflicted` c
 `LegacyJsonConfigConverterTests.GetJsonConfig_CamelCasedTypeKey_RestoresTheSavedValue` exercises the real `JsonSettings` serialization, `ConfigStore` converter deserialization, and `JsonConfig.GetJsonConfig<T>` file-loading path. It first failed with the saved value lost, then passed after the legacy full-name fallback comparison became ordinal case-insensitive. `GetJsonConfig_ExactAssemblyQualifiedKey_TakesPrecedenceOverFallback` pins exact-key precedence, and `GetJsonConfig_AmbiguousLegacyTypeKeys_ThrowsWithCandidates` pins the owner-decided fail-fast behavior and verifies the exception names the candidates. All three tests pass on net8.0 and net10.0.
 
 The `JsonConfigConverter` type-name extraction is now covered by that regression test; its generic verification TODO marker was removed. No separate converter redesign is implied.
+
+## 3. Intentional S1133 deprecation warnings
+
+The cleared warning scan reports four unique S1133 sites (the same sites warn on net8.0 and net10.0):
+
+- `src/Xpleria.LightFrame/Logging/LightFrameLogging.cs:31` — `LightFrameLogging.Configure`, deprecated in favor of host logging. The property is still read internally by `DefaultConfiguration.AddLogging` and `LogFactory`, and is documented as a provider integration point. Removing it would require changing the legacy provider/bootstrapping path; removing only `[Obsolete]` would conceal the migration notice.
+- `src/Xpleria.LightFrame/DependencyInjection/DefaultConfiguration.cs:37` — `DefaultConfiguration.AddApplication<TApplication>`, a shim to `ServiceCollectionExtensions.ConfigureApplication`. No production/test code calls this shim, but it remains a public API cited by the current-state and upgrade documentation. Removing it is a pre-stable source-compatibility change.
+- `src/Xpleria.LightFrame.Topshelf/ServiceFactory.cs:29` and `src/Xpleria.LightFrame.SelfHost.Topshelf/ServiceFactory.cs:19` — whole Topshelf factory classes; both are intentionally deprecated, with their messages scheduling package removal at the next major. They remain functional hosting entry points and are tested/documented. Removing them now would remove the legacy hosting integration; removing the attributes would hide the planned migration.
+
+**Disposition:** no API was removed, no deprecation marker was stripped, and no S1133 suppression was added. An owner decision to advance the planned removals was requested but not received. Recommendation (not an owner decision): keep these explicit deprecation warnings until the planned major-version removals, then delete the APIs/packages with their callers, tests, and documentation in the same breaking-change group. The warning-cleanup scan otherwise has S6678=0; the remaining unique findings are S1133=4. The nine custom project-wide analyzer `NoWarn` IDs were removed after the cleared scan found no diagnostics for them; SDK-default `NoWarn` values remain untouched. Narrow, purpose-specific local pragmas remain with their justifications.

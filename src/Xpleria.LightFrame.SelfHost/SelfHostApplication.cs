@@ -21,6 +21,8 @@ using Xpleria.LightFrame.Service;
 /// </summary>
 public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 {
+    private bool settingsConfigured;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SelfHostApplication"/> class
     /// and loads all the modules.
@@ -30,28 +32,25 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     public SelfHostApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
         : base(applicationStartupConfig, logger)
     {
-#pragma warning disable S1075 // Intentional loopback default; ConfigureSettings can override it.
-        this.SelfHostSettings = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
-#pragma warning restore S1075
-
-        // Deliberate virtual call in the constructor (S1699 suppressed): the settings must be
-        // configured before the pipeline moment (ConfigureApp runs before InitAsync and throws on
-        // null settings), and this constructor is the only pre-pipeline point. DI constructs the
-        // concrete type, so no polymorphic construction hazard applies.
-#pragma warning disable S1699 // Calling overridable members in the constructor
-        this.ConfigureSettings(this.SelfHostSettings);
-#pragma warning restore S1699
     }
 
     /// <inheritdoc/>
     public virtual IWebSettings? WebSettings { get; protected set; }
 
+#pragma warning disable S1075 // Intentional loopback default; ConfigureSettings can override it.
     /// <inheritdoc/>
-    public virtual ISelfHostSettings? SelfHostSettings { get; protected set; }
+    public virtual ISelfHostSettings? SelfHostSettings { get; protected set; } = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
+#pragma warning restore S1075
 
     /// <inheritdoc/>
     public void ConfigureApp(WebApp app)
     {
+        if (!this.settingsConfigured && this.SelfHostSettings is { } selfHostSettings)
+        {
+            this.ConfigureSettings(selfHostSettings);
+            this.settingsConfigured = true;
+        }
+
         if (this.WebSettings == null)
         {
             throw new InvalidOperationException("Cannot configure app if ASP NET Core settings object is null");
@@ -66,7 +65,7 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Adding application web files.\n{assembly}\n{webRootNamespace}", this.GetType().Assembly.FullName, this.WebSettings.WebRootNamespace);
+            this.Logger.LogTrace(" -- Adding application web files.\n{Assembly}\n{WebRootNamespace}", this.GetType().Assembly.FullName, this.WebSettings.WebRootNamespace);
         }
 
         app.UseStaticFiles(new StaticFileOptions()
@@ -112,6 +111,10 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     /// <summary>
     /// Override this method to configure the self-host settings of the module.
     /// </summary>
+    /// <remarks>
+    /// Invoked once at the start of <see cref="ConfigureApp(WebApp)"/> after derived construction
+    /// completes and before the request pipeline is configured.
+    /// </remarks>
     /// <param name="selfHostSettings">The settings of a self-host component.</param>
     protected virtual void ConfigureSettings(ISelfHostSettings selfHostSettings)
     {

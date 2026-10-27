@@ -73,24 +73,7 @@ public sealed class LegacyConfigMigrator
             this.lifecycle.EnsureValidConfigFile(group.ToList());
         }
 
-        JsonObject? list;
-        try
-        {
-            list = (JsonNode.Parse(File.ReadAllText(legacyStorePath)) as JsonObject)?["list"] as JsonObject;
-        }
-        catch (JsonException e)
-        {
-            // Leave an unreadable legacy store in place untouched; the caller decides what to do.
-            return new LegacyMigrationResult(
-                Migrated: false,
-                LegacyFileFound: true,
-                MigratedEntries: 0,
-                UnmatchedKeys: [],
-                SectionErrors: [],
-                LegacyBackupPath: null,
-                Error: $"The legacy store '{legacyStorePath}' is not a valid JSON document: {e.Message}");
-        }
-
+        var (list, readError) = ReadLegacyList(legacyStorePath);
         if (list is null)
         {
             return new LegacyMigrationResult(
@@ -100,9 +83,56 @@ public sealed class LegacyConfigMigrator
                 UnmatchedKeys: [],
                 SectionErrors: [],
                 LegacyBackupPath: null,
-                Error: $"The legacy store '{legacyStorePath}' has no 'list' object; its shape is not recognized.");
+                Error: readError);
         }
 
+        var (migratedEntries, unmatchedKeys, sectionErrors) = this.MigrateEntries(configs, list);
+
+        string? backupPath = null;
+        if (migratedEntries > 0 && unmatchedKeys.Count == 0 && sectionErrors.Count == 0)
+        {
+            // Rename only on a COMPLETE migration: it makes a re-run a no-op. A PARTIAL
+            // migration (unmatched keys, or a section whose merged value failed to bind) keeps
+            // the store in place — its remaining entries are still read there by the legacy
+            // model (JsonConfig treats a missing file as an empty store), so a rename would
+            // silently empty components that are not on IComponentConfig yet. Re-runs of a
+            // partial migration re-merge the same values, so they are harmless.
+            backupPath = legacyStorePath + ".migrated";
+            File.Move(legacyStorePath, backupPath, overwrite: true);
+        }
+
+        return new LegacyMigrationResult(
+            Migrated: migratedEntries > 0,
+            LegacyFileFound: true,
+            MigratedEntries: migratedEntries,
+            UnmatchedKeys: unmatchedKeys,
+            SectionErrors: sectionErrors,
+            LegacyBackupPath: backupPath,
+            Error: null);
+    }
+
+    private static (JsonObject? List, string? Error) ReadLegacyList(string legacyStorePath)
+    {
+        JsonObject? list;
+        try
+        {
+            list = (JsonNode.Parse(File.ReadAllText(legacyStorePath)) as JsonObject)?["list"] as JsonObject;
+        }
+        catch (JsonException e)
+        {
+            // Leave an unreadable legacy store in place untouched; the caller decides what to do.
+            return (null, $"The legacy store '{legacyStorePath}' is not a valid JSON document: {e.Message}");
+        }
+
+        return list is null
+            ? (null, $"The legacy store '{legacyStorePath}' has no 'list' object; its shape is not recognized.")
+            : (list, null);
+    }
+
+    private (int MigratedEntries, List<string> UnmatchedKeys, List<string> SectionErrors) MigrateEntries(
+        IReadOnlyList<IComponentConfig> configs,
+        JsonObject list)
+    {
         var claimedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var sectionErrors = new List<string>();
         var migratedEntries = 0;
@@ -141,27 +171,7 @@ public sealed class LegacyConfigMigrator
             this.LogUnmatched(key);
         }
 
-        string? backupPath = null;
-        if (migratedEntries > 0 && unmatchedKeys.Count == 0 && sectionErrors.Count == 0)
-        {
-            // Rename only on a COMPLETE migration: it makes a re-run a no-op. A PARTIAL
-            // migration (unmatched keys, or a section whose merged value failed to bind) keeps
-            // the store in place — its remaining entries are still read there by the legacy
-            // model (JsonConfig treats a missing file as an empty store), so a rename would
-            // silently empty components that are not on IComponentConfig yet. Re-runs of a
-            // partial migration re-merge the same values, so they are harmless.
-            backupPath = legacyStorePath + ".migrated";
-            File.Move(legacyStorePath, backupPath, overwrite: true);
-        }
-
-        return new LegacyMigrationResult(
-            Migrated: migratedEntries > 0,
-            LegacyFileFound: true,
-            MigratedEntries: migratedEntries,
-            UnmatchedKeys: unmatchedKeys,
-            SectionErrors: sectionErrors,
-            LegacyBackupPath: backupPath,
-            Error: null);
+        return (migratedEntries, unmatchedKeys, sectionErrors);
     }
 
     private void LogMatched(IComponentConfig config, string key)
@@ -169,7 +179,7 @@ public sealed class LegacyConfigMigrator
         if (this.logger is not null && this.logger.IsEnabled(LogLevel.Information))
         {
             this.logger.LogInformation(
-                "Migrated legacy config '{key}' into '{relativePath}' section '{section}'.",
+                "Migrated legacy config '{Key}' into '{RelativePath}' section '{Section}'.",
                 key,
                 config.RelativePath,
                 config.SectionName);
@@ -181,7 +191,7 @@ public sealed class LegacyConfigMigrator
         if (this.logger is not null && this.logger.IsEnabled(LogLevel.Warning))
         {
             this.logger.LogWarning(
-                "Legacy config key '{key}' matched no component's settings type; the value was not migrated and stays in the legacy store.",
+                "Legacy config key '{Key}' matched no component's settings type; the value was not migrated and stays in the legacy store.",
                 key);
         }
     }

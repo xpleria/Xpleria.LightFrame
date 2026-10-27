@@ -63,10 +63,10 @@ public sealed class TestApplicationContext(IServiceProvider serviceProvider, IDi
         where TConcreteType : class, IPlugin => null;
 
     /// <inheritdoc/>
-    public IDictionary<string, string> GetDevConfigSchemaList() => new Dictionary<string, string>();
+    public IDictionary<string, string> GetDevConfigSchemaList() => new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <inheritdoc/>
-    public IDictionary<string, string> GetUserSettingsSchemaList() => userSettingsSchemas ?? new Dictionary<string, string>();
+    public IDictionary<string, string> GetUserSettingsSchemaList() => userSettingsSchemas ?? new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <inheritdoc/>
     public Task NotifyAsync(string message, NotificationType notificationType) => Task.CompletedTask;

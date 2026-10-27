@@ -42,7 +42,7 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public SelfHostModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
+    protected SelfHostModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
@@ -55,7 +55,7 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public SelfHostModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
+    protected SelfHostModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<SelfHostModule<TComponent, TPlugin>> logger)
         : base(moduleName, moduleWebPath, applicationServiceProvider, logger)
     {
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
@@ -83,13 +83,13 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
     {
         if (this.SelfHostSettings.Url == null)
         {
-            this.Logger.LogError("URL is null in SelfHostSettings for {module}.", this.Name);
+            this.Logger.LogError("URL is null in SelfHostSettings for {Module}.", this.Name);
             return;
         }
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Starting Web Host for Module: {module} at {url}", this.Name, this.SelfHostSettings.Url);
+            this.Logger.LogTrace(" -- Starting Web Host for Module: {Module} at {Url}", this.Name, this.SelfHostSettings.Url);
         }
 
         this.Host = SelfHost.RunAsync(this.SelfHostSettings.Url, this.ApplicationContext, this.ConfigureServicesInternal, this.ConfigureApp, this.ConfigureKestrel, this.ConfigureHost);

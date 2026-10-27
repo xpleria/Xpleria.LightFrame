@@ -35,7 +35,7 @@ public sealed class BuildConfigurationTests
         try
         {
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?>
+                .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["LightFrame:ConfigFolderBasePath"] = @"D:\apps\state",
                 })

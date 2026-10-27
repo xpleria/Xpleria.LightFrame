@@ -34,7 +34,7 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public CloudModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
+    protected CloudModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
         : base(moduleName, applicationServiceProvider, logger)
     {
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
@@ -47,7 +47,7 @@ public abstract class CloudModule<TComponent, TPlugin> : WebModule<TComponent, T
     /// <param name="moduleWebPath">The URL friendly name of the module without leading or trailing slash.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public CloudModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
+    protected CloudModule(string moduleName, string moduleWebPath, IServiceProvider applicationServiceProvider, ILogger<CloudModule<TComponent, TPlugin>> logger)
         : base(moduleName, moduleWebPath, applicationServiceProvider, logger)
     {
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());

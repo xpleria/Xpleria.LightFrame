@@ -63,7 +63,7 @@ public class CloudApplication(IApplicationStartupConfig applicationStartupConfig
     {
         if (module is ISelfHostModule)
         {
-            this.Logger.LogError("Cannot load module: {module}. Self-Host modules can not be loaded in a cloud application.", module.Name);
+            this.Logger.LogError("Cannot load module: {Module}. Self-Host modules can not be loaded in a cloud application.", module.Name);
             return true;
         }
 
@@ -72,7 +72,7 @@ public class CloudApplication(IApplicationStartupConfig applicationStartupConfig
             var loadedCloudModule = this.LoadedModules.FirstOrDefault(m => m is ICloudModule);
             if (loadedCloudModule != null)
             {
-                this.Logger.LogError("Cannot load module: {module}. Only one cloud module can be loaded per application. Already loaded: {loadedModule}", module.Name, loadedCloudModule.Name);
+                this.Logger.LogError("Cannot load module: {Module}. Only one cloud module can be loaded per application. Already loaded: {LoadedModule}", module.Name, loadedCloudModule.Name);
                 return true;
             }
         }

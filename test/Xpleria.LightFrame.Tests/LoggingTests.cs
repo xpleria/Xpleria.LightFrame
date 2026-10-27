@@ -50,7 +50,7 @@ public sealed class LoggingTests
     public void AddLogging_WithLoggingSectionDefault_MovesTheFloor()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["Logging:LogLevel:Default"] = "Warning",
             })
@@ -74,7 +74,7 @@ public sealed class LoggingTests
     public void AddLogging_WithCategoryKey_RaisesOnlyThatCategory()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["Logging:LogLevel:Xpleria.Tests.Raised"] = "Trace",
             })

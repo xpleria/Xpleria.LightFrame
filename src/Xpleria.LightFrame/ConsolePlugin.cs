@@ -24,7 +24,7 @@ public abstract class ConsolePlugin : BaseElement, IPlugin
     /// <param name="pluginName">The name of the plugin.</param>
     /// <param name="applicationServiceProvider">The service provider of the application.</param>
     /// <param name="logger">The logging service.</param>
-    public ConsolePlugin(string pluginName, IServiceProvider applicationServiceProvider, ILogger<ConsolePlugin> logger)
+    protected ConsolePlugin(string pluginName, IServiceProvider applicationServiceProvider, ILogger<ConsolePlugin> logger)
         : base(pluginName, ComponentType.Plugin)
     {
         if (string.IsNullOrEmpty(pluginName))
@@ -70,7 +70,7 @@ public abstract class ConsolePlugin : BaseElement, IPlugin
     {
         if (!await this.OnDisableAsync(cancellationToken).ConfigureAwait(false))
         {
-            this.Logger.LogError("Plugin {plugin} could not be disabled successfully.", this.Name);
+            this.Logger.LogError("Plugin {Plugin} could not be disabled successfully.", this.Name);
             return false;
         }
 
@@ -83,7 +83,7 @@ public abstract class ConsolePlugin : BaseElement, IPlugin
     {
         if (!await this.OnEnableAsync(cancellationToken).ConfigureAwait(false))
         {
-            this.Logger.LogError("Plugin {plugin} could not be enabled successfully.", this.Name);
+            this.Logger.LogError("Plugin {Plugin} could not be enabled successfully.", this.Name);
             return false;
         }
 
@@ -92,14 +92,14 @@ public abstract class ConsolePlugin : BaseElement, IPlugin
     }
 
     /// <inheritdoc/>
-    public void SetServiceProvider(IServiceProvider moduleServiceProvider)
+    public void SetServiceProvider(IServiceProvider serviceProvider)
     {
         if (this.ServiceProvider is not null)
         {
             throw new InvalidOperationException("Module service provider has already been set.");
         }
 
-        this.ServiceProvider = moduleServiceProvider;
+        this.ServiceProvider = serviceProvider;
     }
 
     /// <inheritdoc/>
@@ -108,7 +108,7 @@ public abstract class ConsolePlugin : BaseElement, IPlugin
     /// <inheritdoc/>
     protected override void OnAlreadyInitialized()
     {
-        this.Logger.LogError("Plugin has already been initialized: {name}", this.Name);
+        this.Logger.LogError("Plugin has already been initialized: {Name}", this.Name);
     }
 
     /// <summary>
@@ -139,7 +139,7 @@ public abstract class ConsolePlugin : BaseElement, IPlugin
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace("Initialising Plugin: {name}", this.Name);
+            this.Logger.LogTrace("Initialising Plugin: {Name}", this.Name);
         }
 
         return Task.CompletedTask;

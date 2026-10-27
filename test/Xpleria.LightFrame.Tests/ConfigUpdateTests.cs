@@ -200,6 +200,7 @@ public sealed class ConfigUpdateTests : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // Best-effort temp-directory cleanup; a remaining file handle must not mask test results.
         }
 
         this.disposed = true;

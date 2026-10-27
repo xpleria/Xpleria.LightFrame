@@ -130,29 +130,7 @@ public sealed class ConfigLifecycleManager
                 return path;
             }
 
-            var repaired = false;
-            foreach (var owner in owners)
-            {
-                switch (InspectSection(document, owner))
-                {
-                    case SectionState.Absent:
-                        // New component / upgrade: the section is legitimately not written yet.
-                        // Defaults, no quarantine.
-                        WriteSection(document, owner);
-                        repaired = true;
-                        break;
-
-                    case SectionState.Unbindable:
-                        // Present but cannot bind: the only genuine corruption. Preserve the
-                        // original for manual recovery, then repair just this section.
-                        QuarantineCopy(path, owners[0].Format);
-                        WriteSection(document, owner);
-                        repaired = true;
-                        break;
-                }
-            }
-
-            if (repaired)
+            if (RepairOwnerSections(path, document, owners))
             {
                 WriteAtomicUnlocked(path, document);
             }
@@ -366,6 +344,33 @@ public sealed class ConfigLifecycleManager
         }
 
         return document;
+    }
+
+    private static bool RepairOwnerSections(string path, JsonObject document, IReadOnlyList<IComponentConfig> owners)
+    {
+        var repaired = false;
+        foreach (var owner in owners)
+        {
+            switch (InspectSection(document, owner))
+            {
+                case SectionState.Absent:
+                    // New component / upgrade: the section is legitimately not written yet.
+                    // Defaults, no quarantine.
+                    WriteSection(document, owner);
+                    repaired = true;
+                    break;
+
+                case SectionState.Unbindable:
+                    // Present but cannot bind: the only genuine corruption. Preserve the
+                    // original for manual recovery, then repair just this section.
+                    QuarantineCopy(path, owners[0].Format);
+                    WriteSection(document, owner);
+                    repaired = true;
+                    break;
+            }
+        }
+
+        return repaired;
     }
 
     private static void WriteDefaultsUnlocked(string path, IReadOnlyList<IComponentConfig> owners)

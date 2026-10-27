@@ -26,7 +26,7 @@ public sealed class LightFrameHostStartException : Exception
     {
         this.HostKind = "Unknown";
         this.Operation = "unknown operation";
-        this.Context = new ReadOnlyDictionary<string, string?>(new Dictionary<string, string?>());
+        this.Context = new ReadOnlyDictionary<string, string?>(new Dictionary<string, string?>(StringComparer.Ordinal));
     }
 
     /// <summary>Initializes an exception with the specified message.</summary>
@@ -36,7 +36,7 @@ public sealed class LightFrameHostStartException : Exception
     {
         this.HostKind = "Unknown";
         this.Operation = "unknown operation";
-        this.Context = new ReadOnlyDictionary<string, string?>(new Dictionary<string, string?>());
+        this.Context = new ReadOnlyDictionary<string, string?>(new Dictionary<string, string?>(StringComparer.Ordinal));
     }
 
     /// <summary>Initializes an exception with the specified message and inner exception.</summary>
@@ -47,7 +47,7 @@ public sealed class LightFrameHostStartException : Exception
     {
         this.HostKind = "Unknown";
         this.Operation = "unknown operation";
-        this.Context = new ReadOnlyDictionary<string, string?>(new Dictionary<string, string?>());
+        this.Context = new ReadOnlyDictionary<string, string?>(new Dictionary<string, string?>(StringComparer.Ordinal));
     }
 
     /// <summary>

@@ -18,5 +18,5 @@ public class ConfigStore : IConfigStore
     /// Gets the list of config of application, modules and plugins.
     /// </summary>
     [JsonProperty(ItemConverterType = typeof(JsonConfigConverter))]
-    public IDictionary<string, IJsonConfig> List { get; } = new Dictionary<string, IJsonConfig>();
+    public IDictionary<string, IJsonConfig> List { get; } = new Dictionary<string, IJsonConfig>(StringComparer.Ordinal);
 }

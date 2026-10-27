@@ -223,7 +223,7 @@ public sealed class ObservabilityTests
     public void AddLightFrameObservability_BindsTheOtlpExporterFromConfiguration()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["Observability:Otlp:Endpoint"] = "http://collector.example:4317",
                 ["Observability:Otlp:Protocol"] = "HttpProtobuf",
@@ -254,7 +254,7 @@ public sealed class ObservabilityTests
     public void AddLightFrameObservability_ExporterDisabled_LeavesTheEndpointAtItsDefault()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["Observability:Otlp:Enabled"] = "false",
                 ["Observability:Otlp:Endpoint"] = "http://collector.example:4317",
@@ -300,7 +300,7 @@ public sealed class ObservabilityTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             // No collector in the test: register everything except the OTLP exporter.
             ["Observability:Otlp:Enabled"] = "false",
@@ -354,27 +354,31 @@ public sealed class ObservabilityTests
         // production activity names would put spans into any other test's process-wide collector.
         using (LightFrameDiagnostics.Hosting.StartActivity("contract.hosting"))
         {
+            // Starting and disposing this activity is the source-name contract under test.
         }
 
         using (LightFrameDiagnostics.Logging.StartActivity("contract.logging"))
         {
+            // Starting and disposing this activity is the source-name contract under test.
         }
 
         using (LightFrameConfigurationDiagnostics.Configuration.StartActivity("contract.configuration"))
         {
+            // Starting and disposing this activity is the source-name contract under test.
         }
 
         using (LightFrameWebDiagnostics.Web.StartActivity("contract.web"))
         {
+            // Starting and disposing this activity is the source-name contract under test.
         }
 
         // A snapshot: this provider records every activity on the framework sources, including other
         // tests' on other threads.
         var seen = spans.ToArray();
-        Assert.Contains("contract.hosting", seen);
-        Assert.Contains("contract.logging", seen);
-        Assert.Contains("contract.configuration", seen);
-        Assert.Contains("contract.web", seen);
+        Assert.Contains("contract.hosting", seen, StringComparer.Ordinal);
+        Assert.Contains("contract.logging", seen, StringComparer.Ordinal);
+        Assert.Contains("contract.configuration", seen, StringComparer.Ordinal);
+        Assert.Contains("contract.web", seen, StringComparer.Ordinal);
     }
 
     /// <summary>

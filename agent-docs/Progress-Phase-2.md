@@ -135,3 +135,167 @@ P3 (Module lifecycle & DI discovery) consumes `IAssemblySource` (P0), `ILightFra
 and the load moment (P2): scanner reads folders from the seam, per-module providers preserved,
 Scrutor populates, plugin ALC, `AppDomain.AssemblyResolve` hooks dropped (the spine and
 `CloudService` still register them), `~/.nuget/packages` probe dropped.
+
+## Later warning-cleanup follow-up (2026-10-27)
+
+The S1699 constructor-call suppression recorded above was later removed. `SelfHostApplication.ConfigureSettings` now runs once at the start of `ConfigureApp`, after derived construction and before pipeline setup. The default `SelfHostSettings` is initialized without calling its virtual setter. Constructor/resource initialization for `WebSettings.WebRootNamespace`, `BaseElement.Name`, and `JsonConfig.Schema` now writes base backing state directly while retaining the public virtual property surfaces. Derived setter overrides no longer intercept base-constructor/resource initialization; record this behavior change in pre-stable release materials.
+
+The regression tests in `test/Xpleria.LightFrame.Tests/ConstructorVirtualDispatchTests.cs` verify these paths; all 12 focused test executions passed across net8.0 and net10.0. The cleared Release scan reports MA0056=0. This follow-up does not rewrite the historical P2 baseline above.
+
+## Later warning-cleanup follow-up — group 53 (2026-10-27)
+
+Group 53 removes the four remaining S2326 findings from the core and Topshelf application-specific `ServiceFactory` overloads. The unused `TApplicationDevConfig` parameter was removed; because `Run<TService>` and `RunAsync<TService>` already exist, the application-specific entry points are now named `RunApplication<TApplication>` and `RunApplicationAsync<TApplication>`. This is a pre-stable source-compatibility change; no packages have been published. The API-shape tests pin the one-parameter methods and absence of the old two-parameter overloads in both the core and Topshelf factories; the test project references Topshelf for this reflection check.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports S2326=0 and 89 unique warning locations (S1133=4, S6678=85). Group 50's re-review passed. Group 51's narrowly scoped re-review passed, confirming the comments are behavior-neutral; the earlier needs_changes result was only cumulative-diff scope. Group 53's initial review passed; its Topshelf-coverage suggestion is implemented, and the expanded group review also passed with no blocking issues.
+
+## Later warning-cleanup follow-up — group 54 (2026-10-27)
+
+Group 54 resolves two suppressed S6678 findings in `LegacyConfigMigrator`: log-template placeholders changed from `{key}`, `{relativePath}`, and `{section}` to PascalCase. Rendered messages are unchanged, but structured logging property keys are now `Key`, `RelativePath`, and `Section`; downstream structured-log consumers can observe that casing change. No in-repo tests or docs reference the prior keys; no package has been published. The S6678 suppression remains until the other findings are addressed.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 87 unique warning locations (S1133=4, S6678=83), down two S6678 locations. Group 54's independent review passed with no issues and no edits.
+
+## Later warning-cleanup follow-up — group 55 (2026-10-27)
+
+Group 55 fixes two suppressed S6678 findings in `CloudApplication.CheckModuleForConflicts`: `{module}` became `{Module}`, and `{loadedModule}` became `{LoadedModule}`. Rendered messages are unchanged; structured property keys change case. The developer and agent best-practices examples now use PascalCase structured placeholders. S6678 remains suppressed until the remaining findings are handled.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 85 unique warning locations (S1133=4, S6678=81), down two S6678 locations. The agent best-practices JSON validates and `git diff --check` is clean. Group 55's independent review passed; the structured property-key casing change is documented and no edits were requested.
+
+## Later warning-cleanup follow-up — group 56 (2026-10-27)
+
+Group 56 resolves three suppressed S6678 findings in the SelfHost logging paths. `SelfHostApplication` placeholders changed `{assembly}`→`{Assembly}` and `{webRootNamespace}`→`{WebRootNamespace}`; `SelfHostModule<TComponent,TPlugin>` changed `{module}`→`{Module}` and `{url}`→`{Url}`. Rendered messages are unchanged; structured property keys change case. The cleared scan has no remaining S6678 findings in either changed source file; the global suppression remains pending the other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 82 unique warning locations (S1133=4, S6678=78), down three S6678 locations. Group 56's independent review passed with no issues; the structured-property casing impact is recorded.
+
+## Later warning-cleanup follow-up — group 57 (2026-10-27)
+
+Group 57 resolves two suppressed S6678 findings in `ConsoleComponent` by changing `{name}` to `{Name}` in the already-initialized error and initialization trace templates. Rendered messages are unchanged; the structured property key changes case. No in-repo tests reference those message strings; the S6678 suppression remains pending the other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 80 unique warning locations (S1133=4, S6678=76), down two S6678 locations. No S6678 remains in `ConsoleComponent.cs`. Group 57's scoped independent review passed. The reviewer noted an unrelated constructor-accessibility hunk in the cumulative staged file; it is outside group57.
+
+## Later warning-cleanup follow-up — group 58 (2026-10-27)
+
+Group 58 resolves two suppressed S6678 findings in `SettingsHub` by changing `{userSettingsFullyQualifiedName}` to `{UserSettingsFullyQualifiedName}` and `{error}` to `{Error}` in the settings-update error templates. Rendered messages are unchanged; structured property keys change case. No in-repo tests reference these messages, and the cleared scan has no S6678 remaining in `SettingsHub.cs`. The S6678 suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 78 unique warning locations (S1133=4, S6678=74), down two S6678 locations. Group 58's scoped independent review passed; no edits were requested.
+
+## Later warning-cleanup follow-up — group 59 (2026-10-27)
+
+Group 59 resolves two suppressed S6678 findings in `WebApplication` by changing `{moduleFullName}` to `{ModuleFullName}`, `{conflictingModuleFullName}` to `{ConflictingModuleFullName}`, and `{message}` to `{Message}` in two log templates. Rendered messages are unchanged; structured property keys change case. The cleared scan has no S6678 remaining in `WebApplication.cs`; downstream structured-log consumers expecting the old lowercase property keys may need adjustment. The global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 76 unique warning locations (S1133=4, S6678=72), down two S6678 locations. Group 59's scoped independent review passed; the downstream structured-log property-key compatibility consideration is recorded.
+
+## Later warning-cleanup follow-up — group 60 (2026-10-27)
+
+Group 60 resolves two suppressed S6678 findings in `BaseModule` by changing `{name}` to `{Name}` and `{module}` to `{Module}` in initialization and service-configuration log templates. Rendered messages are unchanged; structured property keys change case, so downstream consumers matching them case-sensitively may need adjustment. The cleared scan has no S6678 remaining in `BaseModule.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 74 unique warning locations (S1133=4, S6678=70), down two S6678 locations. Group 60's scoped independent review passed; downstream case-sensitive structured-log consumers may need to account for the key casing changes.
+
+## Later warning-cleanup follow-up — group 61 (2026-10-27)
+
+Group 61 resolves six suppressed S6678 findings in `LogHub`: each of its severity-specific methods now uses the PascalCase `{Message}` placeholder instead of `{message}`. The logger argument and rendered text are unchanged; the structured property key changes case, so downstream consumers matching that key case-sensitively may need adjustment. The cleared scan has no S6678 remaining in `LogHub.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 68 unique warning locations (S1133=4, S6678=64), down six S6678 locations. Group 61's scoped independent review passed; the case-sensitive structured-key compatibility impact is recorded.
+
+## Later warning-cleanup follow-up — group 62 (2026-10-27)
+
+Group 62 resolves two suppressed S6678 findings in `WebModule<TComponent,TPlugin>`: `{module}`→`{Module}`, and `{pluginFullName}` / `{conflictingPluginFullName}`→`{PluginFullName}` / `{ConflictingPluginFullName}`. Logger arguments and rendered text are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan has no S6678 remaining in `WebModule`2.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 66 unique warning locations (S1133=4, S6678=62), down two S6678 locations. Group 62's scoped independent review passed; downstream case-sensitive structured-log consumers may need to update their property-key matches.
+
+## Later warning-cleanup follow-up — group 63 (2026-10-27)
+
+Group 63 resolves two suppressed S6678 findings in `ConstantsInitializer` by changing `{file}` to `{File}` and `{message}` to `{Message}` in the constants-file error logs. Rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan has no S6678 remaining in `ConstantsInitializer.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 64 unique warning locations (S1133=4, S6678=60), down two S6678 locations. Group 63's scoped independent review passed; the downstream structured-property key casing impact is documented.
+
+## Later warning-cleanup follow-up — group 64 (2026-10-27)
+
+Group 64 resolves two suppressed S6678 findings in `InstanceLock` by changing `{instance}`→`{Instance}`, `{lockPath}`→`{LockPath}`, and `{message}`→`{Message}` in lock-acquisition error logs. Rendered messages and argument ordering are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. No test source references these log messages. The cleared scan has no S6678 remaining in `InstanceLock.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 62 unique warning locations (S1133=4, S6678=58), down two S6678 locations. Group 64's scoped independent review passed; downstream case-sensitive structured-log consumers may need to account for the renamed keys.
+
+## Later warning-cleanup follow-up — group 65 (2026-10-27)
+
+Group 65 resolves four suppressed S6678 findings in `ConsolePlugin`: `{plugin}`→`{Plugin}` in enable/disable failure logs and `{name}`→`{Name}` in initialization logs. Rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan has no S6678 remaining in `ConsolePlugin.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 58 unique warning locations (S1133=4, S6678=54), down four S6678 locations. Group 65's scoped independent review passed; the structured-property key casing impact is documented.
+
+## Later warning-cleanup follow-up — group 66 (2026-10-27)
+
+Group 66 resolves three suppressed S6678 findings in `DefaultConfiguration`: `{message}`→`{Message}` for command-line parsing errors; `{assembly}`→`{Assembly}` plus `{message}`→`{Message}` for skipped assemblies; and `{type}`→`{Type}` plus `{message}`→`{Message}` for skipped component configs. Rendered messages and arguments are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan has no S6678 remaining in `DefaultConfiguration.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 55 unique warning locations (S1133=4, S6678=51), down three S6678 locations. Group 66's scoped independent review passed for the S6678 changes. The reviewer also noted the cumulative `cmdLineDict` `StringComparer.Ordinal` hunk; that is a prior group45 change already reviewed separately.
+
+## Later warning-cleanup follow-up — group 67 (2026-10-27)
+
+Group 67 resolves seven suppressed S6678 findings in `GenericService<TApplication>`: six `{message}` placeholders changed to `{Message}`, and `{minWorker}` changed to `{MinWorker}`. Logger arguments and rendered text are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan has no S6678 remaining in `GenericService`1.cs`; the global suppression remains pending other findings.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 48 unique warning locations (S1133=4, S6678=44), down seven S6678 locations. Group 67's scoped independent review passed; the structured-property casing impact is documented.
+
+## Later warning-cleanup follow-up — group 68 (2026-10-27)
+
+Group 68 resolves five suppressed S6678 findings in the first half of `BaseModule<TComponent>`'s lifecycle logging. `{name}`→`{Name}`, `{message}`→`{Message}`, and `{count}`→`{Count}` across shutdown, configuration, initialization, and loaded-component-count messages. Rendered messages and arguments are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. Five other S6678 findings remain later in `BaseModule`1.cs` and are not part of this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 43 unique warning locations (S1133=4, S6678=39), down five S6678 locations. Group 68's scoped independent review passed; downstream consumers of the structured keys may need to update case-sensitive matches.
+
+## Later warning-cleanup follow-up — group 69 (2026-10-27)
+
+Group 69 resolves the five remaining suppressed S6678 findings in `BaseModule<TComponent>`: `{name}`→`{Name}` in component-loading, setup, and service-provider trace logs; `{name}` / `{message}`→`{Name}` / `{Message}` in component setup and service-provider error logs. Rendered messages and arguments are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan now has no S6678 remaining in `BaseModule`1.cs`.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 38 unique warning locations (S1133=4, S6678=34), down five S6678 locations. Group 69's scoped independent review passed; the structured-property casing impact is documented.
+
+## Later warning-cleanup follow-up — group 70 (2026-10-27)
+
+Group 70 resolves five suppressed S6678 findings in the first half of `BaseModule<TComponent,TPlugin>`'s plugin lifecycle logs: `{plugin}`→`{Plugin}`, `{name}`→`{Name}`, and `{message}`→`{Message}` across disable, configuration, and initialization. Logger arguments and rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. Six other S6678 findings remain later in `BaseModule`2.cs` and are not part of this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 33 unique warning locations (S1133=4, S6678=29), down five S6678 locations. Group 70's scoped independent review passed; the structured-property casing impact is documented.
+
+## Later warning-cleanup follow-up — group 71 (2026-10-27)
+
+Group 71 resolves the six remaining suppressed S6678 findings in `BaseModule<TComponent,TPlugin>`: `{name}`→`{Name}` and `{message}`→`{Message}` in plugin initialization, setup, loading, and service-provider logs. Logger arguments and rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared scan now has no S6678 remaining in `BaseModule`2.cs`.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 27 unique warning locations (S1133=4, S6678=23), down six S6678 locations. Group 71's scoped independent review passed; the structured-property casing impact is documented.
+
+## Later warning-cleanup follow-up — group 72 (2026-10-27)
+
+Group 72 resolves five suppressed S6678 findings in `BaseApplication.cs`: the component-schema error log and all four `NotifyAsync` severity branches change `{message}`→`{Message}`. Logger arguments and rendered text are unchanged; the structured property key changes case, so downstream case-sensitive consumers may need adjustment. Eighteen other S6678 findings remain in the file and are outside this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 22 unique warning locations (S1133=4, S6678=18), down five S6678 locations. Group 72's scoped independent review passed; the structured-property casing impact is documented.
+
+## Later warning-cleanup follow-up — group 73 (2026-10-27)
+
+Group 73 resolves six suppressed S6678 findings in `BaseApplication.UpdateConfigFileAsync`: all six `{fileName}` placeholders become `{FileName}` in config-file update, access, path-validation, and serialization-error logs. Logger arguments and rendered messages are unchanged; the structured property key changes case, so downstream case-sensitive consumers may need adjustment. Twelve other S6678 findings remain in `BaseApplication.cs` outside this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 16 unique warning locations (S1133=4, S6678=12), down six S6678 locations. Group 73's scoped independent review passed; downstream consumers using case-sensitive `fileName` property matches may need to update them.
+
+## Later warning-cleanup follow-up — group 74 (2026-10-27)
+
+Group 74 resolves three suppressed S6678 findings in `BaseApplication.InitModulesAsync`: `{module}`→`{Module}` in module initialization and conflict logs, and `{message}`→`{Message}` in the module initialization error log. Logger arguments and rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. Nine other S6678 findings remain in `BaseApplication.cs` outside this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 13 unique warning locations (S1133=4, S6678=9), down three S6678 locations. Group 74's scoped independent review passed; downstream case-sensitive log queries may need to account for the changed structured keys.
+
+## Later warning-cleanup follow-up — group 75 (2026-10-27)
+
+Group 75 resolves three suppressed S6678 findings in the `BaseApplication` scan/startup logs: `{count}`→`{Count}` for scanned module and plugin totals, and `{instance}`→`{Instance}` for the application instance. Logger arguments and rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. Six other S6678 findings remain in `BaseApplication.cs` outside this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 10 unique warning locations (S1133=4, S6678=6), down three S6678 locations. Group 75's scoped independent review passed; structured-property casing impacts are documented.
+
+## Later warning-cleanup follow-up — group 76 (2026-10-27)
+
+Group 76 resolves two suppressed S6678 findings in `BaseApplication.ReadConfigStoreAsync`: `{fileName}`→`{FileName}` in the trace messages for a missing config file and an empty config file. Logger arguments and rendered messages are unchanged; the structured property key changes case, so downstream case-sensitive consumers may need adjustment. Four other S6678 findings remain in `BaseApplication.cs` outside this group.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 8 unique warning locations (S1133=4, S6678=4), down two S6678 locations. Group 76's scoped independent review passed; downstream case-sensitive consumers may need to update the structured property key.
+
+## Later warning-cleanup follow-up — group 77 (2026-10-27)
+
+Group 77 resolves the four remaining suppressed S6678 findings in `BaseApplication.cs`: module shutdown `{name}`/`{message}`→`{Name}`/`{Message}`, application initialization `{message}`→`{Message}`, and the two config-store subscriber exception templates `{message}`→`{Message}`. Logger arguments and rendered messages are unchanged; structured property keys change case, so downstream case-sensitive consumers may need adjustment. The cleared full-solution scan now has S6678=0.
+
+Debug and Release rebuilds succeeded with 0 errors and 8 existing S1133 warnings; both full test runs passed 269/269 across net8.0 and net10.0. The cleared Release scan reports 4 unique warning locations (S1133=4, S6678=0), down four S6678 locations. Group 77's scoped independent review passed; downstream consumers may need to account for changed `Name`/`Message` property-key casing.
+
+## Remaining active warnings — S1133 (2026-10-27)
+
+The suppression-cleared full-solution scan after group77 has S6678=0 and four unique S1133 locations: `LightFrameLogging.Configure` (`LightFrameLogging.cs:31`), `DefaultConfiguration.AddApplication<TApplication>` (`DefaultConfiguration.cs:37`), and the two Topshelf `ServiceFactory` classes (`Xpleria.LightFrame.Topshelf/ServiceFactory.cs:29`, `Xpleria.LightFrame.SelfHost.Topshelf/ServiceFactory.cs:19`). Every S1133 is on an intentional `[Obsolete]` marker whose message names a next-major removal. The logging property remains read by production bootstrapping code; the DI shim is a public API cited in docs; the Topshelf classes are functional entry points still tested/documented. Stripping the attributes would hide deprecation guidance, while deleting the APIs/packages now changes the supported source/hosting surface. No source removal or S1133 suppression was made. Owner direction to advance the removals was requested but not received; recommendation (not an owner decision) is to retain these explicit warnings until the planned major-version removals. The remaining warning-cleanup work is therefore a release/API decision, not an untried analyzer fix.
+
+## Final warning-policy follow-up (2026-10-27)
+
+After the group77 suppression-cleared scan reported no analyzer diagnostics for the nine IDs then present in the custom project-wide `NoWarn` list, that list was removed from `Directory.Build.targets`: MA0002, MA0011, MA0056, MA0074, S108, S1854, S2326, S6580, and S6678. `WarningsNotAsErrors` now contains only S1133. Standard Debug and Release rebuilds after the removal both succeeded with 0 errors and 8 S1133 warning instances (four unique locations per TFM); both full test runs passed 269/269. A fresh NoWarn-cleared Release scan matches the standard build: S1133=4 unique locations, S6678=0. Narrow, purpose-specific source pragmas remain where documented; no custom project-wide analyzer `NoWarn` IDs remain. The four S1133 warnings are still an owner-level next-major API-removal decision.

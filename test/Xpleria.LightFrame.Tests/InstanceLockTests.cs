@@ -112,6 +112,7 @@ public sealed class InstanceLockTests : IDisposable
             }
             catch (IOException)
             {
+                // Best-effort lock-directory cleanup; a lingering handle must not mask test results.
             }
         }
 

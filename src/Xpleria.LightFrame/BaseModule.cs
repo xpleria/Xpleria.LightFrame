@@ -24,7 +24,7 @@ public abstract class BaseModule : BaseFirstClassElement, IModule
     /// <param name="moduleName">The name of the module.</param>
     /// <param name="logger">The logging service.</param>
     /// <param name="applicationServiceProvider">The application's IServiceProvider.</param>
-    public BaseModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<BaseModule> logger)
+    protected BaseModule(string moduleName, IServiceProvider applicationServiceProvider, ILogger<BaseModule> logger)
         : base(moduleName, ComponentType.Module)
     {
         if (string.IsNullOrEmpty(moduleName))
@@ -57,7 +57,7 @@ public abstract class BaseModule : BaseFirstClassElement, IModule
     /// <inheritdoc/>
     protected override void OnAlreadyInitialized()
     {
-        this.Logger.LogError("Module has already been initialized: {name}", this.Name);
+        this.Logger.LogError("Module has already been initialized: {Name}", this.Name);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public abstract class BaseModule : BaseFirstClassElement, IModule
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Configuring services for Module: {module}", this.Name);
+            this.Logger.LogTrace(" -- Configuring services for Module: {Module}", this.Name);
         }
 
         services.AddSingleton(this.ApplicationContext);

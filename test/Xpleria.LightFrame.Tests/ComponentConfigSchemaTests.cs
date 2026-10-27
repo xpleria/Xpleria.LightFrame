@@ -76,7 +76,7 @@ public sealed class ComponentConfigSchemaTests
     [Fact]
     public void SettingsHub_GetSchemaList_MergesLegacyAndComponentSchemas()
     {
-        var legacySchemas = new Dictionary<string, string>
+        var legacySchemas = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["legacy.settings"] = "{\"type\":\"object\"}",
         };
@@ -90,7 +90,7 @@ public sealed class ComponentConfigSchemaTests
         var schemas = hub.GetSchemaList();
 
         Assert.Equal(legacySchemas["legacy.settings"], schemas["legacy.settings"]);
-        Assert.Contains(typeof(ProbeSettings).FullName!, schemas.Keys);
+        Assert.Contains(typeof(ProbeSettings).FullName!, schemas.Keys, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -108,6 +108,6 @@ public sealed class ComponentConfigSchemaTests
 
         var schemas = hub.GetSchemaList();
 
-        Assert.DoesNotContain(typeof(ProbeSettings).FullName!, schemas.Keys);
+        Assert.DoesNotContain(typeof(ProbeSettings).FullName!, schemas.Keys, StringComparer.Ordinal);
     }
 }

@@ -50,7 +50,7 @@ public sealed class SettingsBroadcastTests
     public async Task AChangedSection_IsBroadcastToEveryClient_WithTheSettingsKey()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["ProbeSettings:Theme"] = "Dark",
             })
@@ -90,7 +90,7 @@ public sealed class SettingsBroadcastTests
     public async Task AfterTheHostStops_ChangesAreNoLongerBroadcast()
     {
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["ProbeSettings:Theme"] = "Dark",
             })

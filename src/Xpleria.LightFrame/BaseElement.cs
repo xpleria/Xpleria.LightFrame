@@ -17,6 +17,8 @@ using Xpleria.LightFrame.Enums;
 /// </summary>
 public abstract class BaseElement : IElement
 {
+    private string name = string.Empty;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="BaseElement"/> class.
     /// </summary>
@@ -29,7 +31,7 @@ public abstract class BaseElement : IElement
             throw new ArgumentException("Element name cannot be null or empty.", nameof(name));
         }
 
-        this.Name = name;
+        this.name = name;
         this.ComponentType = componentType;
     }
 
@@ -42,8 +44,14 @@ public abstract class BaseElement : IElement
     /// <inheritdoc/>
     public virtual string? Icon { get; set; } = string.Empty;
 
+#pragma warning disable S2292 // The backing field allows constructor initialization without virtual setter dispatch.
     /// <inheritdoc/>
-    public virtual string Name { get; protected set; }
+    public virtual string Name
+    {
+        get => this.name;
+        protected set => this.name = value;
+    }
+#pragma warning restore S2292
 
     /// <summary>
     /// Gets or sets a value indicating whether the element has been initialized.

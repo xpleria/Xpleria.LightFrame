@@ -68,7 +68,7 @@ public class WebApplication(IApplicationStartupConfig applicationStartupConfig, 
             var conflicted = selfHostModule.SelfHostSettings?.Url?.Equals(m.SelfHostSettings?.Url) == true;
             if (conflicted)
             {
-                this.Logger.LogError(" xx Cannot load '{moduleFullName}'. The URL for the module is conflicting with '{conflictingModuleFullName}'.", module.GetType().FullName, m.GetType().FullName);
+                this.Logger.LogError(" xx Cannot load '{ModuleFullName}'. The URL for the module is conflicting with '{ConflictingModuleFullName}'.", module.GetType().FullName, m.GetType().FullName);
             }
 
             return conflicted;
@@ -97,7 +97,7 @@ public class WebApplication(IApplicationStartupConfig applicationStartupConfig, 
         }
         catch (Exception e)
         {
-            this.Logger.LogError(e, "Please check if framework hubs were added to the service collection: {message}", e.Message);
+            this.Logger.LogError(e, "Please check if framework hubs were added to the service collection: {Message}", e.Message);
         }
     }
 }

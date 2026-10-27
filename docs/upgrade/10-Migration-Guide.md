@@ -1,5 +1,7 @@
 # Level 10 — Migration Guide
 
+> **Warning-policy status note (2026-10-27):** The seven visible `WarningsNotAsErrors` IDs and 37 `NoWarn` IDs referenced in the Phase 0 implementation note and migration checklist are the original analyzer-policy baseline, not current policy. On `feature/modernization` after warning-cleanup group 78, no custom project-level analyzer `NoWarn` IDs remain and only S1133 is listed in `WarningsNotAsErrors`. This guide retains the original migration plan/checklists; for current results see the [warning-policy recheck](../../agent-docs/modernization-audit/recheck-2026-10-27.md).
+
 Ordered, phase-by-phase migration from the current codebase to the state described in Levels 0–9.
 This guide is **self-consistent** (the previous version contradicted itself — e.g. "remove
 net10.0" then "fix net9.0→9.x", and both kept and abolished `Constants`). Here every phase has one

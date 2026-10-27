@@ -107,7 +107,7 @@ public sealed class ModuleScannerTests : IDisposable
         DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert
-        Assert.Contains(pluginDll, source.AttemptedPaths);
+        Assert.Contains(pluginDll, source.AttemptedPaths, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -137,8 +137,8 @@ public sealed class ModuleScannerTests : IDisposable
         DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert: both the module folder and its plugin subfolder were scanned.
-        Assert.Contains(alphaDll, source.AttemptedPaths);
-        Assert.Contains(widgetDll, source.AttemptedPaths);
+        Assert.Contains(alphaDll, source.AttemptedPaths, StringComparer.Ordinal);
+        Assert.Contains(widgetDll, source.AttemptedPaths, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -169,7 +169,7 @@ public sealed class ModuleScannerTests : IDisposable
         DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot));
 
         // Assert
-        Assert.Contains(alphaDll, source.AttemptedPaths);
+        Assert.Contains(alphaDll, source.AttemptedPaths, StringComparer.Ordinal);
         Assert.Contains(services, d => d.ServiceType == typeof(IModule) && d.ImplementationType == typeof(ProbeModule));
         Assert.Contains(services, d => d.ServiceType == typeof(IComponent) && d.ImplementationType == typeof(ProbeComponent));
         Assert.Contains(services, d => d.ServiceType == typeof(IPlugin) && d.ImplementationType == typeof(ProbePlugin));
@@ -252,7 +252,7 @@ public sealed class ModuleScannerTests : IDisposable
 
         // Assert: the broken assembly was attempted (not hidden from the scan) and did not abort
         // anything — the good sibling's types still registered.
-        Assert.Contains(alphaDll, source.AttemptedPaths);
+        Assert.Contains(alphaDll, source.AttemptedPaths, StringComparer.Ordinal);
         Assert.Contains(services, d => d.ServiceType == typeof(IModule) && d.ImplementationType == typeof(ProbeModule));
     }
 
@@ -411,7 +411,7 @@ public sealed class ModuleScannerTests : IDisposable
     private static IConfiguration CreateConfiguration(string modulesRoot)
     {
         return new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["LightFrame:ModulesFolderPath"] = modulesRoot,
                 ["LightFrame:PluginsFolderPath"] = Path.Combine(modulesRoot, "Plugins"),
@@ -481,6 +481,7 @@ public sealed class ModuleScannerTests : IDisposable
             }
             catch (IOException)
             {
+                // A load context may still hold a copied assembly open; leave this cleanup best-effort.
             }
         }
 
