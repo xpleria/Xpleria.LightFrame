@@ -211,7 +211,7 @@ public static class ComponentConfigBinder
         var method = typeof(OptionsConfigurationServiceCollectionExtensions)
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Single(static m =>
-                m.Name == nameof(OptionsConfigurationServiceCollectionExtensions.Configure)
+                string.Equals(m.Name, nameof(OptionsConfigurationServiceCollectionExtensions.Configure), StringComparison.Ordinal)
                 && m.IsGenericMethodDefinition
                 && m.GetParameters() is [{ ParameterType: var serviceParameter }, { ParameterType: var configurationParameter }]
                 && serviceParameter == typeof(IServiceCollection)

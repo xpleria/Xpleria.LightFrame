@@ -150,7 +150,11 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
         try
         {
-            this.cancellationTokenSource?.Cancel();
+            if (this.cancellationTokenSource is not null)
+            {
+                await this.cancellationTokenSource.CancelAsync().ConfigureAwait(false);
+            }
+
             this.FireStoppedEvent();
 
             if (this.host is not null)
@@ -304,7 +308,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
         // Load moment, after Build() and before start: the application scans its elements and
         // walks their LoadAsync (single-flight — modules also self-load inside InitAsync, so both
         // orders are safe and nothing loads twice).
-        await this.Application.LoadAsync().ConfigureAwait(false);
+        await this.Application.LoadAsync(this.applicationStartupConfig?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
 
         return this.serviceProvider;
     }
@@ -359,6 +363,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
             if (e is ReflectionTypeLoadException loadExcption)
             {
+                #pragma warning disable S3267 // This loop logs each loader exception; it does not filter, select, or aggregate items.
                 foreach (var loaderException in loadExcption.LoaderExceptions ?? [])
                 {
                     if (this.Logger.IsEnabled(LogLevel.Error))
@@ -366,6 +371,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                         this.Logger.LogError(loaderException, "{message}", loaderException?.Message ?? "Unknown loader exception.");
                     }
                 }
+                #pragma warning restore S3267
             }
 
             this.Logger.LogError("Press any key to exit...");
@@ -400,12 +406,9 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     {
         ThreadPool.GetMinThreads(out var minWorker, out var minIOC);
 
-        if (ThreadPool.SetMinThreads(25, minIOC))
+        if (ThreadPool.SetMinThreads(25, minIOC) && this.Logger.IsEnabled(LogLevel.Trace))
         {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("\n\nChanged minimum worker threads from {minWorker} to 25\n", minWorker);
-            }
+            this.Logger.LogTrace("\n\nChanged minimum worker threads from {minWorker} to 25\n", minWorker);
         }
 
         this.cancellationTokenSource = new CancellationTokenSource();
@@ -484,7 +487,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
 
                         throw;
                     }
-                });
+                }, CancellationToken.None);
         }
     }
 }

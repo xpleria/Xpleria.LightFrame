@@ -19,7 +19,7 @@ public class UtcDateTimeConverter : JsonConverter<DateTime>
     /// <inheritdoc/>
     public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (DateTime.TryParse(reader.GetString() ?? string.Empty, out var dateTime))
+        if (DateTime.TryParse(reader.GetString() ?? string.Empty, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var dateTime))
         {
             return dateTime;
         }

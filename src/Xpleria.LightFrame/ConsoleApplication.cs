@@ -17,6 +17,6 @@ using Xpleria.LightFrame.Service;
 /// </remarks>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public class ConsoleApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(applicationStartupConfig, logger)
+public class ConsoleApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<ConsoleApplication> logger) : BaseApplication(applicationStartupConfig, logger)
 {
 }

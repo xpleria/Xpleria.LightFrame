@@ -116,7 +116,7 @@ public sealed class ConfigLifecycleManager
         {
             if (!File.Exists(path))
             {
-                this.WriteDefaultsUnlocked(path, owners);
+                WriteDefaultsUnlocked(path, owners);
                 return path;
             }
 
@@ -126,7 +126,7 @@ public sealed class ConfigLifecycleManager
                 // The whole file is unreadable as a config document: quarantine everything, then
                 // regenerate every owner's section.
                 Quarantine(path, owners[0].Format);
-                this.WriteDefaultsUnlocked(path, owners);
+                WriteDefaultsUnlocked(path, owners);
                 return path;
             }
 
@@ -203,7 +203,7 @@ public sealed class ConfigLifecycleManager
         gate.Wait();
         try
         {
-            var document = this.ReadOrCreateDefaultsUnlocked(path, [owner]);
+            var document = ReadOrCreateDefaultsUnlocked(path, [owner]);
             if (document is null)
             {
                 return ConfigUpdateResult.Fail($"The config file '{path}' could not be read as a JSON document.");
@@ -328,20 +328,20 @@ public sealed class ConfigLifecycleManager
     /// <param name="path">The absolute file path.</param>
     /// <param name="owners">The owners whose defaults to write.</param>
     /// <returns>The parsed document.</returns>
-    private JsonObject ReadOrCreateDefaultsUnlocked(string path, IReadOnlyList<IComponentConfig> owners)
+    private static JsonObject ReadOrCreateDefaultsUnlocked(string path, IReadOnlyList<IComponentConfig> owners)
     {
         if (!File.Exists(path))
         {
-            this.WriteDefaultsUnlocked(path, owners);
-            return this.ReadDocumentOrEmpty(path, owners);
+            WriteDefaultsUnlocked(path, owners);
+            return ReadDocumentOrEmpty(path, owners);
         }
 
         var document = TryParse(path);
         if (document is null)
         {
             Quarantine(path, owners[0].Format);
-            this.WriteDefaultsUnlocked(path, owners);
-            return this.ReadDocumentOrEmpty(path, owners);
+            WriteDefaultsUnlocked(path, owners);
+            return ReadDocumentOrEmpty(path, owners);
         }
 
         return document;
@@ -351,7 +351,7 @@ public sealed class ConfigLifecycleManager
     /// Reads back the document after a default write; falls back to a freshly built in-memory
     /// document if the read fails.
     /// </summary>
-    private JsonObject ReadDocumentOrEmpty(string path, IReadOnlyList<IComponentConfig> owners)
+    private static JsonObject ReadDocumentOrEmpty(string path, IReadOnlyList<IComponentConfig> owners)
     {
         var document = TryParse(path);
         if (document is not null)
@@ -368,7 +368,7 @@ public sealed class ConfigLifecycleManager
         return document;
     }
 
-    private void WriteDefaultsUnlocked(string path, IReadOnlyList<IComponentConfig> owners)
+    private static void WriteDefaultsUnlocked(string path, IReadOnlyList<IComponentConfig> owners)
     {
         var document = new JsonObject();
         foreach (var owner in owners)

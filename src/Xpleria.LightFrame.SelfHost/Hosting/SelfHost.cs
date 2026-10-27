@@ -56,7 +56,7 @@ public static class SelfHost
             throw new LightFrameHostStartException(
                 "SelfHost",
                 "build and start web host",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["Url"] = url.ToString(),
                     ["HostingEnvironment"] = hostingEnvironment.ToString(),
@@ -65,7 +65,7 @@ public static class SelfHost
                     ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
                     ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
                     ["UnderlyingCause"] = e.InnerException?.Message,
-                    ["NextStep"] = e.InnerException?.Message == "Access is denied"
+                    ["NextStep"] = string.Equals(e.InnerException?.Message, "Access is denied", StringComparison.Ordinal)
                         ? "On Windows, run as Administrator: netsh http add urlacl url=<URL>/ user=<current user>. Windows 10 may require http://+:port/ instead of http://*:port/."
                         : null,
                 },
@@ -76,7 +76,7 @@ public static class SelfHost
             throw new LightFrameHostStartException(
                 "SelfHost",
                 "build and start web host",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["Url"] = url.ToString(),
                     ["HostingEnvironment"] = hostingEnvironment.ToString(),
@@ -130,7 +130,7 @@ public static class SelfHost
             throw new LightFrameHostStartException(
                 "SelfHost",
                 "build and start web application",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["Url"] = url.ToString(),
                     ["HostingEnvironment"] = hostingEnvironment.ToString(),
@@ -139,7 +139,7 @@ public static class SelfHost
                     ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
                     ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
                     ["UnderlyingCause"] = e.InnerException?.Message,
-                    ["NextStep"] = e.InnerException?.Message == "Access is denied"
+                    ["NextStep"] = string.Equals(e.InnerException?.Message, "Access is denied", StringComparison.Ordinal)
                         ? "On Windows, run as Administrator: netsh http add urlacl url=<URL>/ user=<current user>. Windows 10 may require http://+:port/ instead of http://*:port/."
                         : null,
                 },
@@ -150,7 +150,7 @@ public static class SelfHost
             throw new LightFrameHostStartException(
                 "SelfHost",
                 "build and start web application",
-                new Dictionary<string, string?>
+                new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
                     ["Url"] = url.ToString(),
                     ["HostingEnvironment"] = hostingEnvironment.ToString(),

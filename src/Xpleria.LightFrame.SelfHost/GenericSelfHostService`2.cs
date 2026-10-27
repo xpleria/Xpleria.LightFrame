@@ -33,7 +33,7 @@ using Xpleria.LightFrame.Web.DependencyInjection;
 /// <typeparam name="TSelfHostDevConfig">The type of application dev config.</typeparam>
 // IDisposable comes from GenericService; re-declaring it on the derived class breaks the dispose
 // pattern rule (S3881).
-public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericService<TApplication>, IService<TApplication>
+public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericService<TApplication>
     where TApplication : class, ISelfHostApplication, IApplicationContext
     where TSelfHostDevConfig : SelfHostDevConfig, new()
 {

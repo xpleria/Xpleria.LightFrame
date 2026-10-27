@@ -30,7 +30,7 @@ public class JsonConfigConverter : JsonConverter
             return null;
         }
 
-        // TODO: Verify
+        // Restore the first character that the camel-case dictionary-key policy lowercases.
         var start = reader.Path.IndexOf("list['", StringComparison.InvariantCulture) + "list['".Length + 1;
         var end = reader.Path.LastIndexOf("']", StringComparison.InvariantCulture);
         var type = reader.Path[start - 1].ToString().ToUpperInvariant() + reader.Path[start..end];

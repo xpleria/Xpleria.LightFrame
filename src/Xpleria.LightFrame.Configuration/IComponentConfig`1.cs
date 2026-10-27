@@ -11,7 +11,7 @@ namespace Xpleria.LightFrame.Configuration;
 /// path and by consumers that resolve settings as <c>IOptions&lt;TSettings&gt;</c>.
 /// </summary>
 /// <typeparam name="TSettings">The strongly typed settings POCO.</typeparam>
-public interface IComponentConfig<TSettings> : IComponentConfig
+public interface IComponentConfig<out TSettings> : IComponentConfig
     where TSettings : class, new()
 {
     /// <summary>

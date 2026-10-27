@@ -126,18 +126,6 @@ public static class CloudHost
         return applicationStartupConfig is null ? throw new ArgumentNullException(nameof(applicationStartupConfig)) : RunAsync(applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken);
     }
 
-    private static Action<IWebHostBuilder> CreateWebHostConfigurator(HostingEnvironmentType hostingEnvironment, Action<IApplicationBuilder> configure, Action<IWebHostBuilder>? configureHost = null)
-    {
-        return builder =>
-        {
-            configureHost?.Invoke(builder);
-            builder.UseIIS()
-                .ConfigureLogging(options => options.ClearProviders())
-                .Configure(configure)
-                .UseEnvironment(hostingEnvironment.ToString());
-        };
-    }
-
     private static Action<IWebHostBuilder> CreateWebHostConfigurator<TStartup>(HostingEnvironmentType hostingEnvironment, Action<IWebHostBuilder>? configureHost = null)
         where TStartup : class
     {

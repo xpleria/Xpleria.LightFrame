@@ -149,7 +149,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             componentConfig.DevConfig = devConfig;
             updated = true;
         }
-        else if (componentConfig.DevConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
+        else if (!string.Equals(componentConfig.DevConfig.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal))
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
             var keysFound = devConfigStore.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCultureIgnoreCase)).ToList();
@@ -229,7 +229,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
 
             updated = true;
         }
-        else if (componentConfig.UserSettings.GetType().FullName != typeof(EmptyJsonConfig).FullName)
+        else if (!string.Equals(componentConfig.UserSettings.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal))
         {
             var errorMessage = $"Cannot load user settings without a schema. Type: {componentConfig.UserSettings.GetType().FullName}";
             if (logger != null)
@@ -270,7 +270,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     public TConcreteType? GetModule<TConcreteType>()
         where TConcreteType : class, IModule
     {
-        var module = this.ServiceProvider.GetServices<IModule>().FirstOrDefault(m => typeof(TConcreteType).IsAssignableFrom(m.GetType()));
+        var module = this.ServiceProvider.GetServices<IModule>().FirstOrDefault(m => m is TConcreteType);
         return module is null ? null : (TConcreteType)module;
     }
 
@@ -278,7 +278,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     public TConcreteType? GetPlugin<TConcreteType>()
         where TConcreteType : class, IPlugin
     {
-        var plugin = this.ServiceProvider.GetServices<IPlugin>().FirstOrDefault(p => typeof(TConcreteType).IsAssignableFrom(p.GetType()));
+        var plugin = this.ServiceProvider.GetServices<IPlugin>().FirstOrDefault(p => p is TConcreteType);
         return plugin is null ? null : (TConcreteType)plugin;
     }
 
@@ -427,7 +427,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     /// <returns>A task that completes once the configuration has been initialized.</returns>
     protected async Task InitConfigAsync()
     {
-        if (this.Root.ApplicationDevConfigFileName == this.Root.ApplicationUserSettingsFileName)
+        if (string.Equals(this.Root.ApplicationDevConfigFileName, this.Root.ApplicationUserSettingsFileName, StringComparison.Ordinal))
         {
             throw new ApplicationException($"Dev Config and User Settings file have the same names: {this.Root.ApplicationDevConfigFileName}");
         }
@@ -474,14 +474,15 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
             }
 
-            await using var stream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+            await using var creationStream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true).ConfigureAwait(false);
         }
 
         var devConfigString = string.Empty;
-        await using (var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
+        var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
+        await using (stream.ConfigureAwait(false))
         using (var reader = new StreamReader(stream))
         {
-            devConfigString = await reader.ReadToEndAsync().ConfigureAwait(false);
+            devConfigString = await reader.ReadToEndAsync(this.CancellationToken).ConfigureAwait(false);
         }
 
         if (string.IsNullOrEmpty(devConfigString))
@@ -512,21 +513,21 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, this.ElementConfig, this.DevConfig_ConfigUpdated);
         }
 
-        foreach (var module in this.ScannedModules)
+        foreach (var elementConfig in this.ScannedModules.Select(module => module.ElementConfig))
         {
-            assemblyQualifiedName = module.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, module.ElementConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, elementConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
-        foreach (var plugin in this.ScannedPlugins)
+        foreach (var elementConfig in this.ScannedPlugins.Select(plugin => plugin.ElementConfig))
         {
-            assemblyQualifiedName = plugin.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, plugin.ElementConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, elementConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
@@ -552,14 +553,15 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
             }
 
-            await using var stream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+            await using var creationStream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true).ConfigureAwait(false);
         }
 
         var userSettingsString = string.Empty;
-        await using (var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
+        var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
+        await using (stream.ConfigureAwait(false))
         using (var reader = new StreamReader(stream))
         {
-            userSettingsString = await reader.ReadToEndAsync().ConfigureAwait(false);
+            userSettingsString = await reader.ReadToEndAsync(this.CancellationToken).ConfigureAwait(false);
         }
 
         if (string.IsNullOrEmpty(userSettingsString))
@@ -590,21 +592,21 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, this.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
         }
 
-        foreach (var module in this.ScannedModules)
+        foreach (var elementConfig in this.ScannedModules.Select(module => module.ElementConfig))
         {
-            assemblyQualifiedName = module.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, module.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, elementConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
-        foreach (var plugin in this.ScannedPlugins)
+        foreach (var elementConfig in this.ScannedPlugins.Select(plugin => plugin.ElementConfig))
         {
-            assemblyQualifiedName = plugin.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, plugin.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, elementConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
@@ -717,7 +719,8 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     {
         try
         {
-            await using var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+            var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+            await using var streamDisposal = stream.ConfigureAwait(false);
             using var writer = new StreamWriter(stream);
             if (this.Logger.IsEnabled(LogLevel.Trace))
             {
@@ -774,7 +777,8 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         var extension = Path.GetExtension(configFilePath);
         var date = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
 
-        for (var iteration = 1; ; iteration++)
+        var iteration = 1;
+        while (true)
         {
             var backupFilePath = Path.Combine(directory, $"{fileName}.{date}.{iteration}{extension}");
             try
@@ -784,6 +788,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             }
             catch (IOException) when (File.Exists(backupFilePath))
             {
+                iteration++;
             }
         }
     }
@@ -859,7 +864,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
 
                     throw;
                 }
-            });
+            }, CancellationToken.None);
         }
 
         _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, this.Root.ApplicationDevConfigFileName), this.DevConfigStore);
@@ -1009,7 +1014,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
 
                     throw;
                 }
-            });
+            }, CancellationToken.None);
         }
 
         _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, this.Root.ApplicationUserSettingsFileName), this.UserSettingsStore);

@@ -38,8 +38,8 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
     /// <inheritdoc/>
     public async override Task OnConnectedAsync()
     {
-        await this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsStore);
-        await base.OnConnectedAsync();
+        await this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsStore, this.applicationContext.CancellationToken).ConfigureAwait(false);
+        await base.OnConnectedAsync().ConfigureAwait(false);
     }
 
     /// <summary>

@@ -56,10 +56,11 @@ Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/
 6. **Cross-process write lock deliberately not implemented** — in-process per-path
    `SemaphoreSlim` only; a second process on the same root is not a supported config-write
    deployment (3.2.7 wording followed; recorded).
-7. **Legacy-key matching**: one rule — the key's type-name part (before the first comma) equals
-   the settings type's full name, case-insensitively. The legacy first-char-lower-casing and the
-   version/culture tail are ignored by construction, which is exactly what the doc's two-step
-   match achieves; a renamed type never matches and is reported, per 3.3.0 #2.
+7. **Legacy-key matching**: exact assembly-qualified key wins. If absent, match the key's
+   type-name part (before the first comma) to the settings type's full name case-insensitively;
+   load a single match, but if multiple keys match, throw `InvalidOperationException` with the
+   sorted candidates. The assembly-identity tail is ignored for this fallback; renamed types
+   still do not match and are reported, per 3.3.0 #2.
 8. **Store rename policy**: renamed to `{path}.migrated` only when at least one entry migrated;
    zero-match and unreadable stores stay in place and are reported — a rollback artifact is never
    consumed for nothing.

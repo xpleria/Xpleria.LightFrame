@@ -5,15 +5,19 @@
 	beta) reported ~556 pre-existing findings at the Phase 0 baseline. Fixing them would be a
 	behavior-changing refactor; Release treats warnings as errors by default.
 
-	Correctness/security-adjacent findings remain visible as warnings but do not fail the
-	Release gate. Exit: MA0134 and S1699 in Phase 2 (hosting/DI); S3881 in Phase 2
-	(lifetimes); MA0009 and S6444 in Phase 3 (configuration/input handling); S4036 in
-	Phase 5 (web/process launching). S2139's hosting sites were converted to contextual
-	LightFrameHostStartException wrappers in Phase 6 and the exemption was removed.
-	Remove each exemption as its findings are fixed.
+	S1133 remains demoted because obsolete public APIs stay available until a breaking release.
+	Keep these warnings visible. Remove the exemption when those APIs are retired. A scan with
+	`NoWarn` cleared found no findings for MA0009, MA0134, S1699, S3881, or S6444, so those
+	entries were removed to keep the Release gate enforcing them. S2139's hosting sites were
+	converted to contextual LightFrameHostStartException wrappers in Phase 6 and the exemption
+	was removed.
 
-	The remaining style-only findings are suppressed to avoid build noise. Exit: revisit
-	these NoWarn IDs in Phase 5 (web stack) and remove each suppression after cleanup.
+	The remaining `NoWarn` IDs are being reviewed. Remove each suppression as findings are fixed or
+	an explicit rationale for retaining it is recorded.
+	MA0026 and S1135 TODO markers were replaced by tracked open-item references; keep both rules enabled.
+	S1075 is locally suppressed only at the two intentional loopback self-host defaults; both are
+	overrideable through the existing ISelfHostSettings.Url and configuration hooks. Keep S1075
+	enabled for any other URI/path literals.
 	Unlike warnings, suppressed diagnostics do not print; this list is the debt inventory.
 
 	S1133 (deprecate without a removal plan): the Phase 1 deprecations (the Constants shim,
@@ -25,8 +29,8 @@
 	item-to-property conversion that feeds it happens after props are evaluated.
 	-->
 	<PropertyGroup>
-	<WarningsNotAsErrors>$(WarningsNotAsErrors);MA0009;MA0134;S1133;S1699;S3881;S4036;S6444</WarningsNotAsErrors>
-	<NoWarn>$(NoWarn);MA0002;MA0004;MA0006;MA0011;MA0014;MA0017;MA0026;MA0051;MA0056;MA0074;MA0144;RCS1102;S1066;S1075;S108;S1118;S112;S1135;S1144;S1481;S1854;S1905;S1939;S1994;S2219;S2325;S2326;S3246;S3267;S3442;S4136;S6580;S6672;S6678;S6966;S8949;S927</NoWarn>
+	<WarningsNotAsErrors>$(WarningsNotAsErrors);S1133</WarningsNotAsErrors>
+	<NoWarn>$(NoWarn);MA0002;MA0011;MA0014;MA0017;MA0051;MA0056;MA0074;S108;S112;S1854;S2326;S3442;S6580;S6678;S927</NoWarn>
 	</PropertyGroup>
 
 </Project>

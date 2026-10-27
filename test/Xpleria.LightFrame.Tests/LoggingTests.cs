@@ -152,7 +152,7 @@ public sealed class LoggingTests
         using var provider = services.BuildServiceProvider();
         var loggerProviders = provider.GetServices<ILoggerProvider>();
 
-        Assert.Contains(loggerProviders, p => p.GetType().Name == "SerilogLoggerProvider");
+        Assert.Contains(loggerProviders, p => string.Equals(p.GetType().Name, "SerilogLoggerProvider", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -170,6 +170,6 @@ public sealed class LoggingTests
         using var provider = services.BuildServiceProvider();
         var loggerProviders = provider.GetServices<ILoggerProvider>();
 
-        Assert.Contains(loggerProviders, p => p.GetType().Name == "SerilogLoggerProvider");
+        Assert.Contains(loggerProviders, p => string.Equals(p.GetType().Name, "SerilogLoggerProvider", StringComparison.Ordinal));
     }
 }

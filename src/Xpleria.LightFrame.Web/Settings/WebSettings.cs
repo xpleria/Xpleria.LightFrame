@@ -81,14 +81,15 @@ public class WebSettings : IWebSettings
         where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref())));
 
     /// <inheritdoc/>
+    public void AddSignalRMapping<THub>(string relativePath, Action<HttpConnectionDispatcherOptions> configureOptions)
+        where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref()), configureOptions));
+
+    /// <inheritdoc/>
     public void ClearMvcRouteMappings() => this.MvcRouteMappingList.Clear();
 
     /// <inheritdoc/>
     public void ClearSignalRMappings() => this.SignalRMappingsList.Clear();
 
-    /// <inheritdoc/>
-    public void AddSignalRMapping<THub>(string relativePath, Action<HttpConnectionDispatcherOptions> configureOptions)
-        where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref()), configureOptions));
 
     /// <inheritdoc/>
     public virtual string GetBaseHref() => this.WebPath;

@@ -167,7 +167,8 @@ public sealed class ConfigUpdateTests : IDisposable
 
         await Task.WhenAll(updates.Select(payload => Task.Run(() => this.manager.UpdateUserSection(config, payload)))).ConfigureAwait(true);
 
-        var document = JsonNode.Parse(File.ReadAllText(this.manager.ResolvePath(config)))!.AsObject();
+        var documentContents = await File.ReadAllTextAsync(this.manager.ResolvePath(config), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        var document = JsonNode.Parse(documentContents)!.AsObject();
         Assert.Equal("one", document["UserSettings"]!["theme"]!.GetValue<string>());
         Assert.Equal("two", document["UserSettings"]!["language"]!.GetValue<string>());
     }

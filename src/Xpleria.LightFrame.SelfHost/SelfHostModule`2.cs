@@ -61,8 +61,10 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
         this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());
     }
 
+#pragma warning disable S1075 // Intentional loopback default; override through ConfigureSelfHostSettings.
     /// <inheritdoc/>
     public ISelfHostSettings SelfHostSettings { get; set; } = new SelfHostSettings(new Uri("http://localhost:8400"));
+#pragma warning restore S1075
 
     /// <summary>
     /// Gets the web host object.
@@ -96,12 +98,13 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
         if (this.SelfHostSettings.LaunchBrowser)
         {
             var uriBuilder = new UriBuilder(this.SelfHostSettings.Url);
-            if (this.SelfHostSettings.Url.Host == "any")
+            if (string.Equals(this.SelfHostSettings.Url.Host, "any", StringComparison.Ordinal))
             {
                 uriBuilder.Host = "localhost";
             }
 
-            Browser.Launch(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
+            // Keep optional browser startup fire-and-forget so module startup does not wait for the URL poll.
+            _ = Browser.LaunchAsync(uriBuilder.Uri, this.ApplicationContext.CancellationToken, this.SelfHostSettings.BrowserTitle);
         }
     }
 

@@ -42,7 +42,7 @@ public sealed class WebPipelineTests
     [Fact]
     public async Task OwnerGate_DisabledOwner404s_SiblingServes_EnableRestores()
     {
-        using var app = this.BuildGatedApp(out var registry);
+        using var app = BuildGatedApp(out var registry);
         var alphaEnabled = true;
         registry.Add("Alpha", "/alpha", () => alphaEnabled);
         registry.Add("Beta", "/beta", () => true);
@@ -173,7 +173,7 @@ public sealed class WebPipelineTests
     /// Builds a gated pipeline on a test server.
     /// </summary>
     /// <returns>The built app, the owner registry and a test client for it.</returns>
-    private WebApplication BuildGatedApp(out WebOwnerRegistry registry)
+    private static WebApplication BuildGatedApp(out WebOwnerRegistry registry)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();

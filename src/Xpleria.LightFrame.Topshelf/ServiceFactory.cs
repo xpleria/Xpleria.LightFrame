@@ -9,7 +9,6 @@ namespace Xpleria.LightFrame.Topshelf;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Mono.Options;
@@ -94,7 +93,7 @@ public static class ServiceFactory
         {
             HostFactory.Run(configure =>
             {
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) || RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+                if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
                 {
                     configure.UseEnvironmentBuilder(target => new DotNetCoreEnvironmentBuilder(target));
                 }
@@ -139,22 +138,6 @@ public static class ServiceFactory
     }
 
     /// <summary>
-    /// Starts the service asynchronously and waits until Topshelf stops.
-    /// </summary>
-    /// <typeparam name="TService">The type of the service.</typeparam>
-    /// <param name="serviceInfo">The service information.</param>
-    /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
-    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
-    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    /// <returns>A task that completes when Topshelf stops.</returns>
-    public static Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-        where TService : class, IService, new()
-    {
-        return Task.Run(() => Run<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess));
-    }
-
-    /// <summary>
     /// Starts the service. This call is blocking.
     /// </summary>
     /// <typeparam name="TApplication">The type of application.</typeparam>
@@ -168,6 +151,22 @@ public static class ServiceFactory
         where TApplication : BaseApplication, new()
     {
         Run<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
+    }
+
+    /// <summary>
+    /// Starts the service asynchronously and waits until Topshelf stops.
+    /// </summary>
+    /// <typeparam name="TService">The type of the service.</typeparam>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application's IServiceProvider is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    /// <returns>A task that completes when Topshelf stops.</returns>
+    public static Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+        where TService : class, IService, new()
+    {
+        return Task.Run(() => Run<TService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess));
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ namespace Xpleria.LightFrame;
 using Newtonsoft.Json;
 
 /// <summary> JSON Common settings. </summary>
-public class JsonSettings
+public static class JsonSettings
 {
     /// <summary> Gets the serializer settings. </summary>
     /// <value> The serializer settings. </value>

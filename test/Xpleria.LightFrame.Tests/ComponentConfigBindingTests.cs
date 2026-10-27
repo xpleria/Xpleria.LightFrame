@@ -97,10 +97,10 @@ public sealed class ComponentConfigBindingTests : IDisposable
         Assert.Equal("Dark", monitor.CurrentValue.Theme);
 
         var path = Path.Combine(this.rootPath, "user", "user-settings.json");
-        File.WriteAllText(path, """{"UserSettings":{"theme":"Light"}}""");
+        await File.WriteAllTextAsync(path, """{"UserSettings":{"theme":"Light"}}""", TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         // The file watcher is asynchronous; poll the monitor instead of assuming an instant push.
-        for (var attempt = 0; attempt < 50 && monitor.CurrentValue.Theme != "Light"; attempt++)
+        for (var attempt = 0; attempt < 50 && !string.Equals(monitor.CurrentValue.Theme, "Light", StringComparison.Ordinal); attempt++)
         {
             await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
@@ -228,17 +228,5 @@ public sealed class ComponentConfigBindingTests : IDisposable
         }
 
         this.disposed = true;
-    }
-
-    /// <summary>
-    /// A config with an identity deliberately UNIQUE in the test assembly (the spine scan sweeps
-    /// the whole assembly, so fixtures must not collide with each other); the conflicting-section
-    /// test constructs the conflict locally by registering <see cref="TestUserConfig"/> twice.
-    /// </summary>
-    private sealed class ConflictingConfig : ComponentConfig<TestUserSettings>
-    {
-        public override string RelativePath => "conflicting/user-settings";
-
-        public override string SectionName => "UserSettings";
     }
 }

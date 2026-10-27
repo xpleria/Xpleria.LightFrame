@@ -99,22 +99,40 @@ public abstract class JsonConfig : IJsonConfig
             return jsonConfig;
         }
 
-        var applicationConfig = new ComponentConfig<TJsonConfig, EmptyJsonConfig>();
+
+        // Preserve the existing default-config constructor evaluation; TJsonConfig may have constructor side effects.
+        _ = new ComponentConfig<TJsonConfig, EmptyJsonConfig>();
 
         if (configStore?.List.ContainsKey(assemblyQualifiedName) == true)
         {
             jsonConfig = configStore.List[assemblyQualifiedName] as TJsonConfig;
         }
-        else if (jsonConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
+        else if (!string.Equals(jsonConfig.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal))
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
-            var keysFound = configStore?.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCulture)).ToList();
-            if (keysFound?.Any() == true && configStore is not null)
+            if (configStore is not null)
             {
-                foreach (var key in keysFound)
+                var keysFound = configStore.List.Keys
+                    .Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+
+                if (keysFound.Length > 1)
                 {
-                    // TODO: Delele old key?
-                    jsonConfig = configStore.List[key] as TJsonConfig;
+                    var matchingKeys = string.Join(
+                        Environment.NewLine,
+                        keysFound
+                            .OrderBy(key => key, StringComparer.Ordinal)
+                            .Select(key => $"  - {JsonConvert.ToString(key)}"));
+                    throw new InvalidOperationException(
+                        $"Multiple legacy config keys match type '{assemblyInfo[0]}':{Environment.NewLine}" +
+                        $"{matchingKeys}{Environment.NewLine}" +
+                        $"Keep one matching key or use the exact key '{assemblyQualifiedName}'.");
+                }
+
+                if (keysFound.Length == 1)
+                {
+                    // Retain legacy keys for now; cleanup semantics remain open (see agent-docs/Warning-Cleanup-OpenItems.md §2).
+                    jsonConfig = configStore.List[keysFound[0]] as TJsonConfig;
                 }
             }
         }

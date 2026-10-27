@@ -69,7 +69,7 @@ public sealed class SettingsBroadcastTests
         await broadcaster.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         configuration["ProbeSettings:Theme"] = "Light";
-        ((IConfigurationRoot)configuration).Reload();
+        configuration.Reload();
 
         var broadcast = await WaitForABroadcastAsync(hub).ConfigureAwait(true);
 
@@ -110,7 +110,7 @@ public sealed class SettingsBroadcastTests
         await broadcaster.StopAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         configuration["ProbeSettings:Theme"] = "Light";
-        ((IConfigurationRoot)configuration).Reload();
+        configuration.Reload();
         await Task.Delay(250, TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         Assert.Empty(hub.Sent);

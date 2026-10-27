@@ -67,7 +67,7 @@ public class CloudApplication(IApplicationStartupConfig applicationStartupConfig
             return true;
         }
 
-        if (module is ICloudModule cloudModule)
+        if (module is ICloudModule)
         {
             var loadedCloudModule = this.LoadedModules.FirstOrDefault(m => m is ICloudModule);
             if (loadedCloudModule != null)

@@ -38,12 +38,12 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
     protected IList<TComponent> ScannedComponentsList { get; } = [];
 
     /// <inheritdoc/>
-    public IList<TComponent> GetLoadedComponents() => [.. this.LoadedComponentsList.OfType<TComponent>()];
+    public IList<TComponent> GetLoadedComponents() => [.. this.LoadedComponentsList];
 
     /// <inheritdoc/>
     public async override Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
-        await base.ShutdownAsync(cancellationToken);
+        await base.ShutdownAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var component in this.LoadedComponentsList.ToList())
         {
@@ -179,7 +179,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
 
         try
         {
-            // TODO: Introduce alias in IFirstClassElement and check for conflicting aliases
+            // Alias contract and conflict behavior remain open; see agent-docs/Warning-Cleanup-OpenItems.md §1.
             this.LoadedComponentsList.Add(component);
         }
         catch (Exception e)

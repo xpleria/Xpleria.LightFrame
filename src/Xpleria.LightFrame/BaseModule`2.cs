@@ -88,7 +88,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     }
 
     /// <inheritdoc/>
-    public IList<TPlugin> GetLoadedPlugins() => [.. this.LoadedPluginsList.OfType<TPlugin>()];
+    public IList<TPlugin> GetLoadedPlugins() => [.. this.LoadedPluginsList];
 
     /// <summary>
     /// Gets a value indicating whether the load moment completed successfully for this module.

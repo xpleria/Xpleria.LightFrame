@@ -30,7 +30,9 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     public SelfHostApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
         : base(applicationStartupConfig, logger)
     {
+#pragma warning disable S1075 // Intentional loopback default; ConfigureSettings can override it.
         this.SelfHostSettings = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
+#pragma warning restore S1075
 
         // Deliberate virtual call in the constructor (S1699 suppressed): the settings must be
         // configured before the pipeline moment (ConfigureApp runs before InitAsync and throws on

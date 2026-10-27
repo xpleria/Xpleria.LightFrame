@@ -155,7 +155,7 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     [Fact]
     public void EnsureValidConfigFile_UnknownFormat_FailsFast()
     {
-        var invalidConfig = (IComponentConfig)DispatchProxy.Create<IComponentConfig, InlineComponentConfig>();
+        var invalidConfig = DispatchProxy.Create<IComponentConfig, InlineComponentConfig>();
 
         var exception = Assert.Throws<NotSupportedException>(() => this.manager.EnsureValidConfigFile([invalidConfig]));
         Assert.Contains("JSON is the only implemented format", exception.Message, StringComparison.Ordinal);

@@ -278,7 +278,7 @@ IDictionary<string, IJsonConfig> List { get; }
   protected virtual async Task InitComponentsAsync(CancellationToken cancellationToken = default);
   protected virtual IEnumerable<TComponent> IsComponentConflicted(TComponent component) => [];
   protected void LoadAllComponents();      // + Range from ServiceProvider.GetServices<IComponent>().OfType<TComponent>(), then SetUpComponent each
-  protected void SetUpComponent(TComponent component);   // adds to LoadedComponentsList (TODO comment re aliases); on error add to Failed + throw
+  protected void SetUpComponent(TComponent component);   // adds to LoadedComponentsList (alias-conflict follow-up is tracked in `agent-docs/Warning-Cleanup-OpenItems.md` §1); on error add to Failed + throw
   protected virtual void SetComponentServiceProviders(); // throws InvalidOperationException if ServiceProvider null; per component SetServiceProvider
   ```
 - Note: `LoadAllComponents` pulls component registrations from `this.ApplicationContext.ServiceProvider.GetServices<IComponent>().OfType<TComponent>()`.
@@ -862,9 +862,9 @@ public static void AddLogging(IServiceCollection services) => DefaultConfigurati
 
 **`SelfHost` host builder — `Hosting/SelfHost.cs`** (static):
 - `RunAsync<TStartup>(Uri url, HostingEnvironmentType, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)` — `Host.CreateDefaultBuilder().ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(...)).UseEnvironment(hostingEnvironment.ToString())`; `.Build()`; `host.RunAsync()`; returns host. On `TargetInvocationException` with inner "Access is denied" logs netsh/urlacl guidance (`#if _WINDOWS`).
-- `RunAsync(Uri url, HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configureApp, CancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)` — `new HostBuilder().ConfigureServices(configureServices).ConfigureWebHost(CreateWebHostConfigurator(...)).UseEnvironment(...)`; `.Build()`; `host.RunAsync(cancellationToken)`.
+- `RunAsync(Uri url, HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<WebApplication> configureApp, CancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)` — minimal hosting: creates a `WebApplicationBuilder` for the environment, applies the optional host configuration, URL/Kestrel options and logging-provider clearing, invokes `configureServices`, builds the app, invokes `configureApp`, starts `app.RunAsync(cancellationToken)` fire-and-forget, and returns the app as `IHost`.
 - Overloads delegating `RunAsync(Uri url, IApplicationContext applicationContext, ...)` and `RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, ...)`.
-- Configurators call `builder.ConfigureLogging(options => options.ClearProviders()).UseKestrel(options).UseEnvironment(...)`; the non-startup one calls `builder.Configure(configureApp)`; the startup one `.UseStartup<TStartup>()`.
+- The generic-Startup configurator applies optional host configuration, URL/Kestrel settings, logging-provider clearing, `.UseStartup<TStartup>()`, and the environment. The minimal-hosting overload uses `WebApplicationBuilder` directly as described above.
 
 **`SelfHostSettings(Uri url) : ISelfHostSettings`** — `Settings/SelfHostSettings.cs`: `BrowserTitle = ""`, `EnableFrameworkHubs = true`, `LaunchBrowser = false`, `virtual Uri Url = url`.
 
@@ -896,9 +896,9 @@ public static void AddLogging(IServiceCollection services) => DefaultConfigurati
 
 **`CloudHost`** (static) — `Hosting/CloudHost.cs`:
 - `RunAsync<TStartup>(HostingEnvironmentType)` — `Host.CreateDefaultBuilder().ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(...)).UseEnvironment(...)`; `.Build()`; `host.RunAsync()`.
-- `RunAsync(HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, CancellationToken)`: `webHost.ConfigureServices(...)`, `webHost.Configure(app => configure(app))`, `.UseEnvironment(...)`; `.Build(); host.RunAsync(cancellationToken)`.
+- `RunAsync(HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<WebApplication> configure, CancellationToken)`: minimal hosting via `WebApplication.CreateBuilder(...)`; invokes `configureServices`, builds the app, invokes `configure`, starts `app.RunAsync(cancellationToken)` fire-and-forget, and returns the app as `IHost`.
 - overloads `RunAsync(IApplicationContext, ...)` and `RunAsync(IApplicationStartupConfig, ...)`.
-- Configurators: `.UseIIS().ConfigureLogging(o => o.ClearProviders()).Configure(configure)` (or `.UseStartup<TStartup>()`).
+- The generic-Startup overload uses `CreateWebHostConfigurator<TStartup>` to apply `.UseIIS()`, clear logging providers, call `.UseStartup<TStartup>()`, and set the environment; the minimal-hosting overload uses `WebApplication.CreateBuilder(...)` instead.
 - Both `CloudHost.RunAsync` overloads call `ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());` (result unused — but constants get applied via the global `Constants`? Note: `CreateFromArgs` only *loads*; `Constants.Initialize` is separate. Here the return is discarded.)
 
 ### 5.12 NLog — `src/Xpleria.LightFrame.NLog/`
@@ -957,7 +957,7 @@ public static LogFactory CreateDefault(bool debug = false)
   public virtual string Serialize() => JsonConvert.SerializeObject(this);
   public virtual IJsonConfig UpdateConfig(string config)
   ```
-- `GetJsonConfig<TConfig>`: creates default instance; creates folder; if file absent returns new instance; reads file; deserializes to `ConfigStore`; matches by AQN (exact) or by assembly name prefix (first token before `,`), returns matched config or new instance.
+- `GetJsonConfig<TConfig>`: creates default instance; creates folder; if file absent returns a new instance; reads and deserializes the `ConfigStore`; exact assembly-qualified key takes precedence. On a miss, it matches the type-name part before the first comma using ordinal case-insensitive comparison; one match is loaded, multiple matches throw `InvalidOperationException` with sorted candidates, and no match returns a new instance.
 - **`UpdateConfig` fan-out behavior** (exact):
   ```csharp
   public virtual IJsonConfig UpdateConfig(string config)

@@ -274,12 +274,9 @@ public abstract class WebModule<TComponent, TPlugin> : BaseModule<TComponent, TP
         return plugin is not IWebPlugin webPlugin || string.IsNullOrEmpty(webPlugin.WebSettings.WebPath) ? [] : this.LoadedPluginsList.OfType<IWebPlugin>().Where(p =>
         {
             var conflicted = p.WebSettings.WebPath.Equals(webPlugin.WebSettings.WebPath, StringComparison.InvariantCulture);
-            if (conflicted)
+            if (conflicted && this.Logger.IsEnabled(LogLevel.Error))
             {
-                if (this.Logger.IsEnabled(LogLevel.Error))
-                {
-                    this.Logger.LogError("Could load '{pluginFullName}'. The Web Path for the plugin is conflicting with '{conflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
-                }
+                this.Logger.LogError("Could load '{pluginFullName}'. The Web Path for the plugin is conflicting with '{conflictingPluginFullName}'.", plugin.GetType().FullName, p.GetType().FullName);
             }
 
             return conflicted;

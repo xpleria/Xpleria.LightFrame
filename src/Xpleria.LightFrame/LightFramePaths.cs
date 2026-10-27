@@ -91,7 +91,7 @@ public sealed class LightFramePaths : ILightFramePaths
             return instanceName;
         }
 
-        if (instanceName == ".." || !InstanceNamePattern.IsMatch(instanceName))
+        if (string.Equals(instanceName, "..", StringComparison.Ordinal) || !InstanceNamePattern.IsMatch(instanceName))
         {
             throw new InvalidOperationException(
                 $"The instance name '{instanceName}' is not a valid path segment (allowed: 1-64 characters of letters, digits, '.', '_' and '-', and not '..').");

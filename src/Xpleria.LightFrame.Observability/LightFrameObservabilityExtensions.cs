@@ -216,6 +216,6 @@ public static class LightFrameObservabilityExtensions
             }),
         };
 
-        return context.Response.WriteAsync(JsonSerializer.Serialize(payload, ReportSerializerOptions));
+        return context.Response.WriteAsync(JsonSerializer.Serialize(payload, ReportSerializerOptions), context.RequestAborted);
     }
 }

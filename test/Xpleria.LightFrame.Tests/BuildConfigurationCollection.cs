@@ -18,6 +18,10 @@ using Xunit;
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class BuildConfigurationCollection
 {
+    private BuildConfigurationCollection()
+    {
+    }
+
     /// <summary>
     /// The name of the collection.
     /// </summary>

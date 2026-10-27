@@ -63,7 +63,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
     {
         // Arrange: a copy of the test assembly (which carries the probe types) in a Modules tree.
         var alphaFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
-        var copy = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "Alpha.dll");
+        var copy = CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "Alpha.dll");
 
         // Act
         var assembly = DefaultAssemblySource.Instance.LoadFrom(copy);
@@ -86,8 +86,8 @@ public sealed class AssemblyLoadContextTests : IDisposable
     public void LoadFrom_SameFolder_ReusesScopedContext()
     {
         var alphaFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
-        var copyA = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "A.dll");
-        _ = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "B.dll");
+        var copyA = CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "A.dll");
+        _ = CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, alphaFolder.FullName, "B.dll");
 
         var first = DefaultAssemblySource.Instance.LoadFrom(copyA);
         var second = DefaultAssemblySource.Instance.LoadFrom(Path.Combine(alphaFolder.FullName, "B.dll"));
@@ -130,7 +130,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
         var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
         var dependenciesFolder = Path.Combine(moduleFolder.FullName, "Dependencies");
         var simpleName = typeof(AssemblyLoadContextTests).Assembly.GetName().Name!;
-        var copy = this.CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, dependenciesFolder, simpleName + ".dll");
+        var copy = CopyAssembly(typeof(AssemblyLoadContextTests).Assembly, dependenciesFolder, simpleName + ".dll");
 
         var context = new TestableModuleLoadContext(moduleFolder.FullName);
 
@@ -167,7 +167,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
         // loaded into a foreign collectible context — what another module's private dependency
         // looks like once that module is loaded.
         var foreignFolder = Directory.CreateDirectory(Path.Combine(this.root, "foreign"));
-        var copy = this.CopyAssembly(typeof(ConfigRoot).Assembly, foreignFolder.FullName, "Xpleria.LightFrame.Configuration.dll");
+        var copy = CopyAssembly(typeof(ConfigRoot).Assembly, foreignFolder.FullName, "Xpleria.LightFrame.Configuration.dll");
         var foreign = new AssemblyLoadContext("lf-alc-tests-foreign", isCollectible: true);
         var foreignCopy = foreign.LoadFromAssemblyPath(copy);
 
@@ -224,7 +224,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
     {
         var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "Alpha"));
         var simpleName = typeof(ConfigRoot).Assembly.GetName().Name!;
-        _ = this.CopyAssembly(typeof(ConfigRoot).Assembly, moduleFolder.FullName, simpleName + ".dll");
+        _ = CopyAssembly(typeof(ConfigRoot).Assembly, moduleFolder.FullName, simpleName + ".dll");
 
         var context = new TestableModuleLoadContext(moduleFolder.FullName);
 
@@ -252,7 +252,7 @@ public sealed class AssemblyLoadContextTests : IDisposable
     /// <param name="folder">The destination folder (created if missing).</param>
     /// <param name="fileName">The destination file name.</param>
     /// <returns>The full path of the copy.</returns>
-    private string CopyAssembly(Assembly assembly, string folder, string fileName)
+    private static string CopyAssembly(Assembly assembly, string folder, string fileName)
     {
         Directory.CreateDirectory(folder);
         var destination = Path.Combine(folder, fileName);

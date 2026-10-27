@@ -11,7 +11,7 @@ using System.Reflection;
 /// <summary>
 /// The abstract class for application JSON config.
 /// </summary>
-public class EmptyJsonConfig : JsonConfig, IJsonConfig
+public class EmptyJsonConfig : JsonConfig
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="EmptyJsonConfig"/> class.

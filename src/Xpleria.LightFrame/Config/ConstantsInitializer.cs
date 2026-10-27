@@ -17,7 +17,7 @@ using Xpleria.LightFrame.Logging;
 /// <summary>
 /// Provides methods to initialize constants from a file or command line arguments.
 /// </summary>
-public class ConstantsInitializer
+public static class ConstantsInitializer
 {
     /// <summary>
     /// Maps a constants-file JSON property name to its <c>LightFrame:</c> configuration key suffix.
@@ -88,7 +88,7 @@ public class ConstantsInitializer
             return null;
         }
 
-        var logger = LogFactory.GetLogger<ConstantsInitializer>();
+        var logger = LogFactory.GetLogger(typeof(ConstantsInitializer).FullName ?? typeof(ConstantsInitializer).Name);
 
         try
         {

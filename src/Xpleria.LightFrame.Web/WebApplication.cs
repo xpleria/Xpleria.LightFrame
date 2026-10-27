@@ -25,7 +25,7 @@ using Xpleria.LightFrame.Web.SignalR.Hubs;
 /// </remarks>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public class WebApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger) : BaseApplication(applicationStartupConfig, logger)
+public class WebApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<WebApplication> logger) : BaseApplication(applicationStartupConfig, logger)
 {
     /// <summary>
     /// Gets the notification hub context.
@@ -46,13 +46,13 @@ public class WebApplication(IApplicationStartupConfig applicationStartupConfig, 
     /// <inheritdoc/>
     public override async Task NotifyAsync(string message, NotificationType notificationType)
     {
-        await this.SendNotificationAsync(message, notificationType);
+        await this.SendNotificationAsync(message, notificationType).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
     public override async Task NotifyAsync(string message, NotificationType notificationType, int duration)
     {
-        await this.SendNotificationAsync(message, notificationType, duration);
+        await this.SendNotificationAsync(message, notificationType, duration).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>

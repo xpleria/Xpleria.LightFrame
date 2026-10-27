@@ -63,11 +63,11 @@ public sealed class ModuleScannerTests : IDisposable
         // Arrange: Modules/Alpha/Dependencies, deliberately lower-cased to prove the
         // leaf-name comparison is case-insensitive.
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        var dependenciesFolder = this.CreateFolder(alphaFolder, "dependencies");
-        var dependencyDll = this.CreatePlaceholderDll(dependenciesFolder, "Shared.Dependency.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var dependenciesFolder = CreateFolder(alphaFolder, "dependencies");
+        var dependencyDll = CreatePlaceholderDll(dependenciesFolder, "Shared.Dependency.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -93,12 +93,12 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        this.CreateFolder(alphaFolder, "dependencies");
-        var pluginFolder = this.CreateFolder(alphaFolder, "Widget");
-        var pluginDll = this.CreatePlaceholderDll(pluginFolder, "Widget.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        CreateFolder(alphaFolder, "dependencies");
+        var pluginFolder = CreateFolder(alphaFolder, "Widget");
+        var pluginDll = CreatePlaceholderDll(pluginFolder, "Widget.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -125,10 +125,10 @@ public sealed class ModuleScannerTests : IDisposable
         var modulesRoot = this.CreateModulesFolder();
         Assert.False(Directory.Exists(Path.Combine(modulesRoot, "Plugins")));
 
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        var widgetFolder = this.CreateFolder(alphaFolder, "Widget");
-        var widgetDll = this.CreatePlaceholderDll(widgetFolder, "Widget.dll");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var widgetFolder = CreateFolder(alphaFolder, "Widget");
+        var widgetDll = CreatePlaceholderDll(widgetFolder, "Widget.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -154,13 +154,13 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        this.CreateFolder(alphaFolder, "Widget");
-        this.CreatePlaceholderDll(Path.Combine(alphaFolder, "Widget"), "Widget.dll");
-        this.CreateFolder(alphaFolder, "dependencies");
-        this.CreatePlaceholderDll(Path.Combine(alphaFolder, "dependencies"), "Shared.Dependency.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        CreateFolder(alphaFolder, "Widget");
+        CreatePlaceholderDll(Path.Combine(alphaFolder, "Widget"), "Widget.dll");
+        CreateFolder(alphaFolder, "dependencies");
+        CreatePlaceholderDll(Path.Combine(alphaFolder, "dependencies"), "Shared.Dependency.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -208,9 +208,9 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = CreatePlaceholderDll(alphaFolder, "Alpha.dll");
 
         var source = new ScriptedAssemblySource();
         // Modules/Alpha is a module folder: scanned for IModule and IComponent (IPlugin is only
@@ -236,11 +236,11 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        var betaFolder = this.CreateFolder(modulesRoot, "Beta");
-        var betaDll = this.CreatePlaceholderDll(betaFolder, "Beta.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var betaFolder = CreateFolder(modulesRoot, "Beta");
+        var betaDll = CreatePlaceholderDll(betaFolder, "Beta.dll");
 
         var source = new ScriptedAssemblySource();
         source.Map(alphaDll, () => throw new InvalidOperationException("the assembly file is not a managed assembly"));
@@ -312,11 +312,11 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
-        var widgetFolder = this.CreateFolder(alphaFolder, "Widget");
-        var widgetDll = this.CreatePlaceholderDll(widgetFolder, "Widget.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        var alphaDll = CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        var widgetFolder = CreateFolder(alphaFolder, "Widget");
+        var widgetDll = CreatePlaceholderDll(widgetFolder, "Widget.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -339,9 +339,9 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        CreatePlaceholderDll(alphaFolder, "Alpha.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -363,9 +363,9 @@ public sealed class ModuleScannerTests : IDisposable
     {
         // Arrange
         var modulesRoot = this.CreateModulesFolder();
-        this.CreateFolder(modulesRoot, "Plugins");
-        var alphaFolder = this.CreateFolder(modulesRoot, "Alpha");
-        var alphaDll = this.CreatePlaceholderDll(alphaFolder, "Alpha.dll");
+        CreateFolder(modulesRoot, "Plugins");
+        var alphaFolder = CreateFolder(modulesRoot, "Alpha");
+        CreatePlaceholderDll(alphaFolder, "Alpha.dll");
 
         var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
 
@@ -426,7 +426,7 @@ public sealed class ModuleScannerTests : IDisposable
     /// <returns>The full path of the <c>Modules</c> folder.</returns>
     private string CreateModulesFolder()
     {
-        return this.CreateFolder(this.root, "Modules");
+        return CreateFolder(this.root, "Modules");
     }
 
     /// <summary>
@@ -435,7 +435,7 @@ public sealed class ModuleScannerTests : IDisposable
     /// <param name="parent">The parent folder to create the folder under.</param>
     /// <param name="name">The name of the folder.</param>
     /// <returns>The full path of the created folder.</returns>
-    private string CreateFolder(string parent, string name)
+    private static string CreateFolder(string parent, string name)
     {
         var path = Path.Combine(parent, name);
         Directory.CreateDirectory(path);
@@ -452,7 +452,7 @@ public sealed class ModuleScannerTests : IDisposable
     /// <param name="folder">The folder to create the file in.</param>
     /// <param name="fileName">The name of the file.</param>
     /// <returns>The full path of the created file.</returns>
-    private string CreatePlaceholderDll(string folder, string fileName)
+    private static string CreatePlaceholderDll(string folder, string fileName)
     {
         var path = Path.Combine(folder, fileName);
         File.WriteAllBytes(path, []);
