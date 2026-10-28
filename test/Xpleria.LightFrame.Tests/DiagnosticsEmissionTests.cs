@@ -7,10 +7,13 @@
 namespace Xpleria.LightFrame.Tests;
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.IO;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -24,6 +27,7 @@ using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Configuration;
 using Xpleria.LightFrame.Configuration.Diagnostics;
 using Xpleria.LightFrame.Diagnostics;
+using Xpleria.LightFrame.Logging;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Service;
 using Xpleria.LightFrame.Tests.Fixtures;
@@ -152,6 +156,63 @@ public sealed class DiagnosticsEmissionTests
             {
                 // A config file may still be held open; leak the tree.
             }
+        }
+    }
+
+    /// <summary>
+    /// The first bootstrap logger creation raises its activity inside the factory. A collectible
+    /// load context gives the once-only static factory fresh state without adding a production reset hook.
+    /// </summary>
+    [Fact]
+    public void BootstrapLoggerCreation_EmitsTheFactoryActivity()
+    {
+        var loadContext = new SharedDependencyLoadContext();
+        ActivitySource? source = null;
+
+        try
+        {
+            var coreAssembly = loadContext.LoadFromAssemblyPath(typeof(LogFactory).Assembly.Location);
+            var diagnosticsType = coreAssembly.GetType("Xpleria.LightFrame.Diagnostics.LightFrameDiagnostics", throwOnError: true)!;
+            source = Assert.IsType<ActivitySource>(diagnosticsType.GetProperty("Logging", BindingFlags.Public | BindingFlags.Static)!.GetValue(null));
+            var activities = new ConcurrentQueue<Activity>();
+            using var listener = new ActivityListener
+            {
+                ShouldListenTo = candidate => ReferenceEquals(candidate, source),
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+                ActivityStopped = activity => activities.Enqueue(activity),
+            };
+            ActivitySource.AddActivityListener(listener);
+
+            var logFactoryType = coreAssembly.GetType("Xpleria.LightFrame.Logging.LogFactory", throwOnError: true)!;
+            var getLogger = logFactoryType.GetMethod(
+                "GetLogger",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: new[] { typeof(string) },
+                modifiers: null)!;
+            _ = getLogger.Invoke(null, new object[] { "contract.bootstrap" });
+
+            var activity = Assert.Single(activities);
+            Assert.Equal("logging.bootstrap-factory", activity.DisplayName);
+            Assert.Same(source, activity.Source);
+        }
+        finally
+        {
+            source?.Dispose();
+            loadContext.Unload();
+        }
+    }
+
+    private sealed class SharedDependencyLoadContext : AssemblyLoadContext
+    {
+        public SharedDependencyLoadContext()
+            : base("LightFrame.LogFactory.Probe", isCollectible: true)
+        {
+        }
+
+        protected override System.Reflection.Assembly? Load(AssemblyName assemblyName)
+        {
+            return AssemblyLoadContext.Default.LoadFromAssemblyName(assemblyName);
         }
     }
 

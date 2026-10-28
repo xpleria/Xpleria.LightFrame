@@ -117,11 +117,8 @@ public sealed class AssemblyLoadContextTests : IDisposable
     /// — the scoped replacement for the old global <c>AppDomain.AssemblyResolve</c> hook.
     /// </summary>
     /// <remarks>
-    /// The full <c>Load</c> chain cannot be driven end-to-end in tests without a compiled fixture
-    /// assembly whose identity the process does not already have loaded: the default-context step
-    /// and the already-loaded step legitimately win for anything the process or the app base can
-    /// provide. The probe itself is exercised directly; the chain around it is pinned by the
-    /// contract-deferral and missing-dependency tests.
+    /// The direct probe assertion pins the folder-level helper; a separate fixture-backed test
+    /// drives the real entry-assembly load and CLR dependency request through the complete chain.
     /// </remarks>
     [Fact]
     public void ModuleLoadContext_ProbesDependenciesFolder()
@@ -140,6 +137,48 @@ public sealed class AssemblyLoadContextTests : IDisposable
         // Assert: resolved from the Dependencies copy, loaded into THIS context.
         Assert.NotNull(resolved);
         Assert.Equal(copy, resolved.Location, ignoreCase: true);
+    }
+
+    /// <summary>
+    /// Tests that an entry assembly loaded through the production assembly source resolves its
+    /// private dependency from the module's Dependencies folder through the actual CLR Load chain.
+    /// </summary>
+    [Fact]
+    public void ModuleLoadContext_LoadFromEntryAssembly_ResolvesDependencyThroughLoadChain()
+    {
+        var fixtureFolder = Path.Combine(AppContext.BaseDirectory, "AssemblyLoadContextFixtures");
+        var entrySource = Path.Combine(fixtureFolder, "LightFrame.ALCFixture.Entry.dll");
+        var dependencySource = Path.Combine(fixtureFolder, "LightFrame.ALCFixture.Dependency.dll");
+        Assert.True(File.Exists(entrySource), "The isolated entry fixture must be copied to the test output.");
+        Assert.True(File.Exists(dependencySource), "The isolated dependency fixture must be copied to the test output.");
+
+        var moduleFolder = Directory.CreateDirectory(Path.Combine(this.root, "Modules", "DependencyProbe")).FullName;
+        var dependenciesFolder = Directory.CreateDirectory(Path.Combine(moduleFolder, "Dependencies")).FullName;
+        var entryCopy = Path.Combine(moduleFolder, Path.GetFileName(entrySource));
+        var dependencyCopy = Path.Combine(dependenciesFolder, Path.GetFileName(dependencySource));
+        File.Copy(entrySource, entryCopy);
+        File.Copy(dependencySource, dependencyCopy);
+
+        var dependencyName = "LightFrame.ALCFixture.Dependency";
+        Assert.DoesNotContain(AssemblyLoadContext.Default.Assemblies, assembly =>
+            string.Equals(assembly.GetName().Name, dependencyName, StringComparison.Ordinal));
+
+        // Loading the entry assembly creates the production ModuleLoadContext. Invoking its method
+        // forces the CLR to request the unique dependency through that context's Load override.
+        var entry = DefaultAssemblySource.Instance.LoadFrom(entryCopy);
+        var entryType = entry.GetType("Xpleria.LightFrame.ALCFixture.Entry.ModuleEntry", throwOnError: true)!;
+        var getValue = entryType.GetMethod("GetDependencyValue", BindingFlags.Public | BindingFlags.Static)!;
+        Assert.Equal("resolved-through-module-dependencies", getValue.Invoke(null, null));
+
+        var getDependencyAssembly = entryType.GetMethod("GetDependencyAssembly", BindingFlags.Public | BindingFlags.Static)!;
+        var dependencyAssembly = (Assembly)getDependencyAssembly.Invoke(null, null)!;
+        Assert.Equal(dependencyCopy, dependencyAssembly.Location, ignoreCase: true);
+
+        var entryContext = AssemblyLoadContext.GetLoadContext(entry);
+        Assert.NotNull(entryContext);
+        Assert.NotSame(AssemblyLoadContext.Default, entryContext);
+        Assert.Same(entryContext, AssemblyLoadContext.GetLoadContext(dependencyAssembly));
+        Assert.Contains(dependencyAssembly, entryContext.Assemblies);
     }
 
     /// <summary>

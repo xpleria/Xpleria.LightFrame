@@ -14,6 +14,7 @@ using System.Linq;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -44,8 +45,23 @@ using Xunit;
 /// <c>/health</c> endpoint over a real server, OTLP configuration binding, and the two properties
 /// that make structured logs carry <c>TraceId</c>/<c>SpanId</c>.
 /// </summary>
+[Collection(BuildConfigurationCollection.Name)]
 public sealed class ObservabilityTests
 {
+    /// <summary>
+    /// A pre-canceled health request returns a canceled task without resolving the framework state.
+    /// </summary>
+    [Fact]
+    public async Task HealthCheck_PreCanceledToken_ReturnsCanceledTaskWithoutEnumeration()
+    {
+        var check = new LightFrameHealthCheck(new TestApplicationContext(new ThrowOnResolveServiceProvider()));
+        var token = new CancellationToken(canceled: true);
+        var task = check.CheckHealthAsync(new HealthCheckContext(), token);
+
+        Assert.True(task.IsCanceled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+    }
+
     /// <summary>
     /// The health check reports the framework's own state: loaded modules and enabled plugins make
     /// it healthy, with the counts available as data.
@@ -216,6 +232,50 @@ public sealed class ObservabilityTests
     }
 
     /// <summary>
+    /// A real framework span is sent as OTLP/HTTP protobuf to a loopback HTTP collector.
+    /// </summary>
+    [Fact]
+    public async Task AddLightFrameObservability_DeliversTraceThroughOtlpHttpProtobuf()
+    {
+        using var portProbe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        portProbe.Start();
+        var port = ((System.Net.IPEndPoint)portProbe.LocalEndpoint).Port;
+        portProbe.Stop();
+
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        using var captureTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        captureTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+        var captureTask = CaptureOtlpRequestAsync(listener, captureTimeout.Token);
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Observability:Otlp:Endpoint"] = $"http://127.0.0.1:{port}/v1/traces",
+                ["Observability:Otlp:Protocol"] = "HttpProtobuf",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLightFrameObservability(configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var tracerProvider = serviceProvider.GetRequiredService<TracerProvider>();
+        using (var activity = LightFrameDiagnostics.Hosting.StartActivity("contract.otlp.delivery"))
+        {
+            Assert.NotNull(activity);
+            activity.SetTag("contract.marker", "direct-otlp");
+        }
+
+        Assert.True(tracerProvider.ForceFlush());
+        var request = await captureTask;
+        Assert.Equal("/v1/traces", request.Path);
+        Assert.Equal("application/x-protobuf", request.ContentType);
+        Assert.Contains("contract.otlp.delivery", Encoding.UTF8.GetString(request.Body), StringComparison.Ordinal);
+        Assert.NotEmpty(request.Body);
+    }
+
+    /// <summary>
     /// The OTLP exporter is configured from configuration, not hardcoded: endpoint (with scheme),
     /// protocol by name, headers and timeout all reach the exporter's options.
     /// </summary>
@@ -226,7 +286,7 @@ public sealed class ObservabilityTests
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["Observability:Otlp:Endpoint"] = "http://collector.example:4317",
-                ["Observability:Otlp:Protocol"] = "HttpProtobuf",
+                ["Observability:Otlp:Protocol"] = "Grpc",
                 ["Observability:Otlp:Headers"] = "x-api-key=abc",
                 ["Observability:Otlp:TimeoutMilliseconds"] = "7000",
             })
@@ -239,7 +299,7 @@ public sealed class ObservabilityTests
         var options = provider.GetRequiredService<IOptions<OtlpExporterOptions>>().Value;
 
         Assert.Equal(new Uri("http://collector.example:4317"), options.Endpoint);
-        Assert.Equal(OtlpExportProtocol.HttpProtobuf, options.Protocol);
+        Assert.Equal(OtlpExportProtocol.Grpc, options.Protocol);
         Assert.Equal(7000, options.TimeoutMilliseconds);
         Assert.NotNull(options.Headers);
         Assert.Contains("x-api-key=abc", string.Join(";", options.Headers), StringComparison.Ordinal);
@@ -379,6 +439,28 @@ public sealed class ObservabilityTests
         Assert.Contains("contract.logging", seen, StringComparer.Ordinal);
         Assert.Contains("contract.configuration", seen, StringComparer.Ordinal);
         Assert.Contains("contract.web", seen, StringComparer.Ordinal);
+    }
+
+    private sealed record CapturedOtlpRequest(string Path, string? ContentType, byte[] Body);
+
+    private static async Task<CapturedOtlpRequest> CaptureOtlpRequestAsync(HttpListener listener, CancellationToken cancellationToken)
+    {
+        var context = await listener.GetContextAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var body = new MemoryStream();
+        await context.Request.InputStream.CopyToAsync(body, cancellationToken).ConfigureAwait(false);
+        var captured = new CapturedOtlpRequest(context.Request.Url!.AbsolutePath, context.Request.ContentType, body.ToArray());
+        context.Response.StatusCode = (int)HttpStatusCode.OK;
+        context.Response.ContentLength64 = 0;
+        context.Response.Close();
+        return captured;
+    }
+
+    /// <summary>
+    /// Throws if service resolution is attempted; used to prove pre-cancellation is handled first.
+    /// </summary>
+    private sealed class ThrowOnResolveServiceProvider : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => throw new InvalidOperationException("A pre-canceled check must not resolve services.");
     }
 
     /// <summary>

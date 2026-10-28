@@ -392,3 +392,13 @@ Verification after this follow-up: `dotnet build Xpleria.LightFrame.slnx --confi
 - Phase 7 is landed. Remaining release work (publication verification, the pre-1.0 Newtonsoft/core
   boundary, signing assessment, and configuration-format extension-contract review) is listed in
   `agent-docs/Progress-Phase-7.md`.
+
+## Modernization point 3 follow-up — health cancellation and direct telemetry evidence (2026-10-28)
+
+The Part B checkpoint statements above that OTLP sending and the web/bootstrap emission sites were unverified are historical and superseded as follows:
+
+- **A-005:** `LightFrameHealthCheck.CheckHealthAsync` now returns a canceled task immediately for an already-canceled token, before resolving framework services. `HealthCheck_PreCanceledToken_ReturnsCanceledTaskWithoutEnumeration` verifies cancellation and that enumeration is not reached.
+- **Direct OTLP trace delivery:** `AddLightFrameObservability_DeliversTraceThroughOtlpHttpProtobuf` uses the real configured exporter and receives its protobuf request on an in-process loopback HTTP listener at `/v1/traces`; it asserts path, content type, nonempty payload, and the emitted span name. A temporary exporter-removal mutation caused the bounded collector test to fail; restored registration passed. This verifies the trace signal only—not metrics/logs delivery or a live external collector. The test supplies the explicit trace HTTP route and makes no multi-signal routing claim.
+- **Instrumentation emissions:** production web composition asserts `web.pipeline.configure` plus its counter; `BootstrapLoggerCreation_EmitsTheFactoryActivity` asserts the bootstrap-factory activity in an isolated load context. Removing the counter or activity made its test fail; restored code passed.
+
+The complete Release and Debug solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances. The checked-in MTP suites each passed 299 total, 0 failed/skipped across net8.0/net10.0. No CI run or package publication was used. Component health reporting remains deliberately deferred as documented above.

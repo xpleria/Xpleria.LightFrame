@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Web\Xpleria.LightFrame.Web.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.SelfHost\Xpleria.LightFrame.SelfHost.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame.Topshelf\Xpleria.LightFrame.Topshelf.csproj" />
+    <ProjectReference Include="..\AssemblyLoadContextFixtures\Entry\LightFrame.ALCFixture.Entry.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="WebRoot\index.html" />
@@ -19,4 +20,12 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <Target Name="CopyAssemblyLoadContextFixtures" AfterTargets="Build" Condition="'$(TargetFramework)' != ''">
+    <PropertyGroup>
+      <ALCFixtureOutput>$(MSBuildThisFileDirectory)..\AssemblyLoadContextFixtures\Entry\bin\$(Configuration)\netstandard2.0</ALCFixtureOutput>
+    </PropertyGroup>
+    <MakeDir Directories="$(TargetDir)AssemblyLoadContextFixtures" />
+    <Copy SourceFiles="$(ALCFixtureOutput)\LightFrame.ALCFixture.Entry.dll;$(ALCFixtureOutput)\LightFrame.ALCFixture.Dependency.dll"
+          DestinationFolder="$(TargetDir)AssemblyLoadContextFixtures" />
+  </Target>
 </Project>

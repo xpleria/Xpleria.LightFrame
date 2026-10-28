@@ -21,6 +21,26 @@ public sealed class BlockingApplication : IApplication
 {
     private readonly TaskCompletionSource releaseGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly TaskCompletionSource releaseShutdownGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private readonly bool blockShutdown;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BlockingApplication"/> class.
+    /// </summary>
+    /// <param name="blockShutdown">Whether shutdown waits for a test-controlled release or cancellation.</param>
+    public BlockingApplication(bool blockShutdown = false) => this.blockShutdown = blockShutdown;
+
+    /// <summary>
+    /// Gets the token passed to <see cref="InitAsync"/>.
+    /// </summary>
+    public CancellationToken InitCancellationToken { get; private set; }
+
+    /// <summary>
+    /// Gets the token passed to <see cref="ShutdownAsync"/>.
+    /// </summary>
+    public CancellationToken ShutdownCancellationToken { get; private set; }
+
     /// <summary>
     /// Gets a value indicating whether <see cref="InitAsync"/> was entered.
     /// </summary>
@@ -35,6 +55,11 @@ public sealed class BlockingApplication : IApplication
     /// Releases the blocked initialization.
     /// </summary>
     public void ReleaseInit() => this.releaseGate.TrySetResult();
+
+    /// <summary>
+    /// Releases a test-blocked shutdown.
+    /// </summary>
+    public void ReleaseShutdown() => this.releaseShutdownGate.TrySetResult();
 
     /// <inheritdoc/>
     public ComponentType ComponentType => ComponentType.Application;
@@ -52,16 +77,18 @@ public sealed class BlockingApplication : IApplication
     public Task InitAsync(CancellationToken cancellationToken = default)
     {
         this.InitStarted = true;
-        return this.releaseGate.Task;
+        this.InitCancellationToken = cancellationToken;
+        return this.releaseGate.Task.WaitAsync(cancellationToken);
     }
 
     /// <inheritdoc/>
     public Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
         this.ShutdownCalled = true;
-        return Task.CompletedTask;
+        this.ShutdownCancellationToken = cancellationToken;
+        return this.blockShutdown ? this.releaseShutdownGate.Task.WaitAsync(cancellationToken) : Task.CompletedTask;
     }
 
     /// <inheritdoc/>
-    public Task WaitForInitializationAsync(CancellationToken cancellationToken = default) => this.releaseGate.Task;
+    public Task WaitForInitializationAsync(CancellationToken cancellationToken = default) => this.releaseGate.Task.WaitAsync(cancellationToken);
 }

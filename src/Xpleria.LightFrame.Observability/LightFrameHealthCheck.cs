@@ -55,6 +55,11 @@ public sealed class LightFrameHealthCheck : IHealthCheck
     /// <inheritdoc/>
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<HealthCheckResult>(cancellationToken);
+        }
+
         var modules = this.applicationContext.ServiceProvider.GetServices<IModule>().ToList();
         var plugins = this.applicationContext.ServiceProvider.GetServices<IPlugin>().ToList();
 

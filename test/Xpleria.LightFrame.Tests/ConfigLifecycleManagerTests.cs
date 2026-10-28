@@ -124,6 +124,32 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     }
 
     /// <summary>
+    /// Tests that multiple unbindable owners sharing one file are all quarantined and repaired while unrelated data survives.
+    /// </summary>
+    [Fact]
+    public void EnsureValidConfigFile_MultipleUnbindableOwners_QuarantinesAndRepairsBoth()
+    {
+        var owners = new Xpleria.LightFrame.Configuration.IComponentConfig[]
+        {
+            new TestUserConfig(),
+            new TestDevConfig(),
+        };
+        var path = this.manager.EnsureValidConfigFile(owners);
+        var corrupted = """{"UserSettings":{"theme":123},"DevSettings":{"parameter":456},"other":{"a":1}}""";
+        File.WriteAllText(path, corrupted);
+
+        this.manager.EnsureValidConfigFile(owners);
+
+        Assert.True(File.Exists(path + ".bad.json"));
+        Assert.Equal(corrupted, File.ReadAllText(path + ".bad.json"));
+        var document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.Equal("Dark", document["UserSettings"]!["theme"]!.GetValue<string>());
+        Assert.Equal("en-US", document["UserSettings"]!["language"]!.GetValue<string>());
+        Assert.Equal("default-parameter", document["DevSettings"]!["parameter"]!.GetValue<string>());
+        Assert.Equal(1, document["other"]!["a"]!.GetValue<int>());
+    }
+
+    /// <summary>
     /// Tests that a file which is not a JSON document at all is quarantined whole and fully
     /// regenerated.
     /// </summary>

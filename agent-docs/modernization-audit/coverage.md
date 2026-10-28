@@ -1,6 +1,6 @@
 # Coverage matrix — modernization audit
 
-Status terms: **Checked** = source and/or direct evidence examined; **In progress** = only initial evidence; **Not checked** = audit work remains. This describes audit coverage, not product completeness. The matrix preserves initial phase/coverage evidence at HEAD `55277c5`; see the dated follow-ups for current A-002/A-003/A-008/A-009 status.
+Status terms: **Checked** = source and/or direct evidence examined; **In progress** = only initial evidence; **Not checked** = audit work remains. This describes audit coverage, not product completeness. The matrix preserves initial phase/coverage evidence at HEAD `55277c5`; see the dated follow-ups for current A-002/A-003/A-004/A-005/A-008/A-009 status and point-3 verification.
 
 | Phase / subsystem | Scope represented by plan | Audit status | Evidence still needed |
 |---|---|---|---|
@@ -33,3 +33,16 @@ Status terms: **Checked** = source and/or direct evidence examined; **In progres
 | A-009 — explicit-null section treated as absent | **Fixed and regression-tested** | `TryGetPropertyValue` distinguishes missing from present-null; present-null is `Unbindable`. The regression test confirms the original JSON is preserved in `.bad.json`, defaults are restored, and sibling data survives. |
 
 Debug and Release whole-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances each. The checked-in MTP command reported 279 passed, 0 failed, 0 skipped in each configuration (net8.0: 140; net10.0: 139). Audit rounds 1–5 closed the A-008/A-009 review with no blocker; round 5 noted only that synchronous cancellation callbacks could delay stop notification. Point 2 now fixes A-002/A-003, with red/green tests and full Release/Debug rebuild/test results recorded in Snapshot 7. The 2026-10-28 independent point-2 audit found no blockers; its optional case-variation test suggestion is recorded in the audit notes and was not implemented. CI success is not a gate at this stage, per owner direction.
+
+## Follow-up — owner-authorized point 3 (2026-10-28)
+
+| Point-3 scope | Current evidence | Remaining limit |
+|---|---|---|
+| Host lifecycle cancellation | `ApplicationHostedServiceTests.HostStartCancellation_IsForwardedToApplicationInitialization` and `HostStopCancellation_IsForwardedToApplicationShutdown` verify host tokens reach pending application operations and cancellation completes them. | Windows service/systemd install and shutdown are not exercised end-to-end. |
+| Real ALC dependency resolution | `ModuleLoadContext_LoadFromEntryAssembly_ResolvesDependencyThroughLoadChain` loads an isolated entry fixture and resolves its unique dependency through the production load chain into the same non-default context. The dependency-probe mutation made it fail. | Runtime collectible-context unload is still outside scope. |
+| Multiple config owners | `EnsureValidConfigFile_MultipleUnbindableOwners_QuarantinesAndRepairsBoth` verifies both bad sections, exact backup, defaults and unrelated sibling data. | No additional configuration-format contract was introduced. |
+| Production web composition / A-004 | `ProductionWebCompositionTests.ConfigureAppInternal_ComposesPluginAssetsRoutesFallbackAndSignalR` covers embedded asset, MVC route, SPA fallback, owner gating, SignalR negotiate and WebSocket handshake through `WebModule.ConfigureAppInternal`; disabling and re-enabling the plugin exercises live gate state. Gate-bypass mutation failed at the disabled-asset assertion. | Live external hosting and already-open hub behavior remain outside this test. |
+| Health cancellation / A-005 | Pre-canceled token returns a canceled task before service enumeration; `HealthCheck_PreCanceledToken_ReturnsCanceledTaskWithoutEnumeration` passes. | Cancellation arriving after this synchronous check begins is not separately exercised. |
+| Direct OTLP + remaining emission points | A loopback HTTP collector receives the real trace exporter’s protobuf request at `/v1/traces`. The web pipeline test asserts its activity and counter; the bootstrap logger test asserts its activity. Mutating the exporter, counter increment, or bootstrap `StartActivity` makes the corresponding regression fail. | Direct collector delivery is verified for traces only; metrics/logs transport is not covered. No external collector or CI service is used. |
+
+Current full verification: Release and Debug solution rebuilds each passed (0 errors; 8 existing S1133 warning instances); each checked-in MTP suite passed 299 total, 0 failed, 0 skipped, with both net8.0 and net10.0 assemblies passing. See Snapshot 8. The independent read-only audit completed 2026-10-28 with no blockers or logic errors; the reviewer did not build or run tests.

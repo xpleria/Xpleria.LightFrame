@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Xpleria.LightFrame;
 using Xpleria.LightFrame.ServiceHosting;
 using Xpleria.LightFrame.Tests.Fixtures;
 using Xunit;
@@ -64,5 +65,70 @@ public sealed class ApplicationHostedServiceTests
         // Stop cascades into the application's shutdown.
         await hostedService.StopAsync(TestContext.Current.CancellationToken);
         Assert.True(application.ShutdownCalled);
+    }
+
+    /// <summary>
+    /// Tests that host startup cancellation is forwarded to the application's initialization gate.
+    /// </summary>
+    [Fact]
+    public async Task HostStartCancellation_IsForwardedToApplicationInitialization()
+    {
+        var application = new BlockingApplication();
+        using var host = CreateHost(application);
+        using var cancellation = new CancellationTokenSource();
+        var startTask = host.StartAsync(cancellation.Token);
+
+        try
+        {
+            Assert.True(application.InitStarted);
+            Assert.True(application.InitCancellationToken.CanBeCanceled);
+            await cancellation.CancelAsync();
+            Assert.True(application.InitCancellationToken.IsCancellationRequested);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => startTask.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await cancellation.CancelAsync();
+            application.ReleaseInit();
+        }
+    }
+
+    /// <summary>
+    /// Tests that host shutdown cancellation reaches the application's orderly shutdown operation.
+    /// </summary>
+    [Fact]
+    public async Task HostStopCancellation_IsForwardedToApplicationShutdown()
+    {
+        var application = new BlockingApplication(blockShutdown: true);
+        application.ReleaseInit();
+        using var host = CreateHost(application);
+        await host.StartAsync(TestContext.Current.CancellationToken);
+        using var cancellation = new CancellationTokenSource();
+        var stopTask = host.StopAsync(cancellation.Token);
+
+        try
+        {
+            Assert.True(application.ShutdownCalled);
+            Assert.True(application.ShutdownCancellationToken.CanBeCanceled);
+            await cancellation.CancelAsync();
+            Assert.True(application.ShutdownCancellationToken.IsCancellationRequested);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopTask.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await cancellation.CancelAsync();
+            application.ReleaseShutdown();
+        }
+    }
+
+    private static IHost CreateHost(IApplication application)
+    {
+        return new HostBuilder()
+            .ConfigureServices(services =>
+            {
+                services.AddSingleton(application);
+                services.AddHostedService<ApplicationHostedService>();
+            })
+            .Build();
     }
 }
