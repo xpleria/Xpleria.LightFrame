@@ -134,3 +134,20 @@ No live Bitbucket pipeline run or publish was triggered. No publish credentials 
 - Debug rebuild: `dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Debug -t:Rebuild` — succeeded with 0 errors and 8 existing S1133 warning instances.
 - Debug suite: `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Debug --coverage --results-directory C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-tests/debug` — 299 passed, 0 failed/skipped across net8.0 and net10.0.
 - This closes point 4's pending local test evidence. Package metadata was already inspected in Snapshot 9. No package was published; point-4 changes remain uncommitted at this snapshot.
+
+## Snapshot 12 — point 5 same-major dependency maintenance (2026-10-28)
+
+- The current NuGet flat-container comparison inspected all 49 `PackageVersion` entries. It found 29 entries (28 package IDs) behind the latest stable version within their current major; after updating, a second comparison found 0 remaining same-major lagging pins.
+- Updated groups: 12 net10 `Microsoft.Extensions.*` pins to 10.0.14; `Microsoft.AspNetCore.TestHost` net10 10.0.14 and net8 8.0.33; `JsonSchema.Net` 9.5.0; NLog.Extensions.Logging 6.2.2; Newtonsoft.Json 13.0.4; all six OpenTelemetry packages 1.20.1; SourceLink/NetAnalyzers 10.0.403; Meziantou 3.0.317; Roslynator 5.0.1; xunit.v3 4.0.2; CodeCoverage 18.12.0. Existing majors were preserved; Scrutor 6.1.0 remains.
+- `dotnet restore Xpleria.LightFrame.slnx` succeeded; a direct-package resolution check confirmed the updated versions across relevant TFMs. TFM-specific nuspec groups for OpenTelemetry 1.20.1 and NLog.Extensions.Logging 6.2.2 retain compatible net8 floors.
+- Release and Debug full-solution rebuilds succeeded with 0 errors and 8 existing S1133 warning instances. The checked-in MTP full-suite command in each configuration passed 299 tests, 0 failed/skipped across net8.0/net10.0. Artifacts: `C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point5-tests/{release,debug}`.
+- The vulnerability scan returned no vulnerable-package entries across 19 solution projects.
+- Release pack command: `dotnet pack Xpleria.LightFrame.slnx --configuration Release --no-restore --output C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point5-pack` succeeded. It emitted 12 `.nupkg` and 12 `.snupkg` at `0.2.0-preview.1`; all nupkg README metadata/content and updated NLog/OpenTelemetry dependency versions were inspected. Nothing was published.
+- At this snapshot, the independent point-five read-only audit was pending; see Snapshot 13 for its later outcome. Point-5 changes remain uncommitted/unpushed.
+
+## Snapshot 13 — independent point-five audit (2026-10-28)
+
+- An independent reviewer inspected `git diff HEAD` and all six changed files. The read-only audit passed with no blockers, logic/documentation errors, or non-blocking suggestions.
+- The reviewer confirmed the package updates stay within existing majors, net8 pins and the documented Scrutor 6.1.0 constraint remain intact, and OpenTelemetry 1.20.1 retains compatible net8 dependency floors. Scrutor 7.0.0's net8 nuspec requires 10.0.0 dependencies, supporting its exclusion.
+- The reviewer did not restore, build, test, pack, edit, commit, push, or publish. The Release/Debug verification and local pack evidence above were run separately by the implementer.
+- Point-five changes remain uncommitted and unpushed; nothing was published.

@@ -37,23 +37,23 @@
 		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
 		<PackageVersion Include="Microsoft.Extensions.Options" Version="8.0.2" />
 		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
-		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.2" />
+		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.33" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-		<PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.12" />
-		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.12" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.14" />
 	</ItemGroup>
 
 	<!-- TFM-independent dependencies. -->
@@ -69,11 +69,11 @@
 		     module/plugin/component discovery; it populates the registrations, the per-module
 		     provider stays LightFrame's. -->
 		<PackageVersion Include="Scrutor" Version="6.1.0" />
-		<PackageVersion Include="JsonSchema.Net" Version="9.4.1" />
-		<PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
+		<PackageVersion Include="JsonSchema.Net" Version="9.5.0" />
+		<PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageVersion Include="Mono.Options" Version="6.12.0.148" />
 		<PackageVersion Include="Topshelf" Version="4.3.0" />
-		<PackageVersion Include="NLog.Extensions.Logging" Version="6.0.0" />
+		<PackageVersion Include="NLog.Extensions.Logging" Version="6.2.2" />
 		<!--
 			Serilog (Phase 6, Level 4): the Xpleria.LightFrame.Logging.Serilog extension package.
 			Serilog.Extensions.Hosting 10.0.0 is the version named by docs/upgrade/04-Logging.md.
@@ -84,17 +84,16 @@
 		<PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.1" />
 		<!--
 			Observability (Phase 6, Level 7): the Xpleria.LightFrame.Observability extension
-			package. Only OpenTelemetry 1.19.1 exists at that patch (the instrumentation packages
-			stop at 1.19.0), so the two numbers differ deliberately. All six ship a net8.0
-			assembly that floors Microsoft.Extensions.* at 8.0.0/8.0.2, so one version serves both
-			TFMs without touching this repo's pinned net8.0 versions.
+			package. All six OpenTelemetry packages now use 1.20.1. Their applicable net8.0
+			dependency groups keep Microsoft.Extensions.* floors at 8.0.0/8.0.2; net10.0 groups
+			use 10.0.0. One version serves both TFMs without changing this repo's net8.0 pins.
 		-->
-		<PackageVersion Include="OpenTelemetry" Version="1.19.1" />
-		<PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />
-		<PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
-		<PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.19.0" />
-		<PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.19.0" />
-		<PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.19.0" />
+		<PackageVersion Include="OpenTelemetry" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
 	</ItemGroup>
 
 	<!--
@@ -105,26 +104,26 @@
 	-->
 	<ItemGroup>
 		<PackageVersion Include="GitVersion.MsBuild" Version="6.8.2" />
-		<PackageVersion Include="Microsoft.SourceLink.Bitbucket.Git" Version="10.0.400" />
+		<PackageVersion Include="Microsoft.SourceLink.Bitbucket.Git" Version="10.0.403" />
 	</ItemGroup>
 
 	<!-- Analyzers. PrivateAssets is applied where they are referenced. -->
 	<ItemGroup>
-		<PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.400" />
-		<PackageVersion Include="Meziantou.Analyzer" Version="3.0.290" />
-		<PackageVersion Include="Roslynator.Analyzers" Version="5.0.0" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403" />
+		<PackageVersion Include="Meziantou.Analyzer" Version="3.0.317" />
+		<PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
 		<PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
 	</ItemGroup>
 
 	<!-- Test-only packages. -->
 	<ItemGroup>
-		<PackageVersion Include="xunit.v3" Version="4.0.1" />
+		<PackageVersion Include="xunit.v3" Version="4.0.2" />
 		<!--
 			Coverage under Microsoft.Testing.Platform. The old coverlet.* packages are VSTest
 			collectors and are not used here; the MTP code-coverage extension is the supported
 			path and is what the dotnet test coverage switch drives.
 		-->
-		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.11.0" />
+		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
 	</ItemGroup>
 
 </Project>
