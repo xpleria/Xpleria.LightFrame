@@ -40,3 +40,53 @@
 ## Known audit limitation
 
 No live Bitbucket pipeline run or publish was triggered. No publish credentials were accessed. The release and dependency configuration was reviewed, the fresh pack/nuspec/symbol output was inspected, and the vulnerability scan reported no vulnerable packages; see `findings.md` for remaining open verification and coverage gaps. The GenericService scratch probe generated `Config/user-settings.json`, `Config/dev-config.json`, and `Config/prefs.json` in the repo working directory via assembly scanning; the three generated files were inspected and removed. Final `git status` shows only the audit folder untracked; no implementation files changed.
+
+## Snapshot 2 — authorized point 1 remediation (2026-10-27)
+
+- Branch `feature/modernization`; starting HEAD `148d794`. The point-1 source, test, and documentation changes are uncommitted in the working tree.
+- Red-first proof: A-008 regression timed out before the fix; A-009 regression failed because `.bad.json` was absent before the fix. Both tests passed after their respective fixes.
+- Focused Release tests: A-008 passed on net8.0 and net10.0; A-009 passed on net10.0; the combined A-008/config-lifecycle group passed 11/11 on net8.0.
+- `dotnet build Xpleria.LightFrame.slnx -c Release -t:Rebuild`: passed, 0 errors, 8 existing S1133 warning instances.
+- `dotnet build Xpleria.LightFrame.slnx -c Debug -t:Rebuild`: passed, 0 errors, 8 existing S1133 warning instances.
+- `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage`: passed, 273 total, 0 failed, 0 skipped; both net8.0 and net10.0 test assemblies passed and emitted two coverage artifacts.
+- `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Debug --coverage`: passed, 273 total, 0 failed, 0 skipped; both net8.0 and net10.0 test assemblies passed and emitted two coverage artifacts.
+- No CI run or publish was used as a prerequisite; no package was published. The first independent review found an A-008 early-stop gap; see Snapshot 3 for its resolution and re-audit status.
+
+## Snapshot 3 — independent audit follow-up for A-008 (2026-10-27)
+
+- The first independent reviewer found that `ServiceFactory.RunAsync` could still wait indefinitely if `Stopped` arrived while `StartAsync` or `WaitForInitializationAsync` remained pending. The source and regression tests were expanded to race both operations against the subscribed stop task.
+- `RunAsync_Completes_WhenStoppedBeforeInitializationCompletes` produced a timeout before the stop-vs-operation race was added. The startup test `RunAsync_Completes_WhenStoppedBeforeStartupCompletes` passed with the implementation; a temporary, targeted removal of the start-race branch made it time out. The original source bytes were restored exactly after that discriminator run.
+- `dotnet build Xpleria.LightFrame.slnx -c Release -t:Rebuild`: passed, 0 errors, 8 existing S1133 warning instances.
+- `dotnet build Xpleria.LightFrame.slnx -c Debug -t:Rebuild`: passed, 0 errors, 8 existing S1133 warning instances.
+- `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage`: passed, 277 total, 0 failed, 0 skipped; both net8.0/net10.0 test assemblies passed and emitted coverage artifacts.
+- `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Debug --coverage`: passed, 277 total, 0 failed, 0 skipped; both net8.0/net10.0 test assemblies passed and emitted coverage artifacts.
+- `git diff --check` passed after the follow-up. CI success was not used as a gate; no package was published. Independent re-audit pending.
+
+## Snapshot 4 — second audit follow-up for A-008 test evidence (2026-10-27)
+
+- The second independent review found A-008 and A-009 behavior appeared resolved in source, but flagged the README's attribution of the pending-init test as the original lost-event regression. The fixture/comment and documentation now distinguish the original event-before-subscription test from the separate pending-initialization and pending-startup tests.
+- The original lost-event test was run with `ServiceFactory.cs` from unmodified HEAD `148d794`; it failed as expected with `TimeoutException` (total 1, failed 1). The current production source was restored byte-identically.
+- `dotnet build Xpleria.LightFrame.slnx -c Release -t:Rebuild`: passed, 0 errors, 8 existing S1133 warning instances.
+- `dotnet build Xpleria.LightFrame.slnx -c Debug -t:Rebuild`: passed, 0 errors, 8 existing S1133 warning instances.
+- `dotnet test Xpleria.LightFrame.slnx --configuration Release --coverage`: passed, 277 total, 0 failed, 0 skipped; both net8.0/net10.0 assemblies passed.
+- `dotnet test Xpleria.LightFrame.slnx --configuration Debug --coverage`: passed, 277 total, 0 failed, 0 skipped; both net8.0/net10.0 assemblies passed.
+- `git diff --check` passed. No CI gate or package publication was used. A final independent re-audit is pending.
+
+## Snapshot 5 — stop completion and service ownership follow-up (2026-10-27)
+
+- The third independent review found that `GenericService.StopAsync` raised `Stopped` before awaited shutdown completed, so the runner could return and release the single-instance lock before cleanup. It also noted that pending operations were not canceled and an `IDisposable` service was not disposed.
+- Remediation: `IService.Stopped` is documented as post-shutdown; `GenericService` raises it after host/application shutdown; `ServiceFactory.RunAsync` passes a run-scoped token to startup and initialization, cancels on stop, observes late faults, detaches the handler, and disposes an `IDisposable` service in `finally`.
+- `GenericServiceStopLifecycleTests.StopAsync_RaisesStoppedAfterApplicationShutdownCompletes` blocks application shutdown and verifies the event is withheld until the gate opens. Pending-start and pending-init tests assert cancellation and disposal.
+- Focused `GenericServiceStopLifecycleTests` + `ServiceFactoryStopWaitTests` on Release/net10.0: 4 passed, 0 failed.
+- Release and Debug whole-solution rebuilds: 0 errors, 8 existing S1133 warning instances each.
+- Checked-in MTP Release and Debug full runs: 279 passed, 0 failed, 0 skipped per configuration; targeted per-TFM runs: net8.0 140/140 and net10.0 139/139 in each configuration.
+- CI is not a gate and no package was published. Points 2–6 remain recommended and unauthorized. Final independent re-audit pending.
+
+## Snapshot 6 — deferred ownership for non-cooperative operations (2026-10-27)
+
+- The fourth independent audit found the runner could return and dispose a service/release the instance lock while pending startup or initialization ignored cancellation and continued.
+- Latest remediation transfers the pending operation, service, run cancellation source, and instance lock to deferred cleanup. The method returns promptly; cleanup waits for the operation, observes faults, then disposes/releases. If the task never settles, the instance lock remains held indefinitely to prevent use-after-dispose and overlap.
+- Pending-init and pending-start tests assert the service remains undisposed until the gated operation settles. The pending-start test uses `singleInstanceProcess: true`, invokes a second run under the same `LightFrame_Instance`, and confirms it does not start a second service before the first operation completes.
+- Focused Release/net10.0 lifecycle and ServiceFactory tests after this change: 4 passed, 0 failed.
+- Release and Debug whole-solution rebuilds after this change passed with 0 errors and 8 existing S1133 warning instances each. The checked-in MTP suites passed 279/279 in both configurations, 0 failed/skipped; targeted per-TFM runs passed net8.0 140/140 and net10.0 139/139 in Release and Debug.
+- Round 5 final independent read-only audit found no blocking defect in A-008/A-009. It noted a non-blocking risk: synchronous cancellation callbacks could delay the stop signal; no such callback was identified in the reviewed diff. The audit was read-only; no builds, tests, or CI were run. No package was published; CI is not a gate; points 2–6 remain unauthorized.

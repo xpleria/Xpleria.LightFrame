@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame;
 
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame.CommandLine;
@@ -64,25 +65,58 @@ public static class ServiceFactory
     public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
         where TService : class, IService, new()
     {
-        // Single-instance guard: a per-instance file lock in a machine-scoped directory (the
-        // instance name comes from the P1 resolution seam). Released when the method returns.
-        using var instanceLock = singleInstanceProcess ? TryAcquireInstanceLock<TService>() : null;
+        var instanceLock = singleInstanceProcess ? TryAcquireInstanceLock<TService>() : null;
         if (singleInstanceProcess && instanceLock is null)
         {
             return;
         }
 
-        serviceInfo ??= ServiceInfo.Default();
-
-        var service = new TService();
-        var started = await service.StartAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
-        if (!started)
+        IService? service = null;
+        CancellationTokenSource? runCancellation = null;
+        EventHandler<EventArgs>? stopHandler = null;
+        TaskCompletionSource? stopped = null;
+        Task? operationInFlight = null;
+        try
         {
-            return;
-        }
+            serviceInfo ??= ServiceInfo.Default();
+            var serviceInstance = new TService();
+            service = serviceInstance;
+            var cancellation = new CancellationTokenSource();
+            runCancellation = cancellation;
+            var stopCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            stopped = stopCompletion;
+            EventHandler<EventArgs> handler = (_, _) => HandleStopped(cancellation, stopCompletion);
+            stopHandler = handler;
+            serviceInstance.Stopped += handler;
 
-        await service.WaitForInitializationAsync().ConfigureAwait(false);
-        await WaitForStoppedAsync(service).ConfigureAwait(false);
+            var startTask = serviceInstance.StartAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated, cancellation.Token);
+            operationInFlight = startTask;
+            if (!await WaitForOperationOrStoppedAsync(startTask, stopCompletion.Task, cancellation.Token).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            var started = await startTask.ConfigureAwait(false);
+            operationInFlight = null;
+            if (!started)
+            {
+                return;
+            }
+
+            var initializationTask = serviceInstance.WaitForInitializationAsync(cancellation.Token);
+            operationInFlight = initializationTask;
+            if (!await WaitForOperationOrStoppedAsync(initializationTask, stopCompletion.Task, cancellation.Token).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            operationInFlight = null;
+            await stopCompletion.Task.ConfigureAwait(false);
+        }
+        finally
+        {
+            FinalizeRun(service, stopHandler, runCancellation, stopped, operationInFlight, instanceLock);
+        }
     }
 
     /// <summary>
@@ -128,6 +162,117 @@ public static class ServiceFactory
         return RunAsync<ApplicationService>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
 
+    private static void HandleStopped(CancellationTokenSource runCancellation, TaskCompletionSource stopped)
+    {
+        try
+        {
+            runCancellation.Cancel();
+            stopped.TrySetResult();
+        }
+        catch (ObjectDisposedException)
+        {
+            stopped.TrySetResult();
+        }
+        catch (Exception exception)
+        {
+            stopped.TrySetException(exception);
+        }
+    }
+
+    private static async Task<bool> WaitForOperationOrStoppedAsync(Task operation, Task stopped, CancellationToken stopToken)
+    {
+        if (await Task.WhenAny(operation, stopped).ConfigureAwait(false) == stopped)
+        {
+            await stopped.ConfigureAwait(false);
+            ObserveTaskFault(operation);
+            return false;
+        }
+
+        try
+        {
+            await operation.ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+        {
+            await stopped.ConfigureAwait(false);
+            ObserveTaskFault(operation);
+            return false;
+        }
+    }
+
+    private static void FinalizeRun(IService? service, EventHandler<EventArgs>? stopHandler, CancellationTokenSource? runCancellation, TaskCompletionSource? stopped, Task? operationInFlight, InstanceLock? instanceLock)
+    {
+        if (service is not null && stopHandler is not null)
+        {
+            service.Stopped -= stopHandler;
+        }
+
+        if (stopped is not null && stopped.Task.IsFaulted)
+        {
+            _ = stopped.Task.Exception;
+        }
+
+        // If stop beats non-cooperative work, preserve service and lock ownership until it settles.
+        if (service is not null && runCancellation is not null && stopped?.Task.IsCompleted == true && operationInFlight is { IsCompleted: false } pendingOperation)
+        {
+            DeferCleanupAfterOperation(pendingOperation, service, runCancellation, instanceLock);
+        }
+        else
+        {
+            DisposeOwnedResources(service, runCancellation, instanceLock);
+        }
+    }
+
+    private static void DeferCleanupAfterOperation(Task operation, IService service, CancellationTokenSource runCancellation, InstanceLock? instanceLock)
+    {
+        var cleanupTask = CleanupAfterOperationAsync(operation, service, runCancellation, instanceLock);
+        ObserveTaskFault(cleanupTask);
+    }
+
+    private static async Task CleanupAfterOperationAsync(Task operation, IService service, CancellationTokenSource runCancellation, InstanceLock? instanceLock)
+    {
+        try
+        {
+            await operation.ConfigureAwait(false);
+        }
+        finally
+        {
+            DisposeOwnedResources(service, runCancellation, instanceLock);
+        }
+    }
+
+    private static void DisposeOwnedResources(IService? service, CancellationTokenSource? runCancellation, InstanceLock? instanceLock)
+    {
+        try
+        {
+            if (service is IDisposable disposableService)
+            {
+                disposableService.Dispose();
+            }
+        }
+        finally
+        {
+            try
+            {
+                runCancellation?.Dispose();
+            }
+            finally
+            {
+                instanceLock?.Dispose();
+            }
+        }
+    }
+
+    private static void ObserveTaskFault(Task task)
+    {
+        _ = task.ContinueWith(
+            static completedTask => _ = completedTask.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
     private static InstanceLock? TryAcquireInstanceLock<TService>()
         where TService : class, IService, new()
     {
@@ -135,20 +280,5 @@ public static class ServiceFactory
         var paths = new LightFramePaths(configuration);
         var applicationName = typeof(TService).Assembly.GetName().Name ?? "Xpleria.LightFrame";
         return InstanceLock.TryAcquire(applicationName, paths.Instance);
-    }
-
-    private static async Task WaitForStoppedAsync(IService service)
-    {
-        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        void Handler(object? sender, EventArgs eventArgs)
-        {
-            service.Stopped -= Handler;
-            stopped.TrySetResult();
-        }
-
-        service.Stopped += Handler;
-
-        await stopped.Task.ConfigureAwait(false);
     }
 }

@@ -1,7 +1,6 @@
 # Progress — Phase 4: Configuration system
 
-> Status: **P4 complete and gated; the external review round (2026-10-09) applied — see §Review
-> round below for the fixes and the tracked remainder. P5 not started.**
+> Status: **P4's original gate and the external review round (2026-10-09) remain complete. The 2026-10-27 modernization audit found and fixed A-009's explicit-null section handling; current regression evidence is recorded at the end of this file. P5 not started.**
 
 Source plan: `agent-docs/Phase-Plan.md` §Phase 4 ("genuinely additive"), `docs/upgrade/03-Configuration-System.md`
 (§3.2 target state, §3.2.4 load→bind, §3.2.7 write path, §3.2.8 shared paths, §3.2.9 the bridge,
@@ -160,7 +159,8 @@ server-ordering/shutdown tests deferred to P5. 155/155 tests across both TFMs; g
 ## Tests (what the gate exercises)
 
 - `ConfigLifecycleManagerTests` — missing file → defaults; absent section → defaults, no
-  quarantine, other sections preserved; valid section → byte-for-byte untouched; unbindable
+  quarantine, other sections preserved; explicit-null section → unbindable, `.bad.json` retains the
+  original and defaults repair only that section; valid section → byte-for-byte untouched; unbindable
   section → `.bad.json` with the original, section repaired, siblings survive; unparseable file →
   whole-file quarantine + regeneration; shared file → one file, two sections; unknown enum values → fail-fast;
   internal `InspectSection` classification.
@@ -204,3 +204,21 @@ The owner settled all three follow-up choices (see `Owner-Decisions-Resolution-2
 P5 (Web stack · pipeline only) can consume: `IComponentConfig.UserEditable` (the settings hub's
 whitelist), the write path (`UpdateUserSection` → file watcher → `IOptionsMonitor` push — the
 `Task.Run` fan-out replacement), and the host `IConfiguration` now carrying component files.
+
+## Modernization-audit remediation follow-up — A-009 (2026-10-27)
+
+`ConfigLifecycleManager.InspectSection` now distinguishes an absent JSON property from a present explicit `null` via `JsonObject.TryGetPropertyValue`. Missing remains `Absent`; explicit null is `Unbindable`, so the existing per-section repair path preserves the original file in `.bad.json`, restores the owner's defaults, and retains sibling sections. `ConfigLifecycleManagerTests.EnsureValidConfigFile_ExplicitNullSection_QuarantinedAndRepaired` failed before the fix because no recovery copy was created and passes afterward; its assertions cover the exact original JSON backup, repaired defaults, and preserved sibling data.
+
+Debug and Release whole-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances; the full checked-in MTP suite passed 273/273 in both configurations across net8.0/net10.0 at this A-009 remediation snapshot. The original P4 implementation gate remains complete; this is a verified audit remediation, not a new configuration-format contract. See `agent-docs/modernization-audit/README.md` and `snapshots.md` for the ordered follow-up and full evidence.
+
+## Later verification after A-008 early-stop follow-up (2026-10-27)
+
+The A-008 follow-up expanded `ServiceFactory.RunAsync` to race startup and initialization against the stop notification. Debug and Release whole-solution rebuilds subsequently passed with 0 errors and 8 existing S1133 warning instances; the full checked-in MTP suite passed 277/277 in both configurations across net8.0/net10.0. No configuration-format behavior changed. See `agent-docs/modernization-audit/snapshots.md` Snapshot 4 for the current regression evidence and re-audit status.
+
+## Audit-round-2 documentation follow-up (2026-10-27)
+
+The second independent review identified an A-008 test-role attribution ambiguity in the README; it is corrected, and the original lost-event test now explicitly signals stop after creating its completed initialization task. That test failed against HEAD `148d794` with the expected timeout. No configuration-format implementation changed. The round-2 Release/Debug rebuilds succeeded with 0 errors and 8 existing S1133 warning instances; both full test runs passed 277/277. Final independent re-audit pending at that snapshot.
+
+## Later A-008 lifecycle follow-up (2026-10-27)
+
+The third independent audit found `Stopped` could precede host/application shutdown completion. The fourth found pending operations could continue after runner return and disposal. The latest remediation makes `Stopped` post-shutdown, cancels a run-scoped token, and retains service/lock ownership in deferred cleanup until any pending operation settles; no configuration-format behavior changed. The pending-start test verifies the actual same-instance lock excludes a second run while startup is outstanding. Focused tests passed 4/4. After deferred ownership was added, Release/Debug rebuilds passed with 0 errors and 8 existing S1133 warnings; full MTP suites passed 279/279 each (net8.0 140; net10.0 139), 0 failed/skipped. Round 5 final independent audit found no blocker; its non-blocking cancellation-callback delay suggestion is recorded in the audit follow-up.

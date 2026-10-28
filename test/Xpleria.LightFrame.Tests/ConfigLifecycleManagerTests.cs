@@ -104,6 +104,26 @@ public sealed class ConfigLifecycleManagerTests : IDisposable
     }
 
     /// <summary>
+    /// Tests that an explicit null section is treated as corruption, preserved, and repaired.
+    /// </summary>
+    [Fact]
+    public void EnsureValidConfigFile_ExplicitNullSection_QuarantinedAndRepaired()
+    {
+        var path = this.manager.EnsureValidConfigFile([new TestUserConfig()]);
+        var corrupted = """{"UserSettings":null,"other":{"a":1}}""";
+        File.WriteAllText(path, corrupted);
+
+        this.manager.EnsureValidConfigFile([new TestUserConfig()]);
+
+        Assert.True(File.Exists(path + ".bad.json"));
+        Assert.Equal(corrupted, File.ReadAllText(path + ".bad.json"));
+
+        var document = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.Equal("Dark", document["UserSettings"]!["theme"]!.GetValue<string>());
+        Assert.Equal(1, document["other"]!["a"]!.GetValue<int>());
+    }
+
+    /// <summary>
     /// Tests that a file which is not a JSON document at all is quarantined whole and fully
     /// regenerated.
     /// </summary>

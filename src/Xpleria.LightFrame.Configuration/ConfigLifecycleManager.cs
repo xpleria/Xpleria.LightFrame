@@ -236,10 +236,14 @@ public sealed class ConfigLifecycleManager
     /// <see cref="SectionState.Unbindable"/>.</returns>
     internal static SectionState InspectSection(JsonObject document, IComponentConfig owner)
     {
-        var section = document[owner.SectionName];
-        if (section is null)
+        if (!document.TryGetPropertyValue(owner.SectionName, out var section))
         {
             return SectionState.Absent;
+        }
+
+        if (section is null)
+        {
+            return SectionState.Unbindable;
         }
 
         try

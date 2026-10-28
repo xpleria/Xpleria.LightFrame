@@ -155,8 +155,6 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
                 await this.cancellationTokenSource.CancelAsync().ConfigureAwait(false);
             }
 
-            this.FireStoppedEvent();
-
             if (this.host is not null)
             {
                 // The host stop runs the hosted services' StopAsync in reverse registration
@@ -168,6 +166,8 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
             {
                 await this.Application.ShutdownAsync(cancellationToken).ConfigureAwait(false);
             }
+
+            this.FireStoppedEvent();
         }
         catch (Exception e)
         {

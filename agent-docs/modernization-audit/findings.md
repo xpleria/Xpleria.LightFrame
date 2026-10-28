@@ -137,3 +137,43 @@ The delegated review alleged that a disabled *module* can leak its SPA fallback.
 - Full dependency-resolution coverage gap: `ModuleLoadContext_ProbesDependenciesFolder` tests `ProbeFolder` directly, not a dependency requested by an entry assembly through the protected `Load` chain; the test’s own remarks say this cannot be driven end-to-end without an unloaded compiled fixture (`test/Xpleria.LightFrame.Tests/AssemblyLoadContextTests.cs:114–143`). The filtered test passes 2/2 across net8/net10, but does not close that gap.
 - Configuration repair coverage does not exercise multiple unbindable owners sharing one file (`ConfigLifecycleManagerTests.cs:89–104, 130–141`). The explicit-null case is separately reproduced as A-009.
 - P5 integration coverage: `WebPipelineTests.cs:43–71, 79–98` assembles gate/fallback behavior separately; no test exercises `WebModule.ConfigureAppInternal` end-to-end for static assets beneath a non-empty base href or jointly verifies production owner tagging/gating across routes, assets, SPA fallback, and SignalR. SignalR serializer/payload tests do not cover production hub negotiate/connect. `WebPipelineTests` targeted run passed 8/8 across net8/net10; passing these unit tests does not close the composition gaps.
+
+## Remediation follow-up — authorized point 1 (2026-10-27)
+
+### A-008 — initial fix; later audit found a remaining path
+
+The initial point-1 patch attached a `Stopped` handler before invoking `StartAsync` and captured completion in a `TaskCompletionSource`. The regression test emitted `Stopped` during `WaitForInitializationAsync`, reproducing the previously lost-notification ordering; it failed before that patch with `TimeoutException` and passed after it on net8.0/net10.0. This first fix covered the lost-event ordering but did not prove that `RunAsync` exits when startup or initialization remains pending after stop; the first independent audit found that gap, and the follow-up below records its resolution.
+
+### A-009 — fixed with regression evidence
+
+`ConfigLifecycleManager.InspectSection` now uses `JsonObject.TryGetPropertyValue`: a missing property remains `Absent`, while a present property whose JSON value is `null` is `Unbindable`. The existing section-repair path therefore preserves the source as `.bad.json` and restores defaults without replacing sibling values. `EnsureValidConfigFile_ExplicitNullSection_QuarantinedAndRepaired` failed before the fix because the recovery file was absent and passed after the fix; the full suite also passes in Debug and Release.
+
+The complete verification commands and observed totals are recorded in `snapshots.md`. Findings A-002/A-003 and the verification gaps below remain open; this update closes only A-008 and A-009.
+
+## Independent audit follow-up — A-008 early stop during pending operations (2026-10-27)
+
+The first independent audit found a remaining lifecycle path: the initial remediation subscribed before startup, but still awaited `StartAsync` and `WaitForInitializationAsync` unconditionally. If either operation remained pending after `Stopped`, `RunAsync` could still hang. The source now races both tasks against the stop notification. When stop wins, the wrapper returns and observes any later fault from the unfinished operation; the subscription remains protected by `finally`.
+
+`RunAsync_Completes_WhenStoppedBeforeInitializationCompletes` failed before the operation/stop race was added (timeout). `RunAsync_Completes_WhenStoppedBeforeStartupCompletes` passed with the implementation; when the start-race branch was temporarily replaced by a direct await, it timed out. The temporary source edit was restored byte-identically before the final full build/test run. A-009 remains fixed as recorded above. Current status: A-008's startup/init paths are fixed and regression-tested; round 2 found an evidence-labeling issue, now corrected; the final independent audit is pending.
+
+## Independent audit round 2 — A-008 regression-test roles (2026-10-27)
+
+The second independent reviewer reported that A-008 and A-009 appear resolved in source, but identified one blocker in the regression-test evidence: the README had described the pending-initialization test as the original lost-event regression, obscuring which test proved which behavior. The original regression is `RunAsync_Completes_WhenServiceStopsDuringInitialization`; its fixture now constructs an already-completed initialization task, raises `Stopped`, and then returns that task. The separate `RunAsync_Completes_WhenStoppedBeforeInitializationCompletes` and `RunAsync_Completes_WhenStoppedBeforeStartupCompletes` tests pin stop while the corresponding operation remains pending.
+
+To verify the original regression still detects the lost-event defect, the test was run against unmodified HEAD `148d794`; it failed with the expected `TimeoutException` (1 failed, 0 passed). The current `ServiceFactory.cs` was restored byte-identically afterward. README and coverage wording now distinguish all three tests. The round-2 Release/Debug rebuilds and MTP runs are recorded in Snapshot 4; each configuration passed 277/277 with 0 failed/skipped. Final independent re-audit pending at that snapshot.
+
+## Independent audit round 3 — stop completion and service ownership (2026-10-27)
+
+The third independent audit found that `GenericService.StopAsync` raised `Stopped` before awaiting host/application shutdown. Because `ServiceFactory.RunAsync` treats `Stopped` as terminal, this could dispose the runner's wait and release the single-instance lock before shutdown cleanup finished. The reviewer also noted that `RunAsync` did not cancel pending `StartAsync`/initialization work or dispose an `IDisposable` service.
+
+The latest remediation now documents `IService.Stopped` as a post-shutdown notification, raises it after `GenericService` awaits host/application shutdown, passes one run-scoped cancellation token to startup and initialization waiting and cancels it on stop, and disposes an `IDisposable` service in `finally`. New assertions cover cancellation/disposal during pending startup and initialization; `GenericServiceStopLifecycleTests` blocks application shutdown and checks that `Stopped` is not raised until shutdown is released. Focused Release net10.0 tests passed 4/4.
+
+Latest verification at round 3: Release and Debug whole-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances. The checked-in MTP Release and Debug runs each passed 279/279 (net8.0 140, net10.0 139), 0 failed/skipped. CI success is not a gate; no package was published; points 2–6 remain recommended and unauthorized. Final independent re-audit pending.
+
+## Independent audit round 4 — preserve ownership while operations remain pending (2026-10-27)
+
+The fourth reviewer found that prompt return on stop could still dispose a service and release its single-instance lock while `StartAsync` or initialization ignored cancellation and continued. That risks use-after-dispose and a second run overlapping the unfinished operation.
+
+The latest change transfers ownership of the still-pending operation, service, run cancellation source, and instance lock to deferred cleanup. `RunAsync` still completes promptly on stop; the continuation awaits the outstanding operation, observes its fault, then disposes the service and releases the lock. The lock therefore remains held until cleanup finishes; if an operation never settles, it remains held indefinitely rather than allowing overlap. Pending-init and pending-start tests assert the service remains undisposed until the gated operation settles; the startup test uses the real single-instance lock and verifies a second same-instance start is suppressed.
+
+This behavior is a deliberate safety tradeoff, not a guarantee that non-cooperative operations will terminate. Latest focused Release/net10.0 lifecycle and ServiceFactory tests passed 4/4. After deferred ownership was added, Release and Debug whole-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances; MTP suites each passed 279/279, 0 failed/skipped (net8.0 140; net10.0 139). Round 5 final independent read-only audit found no blocking defect in A-008/A-009. It noted one non-blocking risk: HandleStopped calls CancellationTokenSource.Cancel() synchronously before signaling stop, so a blocking cancellation callback could delay RunAsync completion. No such callback was identified in the reviewed diff; the reviewer made no changes and ran no builds, tests, or CI. No code change was made for this suggestion. CI is not a gate; points 2–6 remain recommended and unauthorized; no package was published.

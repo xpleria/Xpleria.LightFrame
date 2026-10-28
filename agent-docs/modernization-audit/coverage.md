@@ -1,6 +1,6 @@
 # Coverage matrix — modernization audit
 
-Status terms: **Checked** = source and/or direct evidence examined; **In progress** = only initial evidence; **Not checked** = audit work remains. This describes audit coverage, not product completeness.
+Status terms: **Checked** = source and/or direct evidence examined; **In progress** = only initial evidence; **Not checked** = audit work remains. This describes audit coverage, not product completeness. The matrix below is the initial audit snapshot at HEAD `55277c5`; see the dated follow-up for current A-008/A-009 status.
 
 | Phase / subsystem | Scope represented by plan | Audit status | Evidence still needed |
 |---|---|---|---|
@@ -24,3 +24,12 @@ Status terms: **Checked** = source and/or direct evidence examined; **In progres
 - Exact CI command `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage`: passed 217/217 and produced two `.coverage` artifacts.
 - Vulnerability scan: `dotnet list Xpleria.LightFrame.slnx package --vulnerable --include-transitive` reported no vulnerable packages across 19 projects.
 - Outdated-package inventory completed; routine package updates are listed in `findings.md` as maintenance opportunities, not confirmed defects.
+
+## Follow-up — authorized point 1 remediation (2026-10-27)
+
+| Finding | Current status | Direct evidence |
+|---|---|---|
+| A-008 — stop event can precede subscription or startup/init completion | **Implemented and independently reviewed; no blocker found** | The original lost-event test creates a completed initialization task, raises `Stopped`, then returns it; it timed out against HEAD `148d794`. Separate blocked-init and blocked-start tests assert prompt runner completion and token cancellation, then verify service disposal occurs only after the pending operation settles; the pending-start test confirms the same-instance lock excludes a second start until cleanup. `GenericServiceStopLifecycleTests` gates host application shutdown and verifies `Stopped` is withheld until cleanup completes. |
+| A-009 — explicit-null section treated as absent | **Fixed and regression-tested** | `TryGetPropertyValue` distinguishes missing from present-null; present-null is `Unbindable`. The regression test confirms the original JSON is preserved in `.bad.json`, defaults are restored, and sibling data survives. |
+
+Debug and Release whole-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances each. The checked-in MTP command reported 279 passed, 0 failed, 0 skipped in each configuration (net8.0: 140; net10.0: 139). Audit rounds 1–4 found the pending-operation gap, test-role ambiguity, stop-completion gap, and cleanup/lock-ownership gap; the latest remediation is recorded in `findings.md` and Snapshot 6. The original lost-event test was confirmed red against HEAD `148d794`; round 5 found no blocker. Its only non-blocking suggestion is that a synchronous cancellation callback could delay the stop signal; no such callback was identified in the reviewed diff. The audit was read-only; no builds, tests, or CI were run. CI success is not a gate at this stage, per owner direction.
