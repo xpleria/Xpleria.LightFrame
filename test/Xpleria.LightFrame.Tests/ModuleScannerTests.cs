@@ -21,7 +21,7 @@ using Xpleria.LightFrame.Tests.Fixtures;
 using Xunit;
 
 /// <summary>
-/// Regression tests for the two module-scanner bugs fixed in
+/// Regression tests for module-scanner defects fixed in
 /// <c>DependencyInjection/DefaultConfiguration.cs</c>, plus the Phase 3 discovery behaviour of
 /// the same scanner (load-once per assembly, per-type fault isolation, non-public element types,
 /// and the shared/framework-assembly deferral).
@@ -139,6 +139,28 @@ public sealed class ModuleScannerTests : IDisposable
         // Assert: both the module folder and its plugin subfolder were scanned.
         Assert.Contains(alphaDll, source.AttemptedPaths, StringComparer.Ordinal);
         Assert.Contains(widgetDll, source.AttemptedPaths, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Tests that an independently configured plugins folder is scanned even when the modules
+    /// folder does not exist.
+    /// </summary>
+    [Fact]
+    public void AddModulesAndPlugins_MissingModulesFolder_StillScansIndependentPluginFolder()
+    {
+        // Arrange: PluginsFolderPath is a valid independent directory, while the modules root is absent.
+        var modulesRoot = Path.Combine(this.root, "MissingModules");
+        var pluginsRoot = CreateFolder(this.root, "ConfiguredPlugins");
+        var pluginDll = CreatePlaceholderDll(pluginsRoot, "Plugin.dll");
+        var source = new RecordingAssemblySource(typeof(ModuleScannerTests).Assembly, this.root);
+
+        // Act
+        var services = new ServiceCollection();
+        DefaultConfiguration.AddModulesAndPlugins(services, source, CreatePaths(modulesRoot, pluginsRoot));
+
+        // Assert: the configured plugin assembly was offered to the source and its plugin registered.
+        Assert.Contains(pluginDll, source.AttemptedPaths, StringComparer.Ordinal);
+        Assert.Contains(services, d => d.ServiceType == typeof(IPlugin) && d.ImplementationType == typeof(ProbePlugin));
     }
 
     /// <summary>
@@ -397,24 +419,26 @@ public sealed class ModuleScannerTests : IDisposable
     /// given <c>Modules</c> folder — the way production code creates one, with no static state.
     /// </summary>
     /// <param name="modulesRoot">The <c>Modules</c> folder to scan.</param>
+    /// <param name="pluginsRoot">An optional independent plugins folder.</param>
     /// <returns>The paths instance.</returns>
-    private static ILightFramePaths CreatePaths(string modulesRoot)
+    private static ILightFramePaths CreatePaths(string modulesRoot, string? pluginsRoot = null)
     {
-        return new LightFramePaths(CreateConfiguration(modulesRoot));
+        return new LightFramePaths(CreateConfiguration(modulesRoot, pluginsRoot));
     }
 
     /// <summary>
     /// Builds the in-memory <c>LightFrame:</c> configuration for the given <c>Modules</c> folder.
     /// </summary>
     /// <param name="modulesRoot">The <c>Modules</c> folder to scan.</param>
+    /// <param name="pluginsRoot">An optional independent plugins folder.</param>
     /// <returns>The configuration.</returns>
-    private static IConfiguration CreateConfiguration(string modulesRoot)
+    private static IConfiguration CreateConfiguration(string modulesRoot, string? pluginsRoot = null)
     {
         return new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
             {
                 ["LightFrame:ModulesFolderPath"] = modulesRoot,
-                ["LightFrame:PluginsFolderPath"] = Path.Combine(modulesRoot, "Plugins"),
+                ["LightFrame:PluginsFolderPath"] = pluginsRoot ?? Path.Combine(modulesRoot, "Plugins"),
                 ["LightFrame:DependenciesFolderName"] = "Dependencies",
             })
             .Build();

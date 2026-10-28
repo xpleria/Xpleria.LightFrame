@@ -225,19 +225,24 @@ public static class DefaultConfiguration
         // 1. Base directory — all three element kinds.
         ScanFolder(services, AppContext.BaseDirectory, BaseDirectoryElementKinds, assemblySource, deferFrameworkAssemblies: true);
 
-        // 2. Modules & Modules/Plugins
-        if (!Directory.Exists(paths.ModulesFolderPath))
+        // 2. The configured module and plugin roots are independent inputs. A missing modules
+        // folder must not skip a separately configured plugins folder.
+        var modulesFolderExists = Directory.Exists(paths.ModulesFolderPath);
+        if (modulesFolderExists)
         {
-            return;
+            ScanFolder(services, paths.ModulesFolderPath, ModuleElementKinds, assemblySource, deferFrameworkAssemblies: false);
         }
 
-        ScanFolder(services, paths.ModulesFolderPath, ModuleElementKinds, assemblySource, deferFrameworkAssemblies: false);
-
-        // Do not return early here: a missing Modules/Plugins folder must not skip the
-        // per-module scan below.
         if (Directory.Exists(paths.PluginsFolderPath))
         {
             ScanFolder(services, paths.PluginsFolderPath, PluginElementKinds, assemblySource, deferFrameworkAssemblies: false);
+        }
+
+        // The nested per-module scan below requires a modules root; the standalone plugin scan has
+        // already run even when the modules root is absent.
+        if (!modulesFolderExists)
+        {
+            return;
         }
 
         // 3. Modules/{module_name} & Modules/{module_name}/{plugin_name}

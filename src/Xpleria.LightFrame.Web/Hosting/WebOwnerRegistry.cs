@@ -43,15 +43,32 @@ public sealed class WebOwnerRegistry
         this.owners.TryGetValue(ownerName, out var entry) && !entry.IsEnabled();
 
     /// <summary>
-    /// Gets a value indicating whether the request path falls under a <b>disabled</b> owner's base
-    /// href — the gate for static-asset mounts and conventional MVC routes, which carry no
-    /// endpoint owner metadata.
+    /// Gets a value indicating whether the request path is the base href or a slash-delimited
+    /// descendant of a <b>disabled</b> owner — the gate for static-asset mounts and conventional
+    /// MVC routes, which carry no endpoint owner metadata.
     /// </summary>
     /// <param name="requestPath">The request path.</param>
-    /// <returns><see langword="true"/> when a disabled owner's base href prefixes the path.</returns>
+    /// <returns><see langword="true"/> when the path belongs to a disabled owner.</returns>
     public bool IsPathDisabled(string requestPath) =>
         this.owners.Values.Any(entry =>
             !string.IsNullOrWhiteSpace(entry.BaseHref)
             && !entry.IsEnabled()
-            && requestPath.StartsWith(entry.BaseHref, StringComparison.OrdinalIgnoreCase));
+            && IsAtOrBelowBaseHref(requestPath, entry.BaseHref));
+
+    private static bool IsAtOrBelowBaseHref(string requestPath, string baseHref)
+    {
+        // A trailing slash does not change which path segment the owner controls. Keep the root
+        // href special: it owns every absolute request path, as the original prefix check did.
+        var normalizedBaseHref = baseHref.TrimEnd('/');
+        if (normalizedBaseHref.Length == 0)
+        {
+            return requestPath.StartsWith("/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        var normalizedRequestPath = requestPath.TrimEnd('/');
+        return string.Equals(normalizedRequestPath, normalizedBaseHref, StringComparison.OrdinalIgnoreCase)
+            || (normalizedRequestPath.Length > normalizedBaseHref.Length
+                && normalizedRequestPath.StartsWith(normalizedBaseHref, StringComparison.OrdinalIgnoreCase)
+                && normalizedRequestPath[normalizedBaseHref.Length] == '/');
+    }
 }

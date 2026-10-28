@@ -19,20 +19,22 @@ Findings are append-only within this audit. Severity: **Blocker** prevents relia
 ### A-002 — Explicit plugin directory is skipped when module root is missing
 
 - **Severity:** Medium
-- **Status:** Reproduced by an isolated scratch probe; no production source changed.
+- **Initial status (historical):** Reproduced by an isolated scratch probe; no production source had changed at that snapshot.
 - **Evidence:** Probe configured `ModulesFolderPath` to a nonexistent path and `PluginsFolderPath` to a separate existing folder containing `Probe.dll`, then called the production scanner with a recording `IAssemblySource`. Output: `A002 independent plugin path attempted=False`. The early return precedes the separate plugin path scan; see `DefaultConfiguration.cs:229–241`.
 - **Impact:** Plugins in a separately configured directory are silently undiscovered in this configuration.
-- **Action:** Avoid returning before the independent plugin scan; add a regression case with nonexistent module root and existing plugin root.
+- **Initial action:** Avoid returning before the independent plugin scan; add a regression case with nonexistent module root and existing plugin root.
+- **Resolution (2026-10-27, point 2):** The configured plugin root is scanned independently of the modules root. `ModuleScannerTests.AddModulesAndPlugins_MissingModulesFolder_StillScansIndependentPluginFolder` failed before the fix because the plugin DLL was not attempted, then passed on net8.0/net10.0 and verified the plugin registration. Full Release/Debug rebuilds succeeded (0 errors; 8 existing S1133 warning instances); full suites passed 283/283 in each configuration.
 
 ## Web ownership / routing
 
 ### A-003 — Disabled-owner path check treats any string prefix as a path match
 
 - **Severity:** Medium
-- **Status:** Reproduced by an isolated scratch probe; no production source changed.
+- **Initial status (historical):** Reproduced by an isolated scratch probe; no production source had changed at that snapshot.
 - **Evidence:** Registered disabled owner `alpha` at `/alpha` and queried the production registry. Output: `A003 /alphabet/asset.js disabled=True` and `A003 /alpha/asset.js disabled=True`; the sibling path is a false positive caused by plain `StartsWith`. The middleware delegates metadata-free requests to this check (`WebOwnerGateMiddleware.cs:45–49`).
 - **Impact:** Disabling one plugin can return 404 for unrelated routes/assets whose first path segment merely begins with the plugin prefix.
-- **Action:** Match exact base path or a slash-delimited descendant (normalizing trailing slash consistently); add `/alpha` versus `/alphabet` tests.
+- **Initial action:** Match exact base path or a slash-delimited descendant (normalizing trailing slash consistently); add `/alpha` versus `/alphabet` tests.
+- **Resolution (2026-10-27, point 2):** `IsPathDisabled` now matches exact paths or slash-delimited descendants, normalizes trailing slashes, preserves ordinal-ignore-case matching, and treats `/` as root. `WebOwnerRegistry_PathMatchingUsesSegmentsAndNormalizesTrailingSlash` and the untagged `/alphabet/asset.js` middleware assertion failed before the fix and passed afterward on net8.0/net10.0. Full Release/Debug rebuilds succeeded (0 errors; 8 existing S1133 warning instances); full suites passed 283/283 in each configuration. The independent read-only audit on 2026-10-28 found no blocker; its only non-blocking suggestion was an explicit case-variation assertion, which was not added because the implementation retains OrdinalIgnoreCase.
 
 ### A-004 — Production plugin embedded-asset mounting has no direct coverage for non-empty base href
 
@@ -148,13 +150,13 @@ The initial point-1 patch attached a `Stopped` handler before invoking `StartAsy
 
 `ConfigLifecycleManager.InspectSection` now uses `JsonObject.TryGetPropertyValue`: a missing property remains `Absent`, while a present property whose JSON value is `null` is `Unbindable`. The existing section-repair path therefore preserves the source as `.bad.json` and restores defaults without replacing sibling values. `EnsureValidConfigFile_ExplicitNullSection_QuarantinedAndRepaired` failed before the fix because the recovery file was absent and passed after the fix; the full suite also passes in Debug and Release.
 
-The complete verification commands and observed totals are recorded in `snapshots.md`. Findings A-002/A-003 and the verification gaps below remain open; this update closes only A-008 and A-009.
+The complete verification commands and observed totals are recorded in `snapshots.md`. At the point-1 snapshot, A-002/A-003 and the remaining verification gaps were still open; A-008/A-009 were the only closures in that update. A-002/A-003 were subsequently resolved in the point-2 follow-up below.
 
 ## Independent audit follow-up — A-008 early stop during pending operations (2026-10-27)
 
 The first independent audit found a remaining lifecycle path: the initial remediation subscribed before startup, but still awaited `StartAsync` and `WaitForInitializationAsync` unconditionally. If either operation remained pending after `Stopped`, `RunAsync` could still hang. The source now races both tasks against the stop notification. When stop wins, the wrapper returns and observes any later fault from the unfinished operation; the subscription remains protected by `finally`.
 
-`RunAsync_Completes_WhenStoppedBeforeInitializationCompletes` failed before the operation/stop race was added (timeout). `RunAsync_Completes_WhenStoppedBeforeStartupCompletes` passed with the implementation; when the start-race branch was temporarily replaced by a direct await, it timed out. The temporary source edit was restored byte-identically before the final full build/test run. A-009 remains fixed as recorded above. Current status: A-008's startup/init paths are fixed and regression-tested; round 2 found an evidence-labeling issue, now corrected; the final independent audit is pending.
+`RunAsync_Completes_WhenStoppedBeforeInitializationCompletes` failed before the operation/stop race was added (timeout). `RunAsync_Completes_WhenStoppedBeforeStartupCompletes` passed with the implementation; when the start-race branch was temporarily replaced by a direct await, it timed out. The temporary source edit was restored byte-identically before the final full build/test run. A-009 remains fixed as recorded above. Status at this follow-up snapshot: A-008's startup/init paths are fixed and regression-tested; round 2 found an evidence-labeling issue, now corrected; the final independent audit was then pending. Later lifecycle/ownership reviews and their final outcome are recorded below.
 
 ## Independent audit round 2 — A-008 regression-test roles (2026-10-27)
 
@@ -168,7 +170,7 @@ The third independent audit found that `GenericService.StopAsync` raised `Stoppe
 
 The latest remediation now documents `IService.Stopped` as a post-shutdown notification, raises it after `GenericService` awaits host/application shutdown, passes one run-scoped cancellation token to startup and initialization waiting and cancels it on stop, and disposes an `IDisposable` service in `finally`. New assertions cover cancellation/disposal during pending startup and initialization; `GenericServiceStopLifecycleTests` blocks application shutdown and checks that `Stopped` is not raised until shutdown is released. Focused Release net10.0 tests passed 4/4.
 
-Latest verification at round 3: Release and Debug whole-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances. The checked-in MTP Release and Debug runs each passed 279/279 (net8.0 140, net10.0 139), 0 failed/skipped. CI success is not a gate; no package was published; points 2–6 remain recommended and unauthorized. Final independent re-audit pending.
+Round-3 snapshot verification: Release and Debug whole-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances. The checked-in MTP Release and Debug runs each passed 279/279 (net8.0 140, net10.0 139), 0 failed/skipped. At that snapshot, CI success was not a gate, no package had been published, points 2–6 remained unauthorized, and final independent re-audit was pending; rounds 4–5 below supersede that status.
 
 ## Independent audit round 4 — preserve ownership while operations remain pending (2026-10-27)
 
@@ -176,4 +178,4 @@ The fourth reviewer found that prompt return on stop could still dispose a servi
 
 The latest change transfers ownership of the still-pending operation, service, run cancellation source, and instance lock to deferred cleanup. `RunAsync` still completes promptly on stop; the continuation awaits the outstanding operation, observes its fault, then disposes the service and releases the lock. The lock therefore remains held until cleanup finishes; if an operation never settles, it remains held indefinitely rather than allowing overlap. Pending-init and pending-start tests assert the service remains undisposed until the gated operation settles; the startup test uses the real single-instance lock and verifies a second same-instance start is suppressed.
 
-This behavior is a deliberate safety tradeoff, not a guarantee that non-cooperative operations will terminate. Latest focused Release/net10.0 lifecycle and ServiceFactory tests passed 4/4. After deferred ownership was added, Release and Debug whole-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances; MTP suites each passed 279/279, 0 failed/skipped (net8.0 140; net10.0 139). Round 5 final independent read-only audit found no blocking defect in A-008/A-009. It noted one non-blocking risk: HandleStopped calls CancellationTokenSource.Cancel() synchronously before signaling stop, so a blocking cancellation callback could delay RunAsync completion. No such callback was identified in the reviewed diff; the reviewer made no changes and ran no builds, tests, or CI. No code change was made for this suggestion. CI is not a gate; points 2–6 remain recommended and unauthorized; no package was published.
+This behavior is a deliberate safety tradeoff, not a guarantee that non-cooperative operations will terminate. Latest focused Release/net10.0 lifecycle and ServiceFactory tests passed 4/4. After deferred ownership was added, Release and Debug whole-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances; MTP suites each passed 279/279, 0 failed/skipped (net8.0 140; net10.0 139). Round 5 final independent read-only audit found no blocking defect in A-008/A-009. It noted one non-blocking risk: HandleStopped calls CancellationTokenSource.Cancel() synchronously before signaling stop, so a blocking cancellation callback could delay RunAsync completion. No such callback was identified in the reviewed diff; the reviewer made no changes and ran no builds, tests, or CI. No code change was made for this suggestion. CI is not a gate; point 2 was subsequently authorized, while points 3–6 remain recommended and unauthorized; no package was published.

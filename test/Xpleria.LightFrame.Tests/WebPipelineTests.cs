@@ -51,6 +51,7 @@ public sealed class WebPipelineTests
         // cannot be re-mapped); availability stays dynamic through the live probes.
         app.MapGet("/alpha/x", () => "alpha").Add(eb => eb.Metadata.Add(new WebOwnerMetadata("Alpha")));
         app.MapGet("/beta/x", () => "beta").Add(eb => eb.Metadata.Add(new WebOwnerMetadata("Beta")));
+        app.MapGet("/alphabet/asset.js", () => "unrelated");
 
         await app.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
         var client = app.GetTestClient();
@@ -58,11 +59,13 @@ public sealed class WebPipelineTests
         // Both up.
         Assert.Equal("alpha", await client.GetStringAsync("/alpha/x", TestContext.Current.CancellationToken).ConfigureAwait(true));
         Assert.Equal("beta", await client.GetStringAsync("/beta/x", TestContext.Current.CancellationToken).ConfigureAwait(true));
+        Assert.Equal("unrelated", await client.GetStringAsync("/alphabet/asset.js", TestContext.Current.CancellationToken).ConfigureAwait(true));
 
         // Disable Alpha: its endpoints (and its base-href paths) 404; the sibling is unaffected.
         alphaEnabled = false;
         Assert.Equal(System.Net.HttpStatusCode.NotFound, (await client.GetAsync("/alpha/x", TestContext.Current.CancellationToken).ConfigureAwait(true)).StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.NotFound, (await client.GetAsync("/alpha/asset.js", TestContext.Current.CancellationToken).ConfigureAwait(true)).StatusCode);
+        Assert.Equal("unrelated", await client.GetStringAsync("/alphabet/asset.js", TestContext.Current.CancellationToken).ConfigureAwait(true));
         Assert.Equal("beta", await client.GetStringAsync("/beta/x", TestContext.Current.CancellationToken).ConfigureAwait(true));
 
         // Re-enable: restored, no remap.
@@ -167,6 +170,24 @@ public sealed class WebPipelineTests
                 // A load context still holds a copied assembly file open; leak the tree.
             }
         }
+    }
+
+    /// <summary>
+    /// Tests exact-base, descendant, sibling-prefix, and trailing-slash semantics for disabled-owner paths.
+    /// </summary>
+    [Fact]
+    public void WebOwnerRegistry_PathMatchingUsesSegmentsAndNormalizesTrailingSlash()
+    {
+        var registry = new WebOwnerRegistry();
+        registry.Add("Alpha", "/alpha/", () => false);
+
+        Assert.True(registry.IsPathDisabled("/alpha"));
+        Assert.True(registry.IsPathDisabled("/alpha/asset.js"));
+        Assert.False(registry.IsPathDisabled("/alphabet/asset.js"));
+
+        var rootRegistry = new WebOwnerRegistry();
+        rootRegistry.Add("Root", "/", () => false);
+        Assert.True(rootRegistry.IsPathDisabled("/any/path"));
     }
 
     /// <summary>

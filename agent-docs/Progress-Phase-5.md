@@ -46,3 +46,7 @@
   isolation/validation) are unchanged; server-ordering/shutdown tests stay deferred to the point
   where a real server hosted service is exercised — the smoke run + live serve check cover the
   pipeline gate empirically for now.
+
+## Modernization point 2 follow-up — A-003 disabled-owner path boundary (2026-10-27)
+
+The initial audit showed that disabled-owner gating treated `/alpha` as a prefix for `/alphabet/asset.js`, returning 404 for an unrelated route. `WebOwnerRegistry.IsPathDisabled` now matches the exact base path or a slash-delimited descendant, trims trailing slashes consistently, retains case-insensitive comparison, and preserves root-owner behavior. The new registry boundary test covers exact `/alpha`, descendants, `/alphabet`, trailing-slash base href, and `/` root; the TestServer owner-gate regression proves `/alphabet/asset.js` remains available while `/alpha` is disabled. Both tests failed against the prior implementation and passed on net8.0/net10.0 after the fix. Release/Debug whole-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances; full MTP suites passed 283/283 each. Point-2 changes remain uncommitted/unstaged. The 2026-10-28 independent audit found no blockers; its non-blocking suggestion was an explicit case-variation assertion, not added because the implementation retains OrdinalIgnoreCase.

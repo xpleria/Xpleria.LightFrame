@@ -155,3 +155,7 @@ P4 (Configuration system) consumes the load order this phase locked in:
 entries as a function of module load order, so config enumeration follows the P2/P3 discovery
 shape. Lands as forward contracts: `Xpleria.LightFrame.Configuration`, `IComponentConfig`,
 per-section repair, `(RelativePath, Format)` identity, write path with `UserEditable`.
+
+## Modernization point 2 follow-up — A-002 discovery (2026-10-27)
+
+The initial audit found that an absent `ModulesFolderPath` returned before scanning a separately configured `PluginsFolderPath`. The scan now treats the two configured roots independently and returns only before nested per-module enumeration. The red-first regression `AddModulesAndPlugins_MissingModulesFolder_StillScansIndependentPluginFolder` initially hit fixture compile errors while the optional plugin-root helper/XML docs were being added; after that test-fixture correction, it failed because the DLL was not attempted, then passed after the production fix on net8.0 and net10.0. Release/Debug whole-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances; full MTP suites passed 283/283 per configuration. Point 2 is authorized; point-2 work remains uncommitted/unstaged. The 2026-10-28 independent audit found no blockers.
