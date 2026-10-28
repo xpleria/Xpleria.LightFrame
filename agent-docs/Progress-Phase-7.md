@@ -166,3 +166,15 @@ the twelve `src/*/*.csproj` (version constants removed), `docs/upgrade/09-Packag
 - Before enabling publication, assess signing requirements. Schema discovery is implemented; generated schemas remain deferred. The migration-ownership decision is settled (component-owned, with
   version metadata deferred until a real shape change). The S2139 exemption exit was resolved in
   the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`).
+
+## Owner-authorized point 4 follow-up — package README metadata (2026-10-28)
+
+A-006 is resolved for local package output. `Directory.Build.targets` sets `PackageReadmeFile=README.md` for packable projects and includes the repository root README at package root. That shared README now has package-selection guidance and lists the 12 shipping package IDs. A Release pack into the Hermes scratch directory succeeded with 12 `.nupkg` and 12 `.snupkg`; inspecting every `.nuspec` and archive verified `<readme>README.md</readme>` and a non-empty `README.md` in all 12 packages. No missing-readme warning appeared. The expected non-packable-example warning and existing S1133 diagnostics remain. The package-readme metadata portion was verified by pack only; nothing was published. Full build/test verification follows below. The independent read-only point-4 audit completed 2026-10-28 with no blockers or logic errors; the reviewer did not build or run tests.
+
+### Final build/test verification (2026-10-28)
+
+- Release rebuild: `dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Release -t:Rebuild` — succeeded with 0 errors and 8 existing S1133 warning instances.
+- Release suite: `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage --results-directory C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-tests/release` — 299 passed, 0 failed/skipped across net8.0 and net10.0.
+- Debug rebuild: `dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Debug -t:Rebuild` — succeeded with 0 errors and 8 existing S1133 warning instances.
+- Debug suite: `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Debug --coverage --results-directory C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-tests/debug` — 299 passed, 0 failed/skipped across net8.0 and net10.0.
+- This closes point 4's pending local test evidence. The independent reviewer did not run these commands.

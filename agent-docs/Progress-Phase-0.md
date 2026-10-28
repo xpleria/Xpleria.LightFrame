@@ -106,13 +106,20 @@ MA0134/S1699/S3881 in Phase 2 (hosting/DI/lifetimes), MA0009/S6444 in Phase 3
 executed in Phase 6 — the renumbered plan), S4036 in Phase 5 (web/process launching),
 and remove the remaining style suppressions in Phase 5. Remove exemptions only after their findings are fixed.
 
-**2. Examples stay inside CPM.** The plan's `examples/Directory.Build.props` opt-out is honoured —
-that file exists and does not import the root props, so examples keep their own `net8.0`, no
-analyzers, no warnings-as-errors. But the implied `Directory.Packages.props` shadow is **not**,
-because it was tried and reverted: with CPM off, NuGet resolves the lowest version satisfying each
-edge and drags in `Newtonsoft.Json 3.5.8`, `TopShelf 2.1.0.85` and `log4net 1.2.10` (all .NET
-Framework), failing restore with NU1107. `CentralPackageTransitivePinningEnabled` is left off for the
-same reason. CPM costs the examples nothing today — they carry no `PackageReference`.
+**2. Examples stay inside CPM.** The `examples/Directory.Build.props` exemption is from the
+shared `Directory.Build.props` chain only: the nearer file does not import the root build props,
+so examples keep their own `net8.0`, no analyzers, no warnings-as-errors, and `IsPackable=false`.
+CPM itself remains enabled because the root `Directory.Packages.props` is still discovered; no
+`examples/Directory.Packages.props` shadows it. Turning CPM off via a shadow was tried and
+reverted: without central pinning, NuGet resolves the lowest version satisfying each edge and
+drags in `Newtonsoft.Json 3.5.8`, `TopShelf 2.1.0.85` and `log4net 1.2.10` (all .NET Framework),
+failing restore with NU1107. `CentralPackageTransitivePinningEnabled` remains off. CPM costs the
+examples nothing today — the six current project files contain no `PackageReference`.
+
+## Point 4 follow-up — examples CPM documentation (2026-10-28)
+
+A-010 is corrected in the current migration guide and its round-12 response record. The examples exemption is from the shared `Directory.Build.props` settings, not from CPM: `examples/Directory.Build.props` does not import the root build props and sets `IsPackable=false`, while root `Directory.Packages.props` remains discovered and enables CPM. The current six example projects have no `PackageReference`; if one is added, its version belongs in the root central file. No build props or example project files changed.
+
 
 **3. The ReSharper lint step is dropped, not repaired.** The analyzer set now runs in-build, so a
 separate inspector would duplicate it.

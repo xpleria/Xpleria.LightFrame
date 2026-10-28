@@ -402,3 +402,7 @@ The Part B checkpoint statements above that OTLP sending and the web/bootstrap e
 - **Instrumentation emissions:** production web composition asserts `web.pipeline.configure` plus its counter; `BootstrapLoggerCreation_EmitsTheFactoryActivity` asserts the bootstrap-factory activity in an isolated load context. Removing the counter or activity made its test fail; restored code passed.
 
 The complete Release and Debug solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances. The checked-in MTP suites each passed 299 total, 0 failed/skipped across net8.0/net10.0. No CI run or package publication was used. Component health reporting remains deliberately deferred as documented above.
+
+## Point 4 follow-up — CA1727 rule mapping (2026-10-28)
+
+A-011 is corrected in `docs/upgrade/10-Migration-Guide.md`. The migration guide now separates CA2254 constant-template checks, CA2017 template/argument counts, CA1727 PascalCase named-placeholder casing, and CA1848 `LoggerMessage` guidance. It explicitly states that CA1727 does not flag ordinal placeholders, consistent with `.editorconfig` and `docs/upgrade/04-Logging.md`. Analyzer severities and policy were not changed.

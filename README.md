@@ -45,6 +45,27 @@ For applications that require live monitoring or interaction, Light Frame offers
 
 Combined with the matching TypeScript client package, this can support dashboards, monitoring interfaces, remote control panels, and other browser-based tools.
 
+## NuGet packages
+
+Light Frame is split into core libraries and opt-in extensions. Install only the capabilities your application needs; NuGet restores declared package dependencies automatically.
+
+| Package | Provides |
+|---|---|
+| `Xpleria.LightFrame.Abstractions` | Core contracts and interfaces. |
+| `Xpleria.LightFrame` | Core application, module, component, configuration, and logging runtime. |
+| `Xpleria.LightFrame.Configuration` | Modular configuration support. |
+| `Xpleria.LightFrame.SelfHost` | Self-hosting integration. |
+| `Xpleria.LightFrame.Web.Abstractions` | ASP.NET Core web contracts. |
+| `Xpleria.LightFrame.Web` | ASP.NET Core and SignalR integration. |
+| `Xpleria.LightFrame.Cloud` | Cloud-hosted runtime integration. |
+| `Xpleria.LightFrame.Observability` | OpenTelemetry and health-check integration. |
+| `Xpleria.LightFrame.NLog` | NLog logging integration. |
+| `Xpleria.LightFrame.Logging.Serilog` | Serilog logging integration. |
+| `Xpleria.LightFrame.Topshelf` | Legacy Topshelf compatibility integration; obsolete. |
+| `Xpleria.LightFrame.SelfHost.Topshelf` | Legacy Topshelf self-host compatibility integration; obsolete. |
+
+Install a package with `dotnet add package <PackageId>`, replacing `<PackageId>` with one of the names above. The Topshelf integrations are retained for compatibility; prefer the current hosting packages for new applications.
+
 ## Hosting environments
 
 Light Frame is designed to work across different hosting models, including:

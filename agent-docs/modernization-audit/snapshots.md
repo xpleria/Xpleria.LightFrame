@@ -110,3 +110,27 @@ No live Bitbucket pipeline run or publish was triggered. No publish credentials 
 - `dotnet test Xpleria.LightFrame.slnx --configuration Debug --coverage`: passed 299 total, 0 failed, 0 skipped across net8.0/net10.0; two coverage artifacts were produced.
 - `git diff --check` passed after the temporary mutations were restored. The direct OTLP delivery assertion covers traces only; metrics/logs collector transport and live external collector behavior remain unverified. Windows service/systemd end-to-end behavior also remains unverified.
 - No CI run or package publication was used. The independent read-only audit completed 2026-10-28 and reported no blockers or logic errors; the reviewer did not build or run tests. The remaining limits listed above were recognized and are not presented as failures.
+
+## Snapshot 9 — point 3 closeout and point 4 package/doc verification (2026-10-28)
+
+- Point 3 was committed locally as `abb44a2` (`fix: complete modernization point 3 coverage`), not pushed. Its independent read-only audit found no blockers or logic errors; the reviewer did not build or test.
+- Point 4 corrected the examples CPM policy in `docs/upgrade/10-Migration-Guide.md` and `docs/upgrade/README.md`, corrected CA1727's rule mapping without changing analyzer policy, and added shared NuGet README metadata plus package-selection guidance to root `README.md`.
+- `dotnet pack Xpleria.LightFrame.slnx --configuration Release --no-restore --output C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-pack`: passed; 12 `.nupkg` and 12 `.snupkg` at `0.2.0-preview.1`.
+- Inspected all 12 `.nupkg` files: each nuspec has `<readme>README.md</readme>`, each archive has a non-empty `README.md`, and no missing-readme warning appeared. Pack output also included the expected non-packable-example warning and existing S1133 diagnostics.
+- An XML inventory found six example projects and no `PackageReference`; root CPM remains enabled, with no `examples/Directory.Packages.props`.
+- `git diff --check` passed after the doc/config edits. No package was published and no CI run was used. Point-4 changes remain uncommitted; at that snapshot the independent audit was pending (see Snapshot 10).
+
+## Snapshot 10 — independent point 4 audit outcome (2026-10-28)
+
+- The independent reviewer read `git diff HEAD` and all changed files; outcome: passed, with no blockers or logic/documentation errors. The reviewer did not build, test, pack, edit, commit, push, or publish.
+- The reviewer asked that `findings.md` scope the point-3 packaging limitation to its historical snapshot; that wording now records the later point-4 local pack while leaving publication unverified.
+- The reviewer suggested checking the README's Topshelf obsolete labels. Verified: `Xpleria.LightFrame.Topshelf/ServiceFactory.cs:29` and `Xpleria.LightFrame.SelfHost.Topshelf/ServiceFactory.cs:19` both mark their public `ServiceFactory` entry points `[Obsolete]` and name the generic-host replacement.
+- Point 4 remains uncommitted/unpushed. No package was published; pack/archive evidence is in Snapshot 9.
+
+## Snapshot 11 — final point 4 build/test verification (2026-10-28)
+
+- Release rebuild: `dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Release -t:Rebuild` — succeeded with 0 errors and 8 existing S1133 warning instances.
+- Release suite: `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Release --coverage --results-directory C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-tests/release` — 299 passed, 0 failed/skipped across net8.0 and net10.0.
+- Debug rebuild: `dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Debug -t:Rebuild` — succeeded with 0 errors and 8 existing S1133 warning instances.
+- Debug suite: `dotnet test Xpleria.LightFrame.slnx --no-build --configuration Debug --coverage --results-directory C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-tests/debug` — 299 passed, 0 failed/skipped across net8.0 and net10.0.
+- This closes point 4's pending local test evidence. Package metadata was already inspected in Snapshot 9. No package was published; point-4 changes remain uncommitted at this snapshot.

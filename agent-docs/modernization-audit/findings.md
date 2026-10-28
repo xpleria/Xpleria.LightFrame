@@ -61,9 +61,9 @@ The delegated review alleged that a disabled *module* can leak its SPA fallback.
 ### A-006 — Shipping packages omit package README metadata
 
 - **Severity:** Low (package usability / metadata quality)
-- **Status:** Verified by fresh isolated pack output.
-- **Evidence:** `dotnet pack Xpleria.LightFrame.slnx -c Release --no-restore -o <audit-scratch>` produced 12 `.nupkg` and 12 `.snupkg`, all version `0.2.0-preview.1`; NuGet emitted `The package ... is missing a readme` warnings. Inspection of all 12 `.nuspec` files found no `PackageReadmeFile` metadata. This is not a publishing blocker, but the published packages lack the discoverable README NuGet recommends.
-- **Action:** Add a package README (shared or per-package) and configure `PackageReadmeFile`, or explicitly accept the warning.
+- **Status:** Resolved by point 4; verified in an isolated Release pack on 2026-10-28.
+- **Evidence:** `Directory.Build.targets` sets `PackageReadmeFile=README.md` for packable projects and includes the root `README.md` at package root. `dotnet pack Xpleria.LightFrame.slnx --configuration Release --no-restore --output C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point4-pack` produced 12 `.nupkg` and 12 `.snupkg`, all version `0.2.0-preview.1`. Inspection confirmed each nuspec has `<readme>README.md</readme>` and each archive contains a non-empty `README.md`; no missing-readme warning appeared. The expected non-packable-example warning and existing S1133 diagnostics remain.
+- **Resolution:** Shared package README metadata is configured and verified. Packages were not published.
 
 ### Package gate observations
 
@@ -83,16 +83,16 @@ The delegated review alleged that a disabled *module* can leak its SPA fallback.
 ### A-010 — Examples policy doc claims CPM is disabled, but the build props keep it enabled
 
 - **Severity:** Low (policy documentation drift; current examples have no package references)
-- **Status:** Read/source-verified.
-- **Evidence:** `docs/upgrade/README.md:333` says `examples/Directory.Build.props` sets `ManagePackageVersionsCentrally=false`. The file has no such property; its comment at `examples/Directory.Build.props:14–22` explicitly states Central Package Management stays on. There is no `examples/Directory.Packages.props`, and the current examples contain no `PackageReference` per the documented audit. The doc describes an opt-out that is not implemented; no current restore failure was demonstrated.
-- **Action:** Correct the frozen policy/history wording or reconcile it with the current examples policy before adding packages to examples.
+- **Status:** Resolved by point 4; verified against current source and docs.
+- **Evidence:** `examples/Directory.Build.props` does not import the root build props and sets `IsPackable=false`; it does not disable CPM. Root `Directory.Packages.props:4` enables `ManagePackageVersionsCentrally=true`; there is no `examples/Directory.Packages.props`, and an XML inventory found no `PackageReference` in the six current example projects. `docs/upgrade/10-Migration-Guide.md:90–97` now states that examples are outside the shared build-props chain while CPM remains enabled, and `docs/upgrade/README.md:336` no longer says the examples props disable CPM. No build-props policy was changed.
+- **Resolution:** Corrected the migration guide and its round-12 response record; no current restore failure was found or implied.
 
 ### A-011 — Migration guide incorrectly ties ordinal log templates to CA1727
 
 - **Severity:** Low (analyzer-policy documentation; no current gate failure demonstrated)
-- **Status:** Read/source-verified.
-- **Evidence:** `docs/upgrade/10-Migration-Guide.md:283–285` lists “ordinal/non-constant templates” under the analyzer changes including CA1727. `.editorconfig:234–244` and `docs/upgrade/04-Logging.md:88–94` identify CA1727 as casing for *named* placeholders and explicitly say it does not flag ordinal placeholders. CA2017 is the nearby parameter-count rule, not the CA1727 ordinal-style rule. This may mislead future gate planning; current analyzer severities were not changed.
-- **Action:** Correct the rule-to-behavior mapping in the migration guide; leave analyzer policy unchanged unless a specific ordinal-placeholder diagnostic is verified.
+- **Status:** Resolved by point 4; documentation/source alignment verified.
+- **Evidence:** `docs/upgrade/10-Migration-Guide.md:285–289` now maps CA2254 to constant templates, CA2017 to template/argument count, CA1727 to PascalCase named placeholders, and CA1848 to `LoggerMessage` delegates. It explicitly states that CA1727 does not flag ordinal placeholders, matching `.editorconfig:231–245` and `docs/upgrade/04-Logging.md:88–94`.
+- **Resolution:** Corrected the migration-guide mapping; analyzer severities and policy were unchanged.
 
 ### A-012 — Clean analyzer exemptions remain in `WarningsNotAsErrors`
 
@@ -189,4 +189,12 @@ The point-3 follow-up closes the named coverage gaps without claiming coverage b
 - **ALC dependency-chain gap: closed for dependency probing.** The new compiled fixture test invokes a dependency through an entry assembly loaded by `DefaultAssemblySource`; the dependency is found in the module `Dependencies` folder through the real `ModuleLoadContext.Load` chain and shares the entry assembly's non-default context. A temporary resolver mutation made the test fail; restored code passed.
 - **Other high-value regressions:** host-linked initialization/shutdown cancellation; simultaneous unbindable-owner repair in a shared file; direct trace OTLP/HTTP protobuf delivery to a local collector; and the web pipeline and bootstrap-logger instrumentation emissions. Negative mutation checks for the web counter, bootstrap activity and OTLP exporter all failed at their intended assertions/wait boundary, then passed after restoration.
 
-The direct OTLP collector test exercises traces only; it does not establish metrics/logs transport. Windows service/systemd behavior, live external collector delivery, and packaging/publication remain unverified and were not required. The initial open-items list below is historical at its original audit snapshot; point-3 follow-up supersedes only the gaps named above. Release/Debug full-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances; checked-in MTP suites passed 299 total in each configuration, 0 failed/skipped across net8.0/net10.0. Independent read-only audit completed 2026-10-28; no blockers or logic errors were reported, and the reviewer did not build or run tests.
+The direct OTLP collector test exercises traces only; it does not establish metrics/logs transport. Windows service/systemd behavior and live external collector delivery remain unverified. At the point-3 snapshot, package-readme metadata had not yet been added; point 4 subsequently verified local packaging with the Release pack (A-006), while package publication remains unverified and deferred. The initial open-items list above is historical at its original audit snapshot; point-3 follow-up supersedes only the gaps named above. Release/Debug full-solution rebuilds passed with 0 errors and 8 existing S1133 warning instances; checked-in MTP suites passed 299 total in each configuration, 0 failed/skipped across net8.0/net10.0. Independent read-only audit completed 2026-10-28; no blockers or logic errors were reported, and the reviewer did not build or run tests.
+
+## Point 4 independent audit outcome (2026-10-28)
+
+The independent read-only reviewer inspected `git diff HEAD` and all changed files; no blockers or logic/documentation errors were found. The reviewer did not build, test, pack, or change the worktree. Its two non-blocking notes were addressed: the point-3 packaging limitation is scoped to its historical snapshot with point-4 local pack evidence, and the package README's Topshelf obsolescence labels were checked against both public `[Obsolete]` `ServiceFactory` entry points. At the audit snapshot, point-4 changes were uncommitted/unpushed; no package was published.
+
+## Point 4 final build/test verification (2026-10-28)
+
+After the independent read-only audit, Release and Debug full-solution rebuilds each passed with 0 errors and 8 existing S1133 warning instances. The checked-in MTP full-suite invocation passed 299 tests per configuration, 0 failed/skipped across net8.0 and net10.0. Commands and result-artifact paths are recorded in `Progress-Phase-7.md` and Snapshot 11. This closes point 4's pending local test evidence; no package was published.

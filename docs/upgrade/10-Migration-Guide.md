@@ -87,14 +87,14 @@ test for the two scanner bugs already fixed**. Minimal behavior change.
    static `Constants` and xUnit parallelizes by class.)
 1. Add `Directory.Packages.props`, `Directory.Build.props`, `Directory.Build.targets`,
    `global.json` (SDK `10.0.400`) at the repo root; port existing properties/versions.
-   - **`examples/` must be exempted deliberately, not by accident.** A root file applies to every
-     subdirectory — including `examples/` — so follow the Examples policy and add an
-     **`examples/Directory.Build.props`** that does **not** import the parent (MSBuild uses the nearest
-     file) and sets `ManagePackageVersionsCentrally` to `false`. Otherwise the root props would
-     override the examples' TFMs and apply analyzers, and central package management would reject any
-     example `PackageReference` that carries a `Version`.
-   - One-line check before enabling CPM: **audit each `examples/*.csproj` for
-     `PackageReference Version=`**.
+   - **`examples/` stays outside the shared build-props chain, but CPM remains enabled.** The
+     checked-in `examples/Directory.Build.props` is the nearest file and does not import the root
+     `Directory.Build.props`; it keeps examples on their own `net8.0` TFM, outside the root analyzers
+     and warnings-as-errors settings, and non-packable (`IsPackable=false`). Do not set
+     `ManagePackageVersionsCentrally=false`: the root `Directory.Packages.props` is still discovered
+     and enables CPM. There is no `examples/Directory.Packages.props`, and the six current example
+     projects contain no `PackageReference`; if one is added later, add its version to the root
+     `Directory.Packages.props`.
 2. **Set `TargetFrameworks` = `net8.0;net10.0`** for libraries, `net10.0` for tests.
    **Decision:** drop net6/net7/net9 (all EOL or will be by Nov 2026). net8 stays for compat until
    it leaves support; net10 (active LTS) is primary. **Current reality to change:** `common.prod.props`
@@ -282,9 +282,11 @@ mount on it.
 
 1. Move provider wiring from static `LightFrameLogging.Configure` to `builder.Logging`; drive
    filter levels from the `Logging` config section (drop `AddFilter("*", Trace)`).
-2. Enable/raise NetAnalyzers CA2254/CA2017/CA1727 (and CA1848) in `.editorconfig`; fix
-   ordinal/non-constant templates. (`Microsoft.Extensions.Logging.Analyzers` does not exist — do not
-   add it.)
+2. Apply the rule-specific NetAnalyzers checks configured in `.editorconfig`: CA2254 (template
+   must be constant), CA2017 (template/argument count), CA1727 (PascalCase for named placeholders),
+   and CA1848 (`LoggerMessage` delegates). Do not attribute ordinal-placeholder findings to CA1727;
+   it does not flag ordinal placeholders. (`Microsoft.Extensions.Logging.Analyzers` does not exist —
+   do not add it.)
 3. Add **`Xpleria.LightFrame.Observability`** (OpenTelemetry 1.19.1 + health checks 10.0.12):
    `ActivitySource`/`Meter`, `/health` via `LightFrameHealthCheck` (backed by
    `IApplicationContext`), OTLP export.
