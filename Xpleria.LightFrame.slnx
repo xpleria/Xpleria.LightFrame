@@ -58,4 +58,13 @@
     <File Path="test/Directory.Build.props" />
     <Project Path="test/Xpleria.LightFrame.Tests/Xpleria.LightFrame.Tests.csproj" />
   </Folder>
+  <!--
+    The ALC fixtures must be IN the solution: a project reached only through a ProjectReference
+    is built in its default (Debug) configuration by a solution build, so a Release solution build
+    left bin/Release empty and the test project's fixture copy failed (MSB3030) on a clean clone.
+  -->
+  <Folder Name="/test/AssemblyLoadContextFixtures/">
+    <Project Path="test/AssemblyLoadContextFixtures/Dependency/LightFrame.ALCFixture.Dependency.csproj" />
+    <Project Path="test/AssemblyLoadContextFixtures/Entry/LightFrame.ALCFixture.Entry.csproj" />
+  </Folder>
 </Solution>
