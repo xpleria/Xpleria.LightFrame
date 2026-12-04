@@ -34,7 +34,7 @@ definitions:
         caches:
           - dotnetcore
         script:
-          - curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && chmod +x /tmp/dotnet-install.sh && /tmp/dotnet-install.sh --channel 8.0 --runtime dotnet --install-dir /usr/share/dotnet
+          - curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && chmod +x /tmp/dotnet-install.sh && /tmp/dotnet-install.sh --channel 8.0 --runtime dotnet --install-dir /usr/share/dotnet && /tmp/dotnet-install.sh --channel 8.0 --runtime aspnetcore --install-dir /usr/share/dotnet
           - dotnet restore Xpleria.LightFrame.slnx
           # Release: TreatWarningsAsErrors is on for src/ and test/.
           - dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Release
