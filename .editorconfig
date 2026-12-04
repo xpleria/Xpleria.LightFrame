@@ -245,3 +245,12 @@ dotnet_diagnostic.CA1727.severity = suggestion # Use PascalCase for named placeh
 dotnet_diagnostic.CA1848.severity = suggestion # Use LoggerMessage delegates (hot paths)
 
 [*.cs]
+
+# Public API baseline (Stage 3, 2026-12-04). RS0016/RS0017 (undeclared/removed public API) stay at
+# their default warning, so Release fails on an unrecorded API change. RS0026/RS0027 (overloads
+# with optional parameters) flag 7 existing members: SelfHost.RunAsync (4 overloads),
+# AddLightFrameObservability (2) and MapLightFrameHealth. Fixing them changes the public API. That
+# is recorded as a pre-1.0 API review item in agent-docs/Stage-1-3-Implementation-2026-12-04.md
+# and not done here.
+dotnet_diagnostic.RS0026.severity = suggestion
+dotnet_diagnostic.RS0027.severity = suggestion

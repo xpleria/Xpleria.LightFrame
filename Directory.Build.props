@@ -101,4 +101,22 @@
 		</PackageReference>
 	</ItemGroup>
 
+	<!--
+		Public API baseline (Stage 3, 2026-12-04). Every packable project records its public
+		surface in PublicAPI.Shipped.txt / PublicAPI.Unshipped.txt beside the .csproj. A public API
+		change that is not recorded there fails the Release build (RS0016/RS0017), so every API
+		change is deliberate and visible in review. Nothing has shipped as stable yet, so the whole
+		surface is in Unshipped; at a stable release, move the lines to Shipped.
+		Item conditions are evaluated after all properties, so test/ (IsPackable=false, set after
+		it imports this file) is excluded correctly.
+	-->
+	<ItemGroup Condition="'$(IsPackable)' == 'true'">
+		<PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers">
+			<PrivateAssets>all</PrivateAssets>
+			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+		</PackageReference>
+		<AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt" />
+		<AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt" />
+	</ItemGroup>
+
 </Project>

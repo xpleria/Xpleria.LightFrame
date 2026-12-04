@@ -1,0 +1,55 @@
+#nullable enable
+override Xpleria.LightFrame.SelfHost.GenericSelfHostService<TApplication, TSelfHostDevConfig>.Dispose(bool disposing) -> void
+override Xpleria.LightFrame.SelfHost.GenericSelfHostService<TApplication, TSelfHostDevConfig>.InitApplicationAsync(Xpleria.LightFrame.Service.IApplicationStartupConfig! applicationStartupConfig, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>? configureServices = null) -> System.Threading.Tasks.Task<System.IServiceProvider!>!
+override Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.ConfigureModule() -> void
+override Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.OnStartHostAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static Xpleria.LightFrame.SelfHost.Hosting.SelfHost.RunAsync(System.Uri! url, Xpleria.LightFrame.Enums.HostingEnvironmentType hostingEnvironment, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>! configureServices, System.Action<Microsoft.AspNetCore.Builder.WebApplication!>! configureApp, System.Threading.CancellationToken cancellationToken, System.Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions!>? options = null, System.Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder!>? configureHost = null) -> Microsoft.Extensions.Hosting.IHost!
+static Xpleria.LightFrame.SelfHost.Hosting.SelfHost.RunAsync(System.Uri! url, Xpleria.LightFrame.IApplicationContext! applicationContext, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>! configureServices, System.Action<Microsoft.AspNetCore.Builder.WebApplication!>! configure, System.Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions!>? kestrelServerOptions = null, System.Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder!>? configureHost = null) -> Microsoft.Extensions.Hosting.IHost!
+static Xpleria.LightFrame.SelfHost.Hosting.SelfHost.RunAsync(System.Uri! url, Xpleria.LightFrame.Service.IApplicationStartupConfig! applicationStartupConfig, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>! configureServices, System.Action<Microsoft.AspNetCore.Builder.WebApplication!>! configure, System.Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions!>? kestrelServerOptions = null, System.Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder!>? configureHost = null) -> Microsoft.Extensions.Hosting.IHost!
+static Xpleria.LightFrame.SelfHost.Hosting.SelfHost.RunAsync<TStartup>(System.Uri! url, Xpleria.LightFrame.Enums.HostingEnvironmentType hostingEnvironment, System.Action<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions!>? options = null, System.Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder!>? configureHost = null) -> Microsoft.Extensions.Hosting.IHost!
+static Xpleria.LightFrame.SelfHost.ServiceFactory.RunSelfHostApplication(Xpleria.LightFrame.Service.IServiceInfo? serviceInfo = null, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>? configureServices = null, System.Action<System.IServiceProvider!>? onServiceProviderCreated = null, Xpleria.LightFrame.Enums.HostingEnvironmentType hostingEnvironment = Xpleria.LightFrame.Enums.HostingEnvironmentType.Production, bool singleInstanceProcess = true) -> void
+static Xpleria.LightFrame.SelfHost.ServiceFactory.RunSelfHostApplicationAsync(Xpleria.LightFrame.Service.IServiceInfo? serviceInfo = null, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>? configureServices = null, System.Action<System.IServiceProvider!>? onServiceProviderCreated = null, Xpleria.LightFrame.Enums.HostingEnvironmentType hostingEnvironment = Xpleria.LightFrame.Enums.HostingEnvironmentType.Production, bool singleInstanceProcess = true) -> System.Threading.Tasks.Task!
+virtual Xpleria.LightFrame.SelfHost.GenericSelfHostService<TApplication, TSelfHostDevConfig>.Configure(Microsoft.AspNetCore.Builder.WebApplication! app) -> void
+virtual Xpleria.LightFrame.SelfHost.GenericSelfHostService<TApplication, TSelfHostDevConfig>.ConfigureServices(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostApplication.Configure(Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostApplication.ConfigureSettings(Xpleria.LightFrame.Web.Settings.ISelfHostSettings! selfHostSettings) -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostApplication.SelfHostSettings.get -> Xpleria.LightFrame.Web.Settings.ISelfHostSettings?
+virtual Xpleria.LightFrame.SelfHost.SelfHostApplication.SelfHostSettings.set -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostApplication.WebSettings.get -> Xpleria.LightFrame.Web.Settings.IWebSettings?
+virtual Xpleria.LightFrame.SelfHost.SelfHostApplication.WebSettings.set -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.ConfigureHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder! webHostBuilder) -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.ConfigureKestrel(Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions! kestrelServerOptions) -> void
+virtual Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.ConfigureSelfHostSettings(Xpleria.LightFrame.Web.Settings.ISelfHostSettings! selfHostSettings) -> void
+virtual Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.Url.get -> System.Uri!
+virtual Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.Url.set -> void
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.IpAddress.get -> string!
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.IpAddress.set -> void
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.Port.get -> int
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.Port.set -> void
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.SelfHostDevConfig() -> void
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.SelfHostDevConfig(string! schemaFileName) -> void
+Xpleria.LightFrame.SelfHost.Config.SelfHostDevConfig.SelfHostDevConfig(string! schemaFileName, System.Reflection.Assembly! assembly) -> void
+Xpleria.LightFrame.SelfHost.GenericSelfHostService<TApplication, TSelfHostDevConfig>
+Xpleria.LightFrame.SelfHost.GenericSelfHostService<TApplication, TSelfHostDevConfig>.GenericSelfHostService() -> void
+Xpleria.LightFrame.SelfHost.Hosting.SelfHost
+Xpleria.LightFrame.SelfHost.SelfHostApplication
+Xpleria.LightFrame.SelfHost.SelfHostApplication.ConfigureApp(Microsoft.AspNetCore.Builder.WebApplication! app) -> void
+Xpleria.LightFrame.SelfHost.SelfHostApplication.SelfHostApplication(Xpleria.LightFrame.Service.IApplicationStartupConfig! applicationStartupConfig, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.SelfHost.SelfHostApplication!>! logger) -> void
+Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>
+Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.Host.get -> Microsoft.Extensions.Hosting.IHost?
+Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.SelfHostModule(string! moduleName, string! moduleWebPath, System.IServiceProvider! applicationServiceProvider, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent!, TPlugin>!>! logger) -> void
+Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.SelfHostModule(string! moduleName, System.IServiceProvider! applicationServiceProvider, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent!, TPlugin>!>! logger) -> void
+Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.SelfHostSettings.get -> Xpleria.LightFrame.Web.Settings.ISelfHostSettings!
+Xpleria.LightFrame.SelfHost.SelfHostModule<TComponent, TPlugin>.SelfHostSettings.set -> void
+Xpleria.LightFrame.SelfHost.SelfHostService
+Xpleria.LightFrame.SelfHost.SelfHostService.SelfHostService() -> void
+Xpleria.LightFrame.SelfHost.ServiceFactory
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.BrowserTitle.get -> string!
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.BrowserTitle.set -> void
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.EnableFrameworkHubs.get -> bool
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.EnableFrameworkHubs.set -> void
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.LaunchBrowser.get -> bool
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.LaunchBrowser.set -> void
+Xpleria.LightFrame.SelfHost.Settings.SelfHostSettings.SelfHostSettings(System.Uri! url) -> void

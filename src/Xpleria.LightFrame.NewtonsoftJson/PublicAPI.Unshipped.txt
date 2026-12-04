@@ -1,0 +1,42 @@
+#nullable enable
+override Xpleria.LightFrame.Config.JsonConfigConverter.CanConvert(System.Type! objectType) -> bool
+override Xpleria.LightFrame.Config.JsonConfigConverter.ReadJson(Newtonsoft.Json.JsonReader! reader, System.Type! objectType, object? existingValue, Newtonsoft.Json.JsonSerializer! serializer) -> object?
+override Xpleria.LightFrame.Config.JsonConfigConverter.WriteJson(Newtonsoft.Json.JsonWriter! writer, object? value, Newtonsoft.Json.JsonSerializer! serializer) -> void
+override Xpleria.LightFrame.OrderedCamelCasePropertyNamesContractResolver.CreateProperties(System.Type! type, Newtonsoft.Json.MemberSerialization memberSerialization) -> System.Collections.Generic.IList<Newtonsoft.Json.Serialization.JsonProperty!>!
+static Xpleria.LightFrame.Config.JsonConfig.GetJsonConfig<TJsonConfig>(string! filePath) -> TJsonConfig!
+static Xpleria.LightFrame.DependencyInjection.NewtonsoftJsonServiceCollectionExtensions.AddLightFrameNewtonsoftJson(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Xpleria.LightFrame.JsonSettings.SerializerSettings.get -> Newtonsoft.Json.JsonSerializerSettings!
+virtual Xpleria.LightFrame.Config.JsonConfig.ResetToDefaults() -> void
+virtual Xpleria.LightFrame.Config.JsonConfig.Schema.get -> string!
+virtual Xpleria.LightFrame.Config.JsonConfig.Schema.set -> void
+virtual Xpleria.LightFrame.Config.JsonConfig.Serialize() -> string!
+virtual Xpleria.LightFrame.Config.JsonConfig.UpdateConfig(string! updatedJsonConfig) -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Config.ComponentConfig<TDevConfig, TUserSettings>
+Xpleria.LightFrame.Config.ComponentConfig<TDevConfig, TUserSettings>.ComponentConfig() -> void
+Xpleria.LightFrame.Config.ComponentConfig<TDevConfig, TUserSettings>.DevConfig.get -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Config.ComponentConfig<TDevConfig, TUserSettings>.DevConfig.set -> void
+Xpleria.LightFrame.Config.ComponentConfig<TDevConfig, TUserSettings>.UserSettings.get -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Config.ComponentConfig<TDevConfig, TUserSettings>.UserSettings.set -> void
+Xpleria.LightFrame.Config.ConfigStore
+Xpleria.LightFrame.Config.ConfigStore.ConfigStore() -> void
+Xpleria.LightFrame.Config.ConfigStore.List.get -> System.Collections.Generic.IDictionary<string!, Xpleria.LightFrame.Config.IJsonConfig!>!
+Xpleria.LightFrame.Config.EmptyJsonConfig
+Xpleria.LightFrame.Config.EmptyJsonConfig.EmptyJsonConfig() -> void
+Xpleria.LightFrame.Config.EmptyJsonConfig.EmptyJsonConfig(string! fileName, System.Reflection.Assembly! assembly) -> void
+Xpleria.LightFrame.Config.EmptyJsonConfig.EmptyJsonConfig(string! schemaFileName) -> void
+Xpleria.LightFrame.Config.JsonConfig
+Xpleria.LightFrame.Config.JsonConfig.ConfigUpdated -> System.EventHandler<Xpleria.LightFrame.Config.ConfigUpdatedEventArgs!>?
+Xpleria.LightFrame.Config.JsonConfig.JsonConfig() -> void
+Xpleria.LightFrame.Config.JsonConfig.JsonConfig(string! schemaFileName) -> void
+Xpleria.LightFrame.Config.JsonConfig.JsonConfig(string! schemaFileName, System.Reflection.Assembly? assembly) -> void
+Xpleria.LightFrame.Config.JsonConfigConverter
+Xpleria.LightFrame.Config.JsonConfigConverter.JsonConfigConverter() -> void
+Xpleria.LightFrame.Config.NewtonsoftConfigStoreSerializer
+Xpleria.LightFrame.Config.NewtonsoftConfigStoreSerializer.CreateEmpty() -> Xpleria.LightFrame.Config.IConfigStore!
+Xpleria.LightFrame.Config.NewtonsoftConfigStoreSerializer.NewtonsoftConfigStoreSerializer() -> void
+Xpleria.LightFrame.Config.NewtonsoftConfigStoreSerializer.Serialize(Xpleria.LightFrame.Config.IConfigStore! store) -> string!
+Xpleria.LightFrame.Config.NewtonsoftConfigStoreSerializer.TryDeserialize(string! content, out Xpleria.LightFrame.Config.IConfigStore? store) -> bool
+Xpleria.LightFrame.DependencyInjection.NewtonsoftJsonServiceCollectionExtensions
+Xpleria.LightFrame.JsonSettings
+Xpleria.LightFrame.OrderedCamelCasePropertyNamesContractResolver
+Xpleria.LightFrame.OrderedCamelCasePropertyNamesContractResolver.OrderedCamelCasePropertyNamesContractResolver() -> void

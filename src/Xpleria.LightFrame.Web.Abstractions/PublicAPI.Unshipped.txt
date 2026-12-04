@@ -1,0 +1,61 @@
+#nullable enable
+Xpleria.LightFrame.Web.Config.ISelfHostDevConfig
+Xpleria.LightFrame.Web.Config.ISelfHostDevConfig.IpAddress.get -> string!
+Xpleria.LightFrame.Web.Config.ISelfHostDevConfig.IpAddress.set -> void
+Xpleria.LightFrame.Web.Config.ISelfHostDevConfig.Port.get -> int
+Xpleria.LightFrame.Web.Config.ISelfHostDevConfig.Port.set -> void
+Xpleria.LightFrame.Web.Cors.ICorsPolicy
+Xpleria.LightFrame.Web.Cors.ICorsPolicy.Name.get -> string!
+Xpleria.LightFrame.Web.Cors.ICorsPolicy.PolicyBuilder.get -> System.Action<Microsoft.AspNetCore.Cors.Infrastructure.CorsPolicyBuilder!>!
+Xpleria.LightFrame.Web.ICloudApplication
+Xpleria.LightFrame.Web.ICloudApplication.WaitForShutdownAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.Web.ICloudModule
+Xpleria.LightFrame.Web.ICloudModule.WaitForShutdown() -> void
+Xpleria.LightFrame.Web.ICloudModule.WaitForShutdownAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.Web.ISelfHostApplication
+Xpleria.LightFrame.Web.ISelfHostApplication.ConfigureApp(Microsoft.AspNetCore.Builder.WebApplication! app) -> void
+Xpleria.LightFrame.Web.ISelfHostApplication.SelfHostSettings.get -> Xpleria.LightFrame.Web.Settings.ISelfHostSettings?
+Xpleria.LightFrame.Web.ISelfHostApplication.WebSettings.get -> Xpleria.LightFrame.Web.Settings.IWebSettings?
+Xpleria.LightFrame.Web.ISelfHostModule
+Xpleria.LightFrame.Web.ISelfHostModule.SelfHostSettings.get -> Xpleria.LightFrame.Web.Settings.ISelfHostSettings!
+Xpleria.LightFrame.Web.ISelfHostModule.SelfHostSettings.set -> void
+Xpleria.LightFrame.Web.IWebModule
+Xpleria.LightFrame.Web.IWebModule.WebSettings.get -> Xpleria.LightFrame.Web.Settings.IWebSettings!
+Xpleria.LightFrame.Web.IWebPlugin
+Xpleria.LightFrame.Web.IWebPlugin.WebSettings.get -> Xpleria.LightFrame.Web.Settings.IPluginWebSettings!
+Xpleria.LightFrame.Web.Mvc.IMvcRouteMapping
+Xpleria.LightFrame.Web.Mvc.IMvcRouteMapping.Map(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder?
+Xpleria.LightFrame.Web.Mvc.IMvcRouteMapping.Map(Microsoft.AspNetCore.Routing.IRouteBuilder! routes) -> void
+Xpleria.LightFrame.Web.Settings.IPluginWebSettings
+Xpleria.LightFrame.Web.Settings.IPluginWebSettings.ModuleWebPath.get -> string!
+Xpleria.LightFrame.Web.Settings.IPluginWebSettings.ModuleWebPath.set -> void
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.BrowserTitle.get -> string!
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.BrowserTitle.set -> void
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.EnableFrameworkHubs.get -> bool
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.EnableFrameworkHubs.set -> void
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.LaunchBrowser.get -> bool
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.LaunchBrowser.set -> void
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.Url.get -> System.Uri!
+Xpleria.LightFrame.Web.Settings.ISelfHostSettings.Url.set -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings
+Xpleria.LightFrame.Web.Settings.IWebSettings.AddMvcRouteMapping(string! routeName, string! controller, string! action, string! routePattern) -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.AddSignalRMapping<THub>(string! relativePath) -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.AddSignalRMapping<THub>(string! relativePath, System.Action<Microsoft.AspNetCore.Http.Connections.HttpConnectionDispatcherOptions!>! configureOptions) -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.ClearMvcRouteMappings() -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.ClearSignalRMappings() -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.ConfigureSpaIndex.get -> bool
+Xpleria.LightFrame.Web.Settings.IWebSettings.ConfigureSpaIndex.set -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.CorsPolicy.get -> Xpleria.LightFrame.Web.Cors.ICorsPolicy?
+Xpleria.LightFrame.Web.Settings.IWebSettings.CorsPolicy.set -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.GetBaseHref() -> string!
+Xpleria.LightFrame.Web.Settings.IWebSettings.GetMvcRouteMappings() -> System.Collections.Generic.IList<Xpleria.LightFrame.Web.Mvc.IMvcRouteMapping!>!
+Xpleria.LightFrame.Web.Settings.IWebSettings.GetSignalRMappings() -> System.Collections.Generic.IList<Xpleria.LightFrame.Web.SignalR.ISignalRMapping!>!
+Xpleria.LightFrame.Web.Settings.IWebSettings.WebPath.get -> string!
+Xpleria.LightFrame.Web.Settings.IWebSettings.WebPath.set -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.WebRootAssembly.get -> System.Reflection.Assembly!
+Xpleria.LightFrame.Web.Settings.IWebSettings.WebRootAssembly.set -> void
+Xpleria.LightFrame.Web.Settings.IWebSettings.WebRootNamespace.get -> string!
+Xpleria.LightFrame.Web.Settings.IWebSettings.WebRootNamespace.set -> void
+Xpleria.LightFrame.Web.SignalR.ISignalRMapping
+Xpleria.LightFrame.Web.SignalR.ISignalRMapping.Map(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder?

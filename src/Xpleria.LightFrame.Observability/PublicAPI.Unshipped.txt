@@ -1,0 +1,12 @@
+#nullable enable
+const Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.ConfigurationSectionName = "Observability" -> string!
+const Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.HealthCheckName = "application" -> string!
+const Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.HealthPath = "/health" -> string!
+static Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.AddLightFrameObservability(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Microsoft.Extensions.Configuration.IConfiguration? configuration = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.AddLightFrameObservability(this Microsoft.Extensions.Hosting.IHostApplicationBuilder! builder, Microsoft.Extensions.Configuration.IConfiguration? configuration = null) -> Microsoft.Extensions.Hosting.IHostApplicationBuilder!
+static Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.MapLightFrameHealth(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern = "/health") -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+static Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions.MapLightFrameHealth(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! pattern, Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions! options) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder!
+Xpleria.LightFrame.Observability.LightFrameHealthCheck
+Xpleria.LightFrame.Observability.LightFrameHealthCheck.CheckHealthAsync(Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult>!
+Xpleria.LightFrame.Observability.LightFrameHealthCheck.LightFrameHealthCheck(Xpleria.LightFrame.IApplicationContext! applicationContext, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Observability.LightFrameHealthCheck!>? logger = null) -> void
+Xpleria.LightFrame.Observability.LightFrameObservabilityExtensions
