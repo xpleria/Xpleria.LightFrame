@@ -9,7 +9,10 @@
 **Status (2026-12-04):**
 
 - **systemd: passed.** Run as a `Type=notify` unit in `jrei/systemd-ubuntu:24.04`: start, `active (running)`, then stop with `Result=success` and exit 0. A build from before `AddSystemd()` timed out on start, so this test detects the old defect.
-- **Windows service: not yet run.** It needs an elevated shell. Until the Windows procedure below passes, Windows-service installs remain **unverified**.
+- **Windows service: passed.** Run under the Windows Service Control Manager (SCM), as LocalSystem, from an elevated shell:
+  - `sc start` reached `RUNNING` in 2.4 s, and `sc stop` reached `STOPPED` in 1.5 s with `WIN32_EXIT_CODE 0`.
+  - All three markers were written, and the Application log has "Service started/stopped successfully".
+  - A build from before `AddWindowsService()` failed to start with error 1053 (SCM events 7009/7000, 30 s connect timeout), so this test detects the old defect.
 
 ## systemd (Docker, any OS)
 
@@ -58,4 +61,4 @@ Get-WinEvent -LogName Application -MaxEvents 50 | Where-Object Message -like '*S
 sc.exe delete LfSmoke
 ```
 
-Pass when the service reaches `RUNNING` and stops with exit code 0. Under a Windows service, console output is not captured. `AddWindowsService()` sends logs to the Application event log, so check the framework's start and stop log entries there. If the `SMOKE:` lines are needed, temporarily redirect `Console.Out` to a file in the harness.
+Pass when the service reaches `RUNNING`, stops with `WIN32_EXIT_CODE 0`, and `C:\lf-smoke\smoke-markers.log` holds all three `SMOKE:` lines in order. A Windows service has no console, so the harness also appends each marker to that file next to the executable. Expect "Service started successfully" and "Service stopped successfully" in the Application event log.

@@ -35,11 +35,16 @@ On 2026-12-04 the owner said to "apply your recommendations and implement until 
   - `systemctl stop` gave `Result=success` and `ExecMainStatus=0`.
   - The journal showed `SMOKE: initialized`, `shutdown complete` and `process exiting`.
   - Control run from `8e19f4c` (before `AddSystemd()`): `start` timed out after 15 s, with `Result=timeout`. This confirms the defect fixed in `e7ed676`.
+- **Windows service, verified** (owner-approved, elevated, 2026-12-04): the harness was published self-contained for win-x64 and installed with `sc.exe` as LocalSystem.
+  - `RUNNING` after 2.4 s. `STOPPED` 1.5 s after `sc stop`, with `WIN32_EXIT_CODE 0`.
+  - The markers `initialized`, `shutdown complete` and `process exiting` were all written.
+  - Application log: "Service started successfully" and "Service stopped successfully".
+  - Control run from `8e19f4c` (before `AddWindowsService()`): error 1053, SCM 7009 (30 s connect timeout), and no markers. This confirms the defect fixed in `e7ed676`.
 - `examples/GenericHost`: run with `--run-for=3`. It read its settings, logged the greeting, shut its module and component down, and exited with 0.
 
 ## Open (scope facts, not done)
 
-1. **A real Windows-service run is unverified.** It needs an elevated shell, which the owner excluded. systemd is verified (see above). Procedures: `tools/service-smoke/README.md`.
+1. Service-manager hosting is verified on both systemd and Windows SCM (see above). This item is closed.
 2. **Bitbucket build minutes are exhausted.** All pipelines are halted, so no Bitbucket run backs the CI-equivalent result yet.
 3. **Snapshot values are not live-verified.** Values are covered by unit tests. The only live server available (`examples/App`) has no user-editable settings.
 4. **API review items, pre-1.0** (set to suggestion in `.editorconfig`, not fixed because they change the public API):

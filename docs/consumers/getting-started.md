@@ -175,8 +175,9 @@ public sealed class GreetingSettingsConfig : ComponentConfig<GreetingSettings>
 The hosting spine calls `AddWindowsService()` and `AddSystemd()` on every host. Each is a no-op
 unless the process really runs under that service manager, so the same executable runs as a
 console app, a Windows service (`sc.exe create ... binPath= <exe>`) or a systemd unit
-(`Type=notify`). No other code is needed. Running under a real service manager is **not yet
-verified**: `tools/service-smoke/README.md` has the smoke procedures, and they have not been run.
+(`Type=notify`). No other code is needed. Both are verified (2026-12-04) on a self-contained publish, from start through graceful
+stop with exit code 0: as a systemd `Type=notify` unit, and as a Windows service under the SCM.
+`tools/service-smoke/README.md` has the procedures and results.
 
 ## Logging
 
