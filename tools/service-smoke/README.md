@@ -6,7 +6,10 @@
 - `SMOKE: shutdown complete` — `OnShutdownAsync` ran to the end (it waits one second first, so a host that did not wait for shutdown would cut it short).
 - `SMOKE: process exiting` — the host returned and the process is exiting.
 
-**Status (2026-12-04): built, not yet run under a service manager.** Running it needs either an elevated shell (Windows service) or a privileged systemd container (systemd), and neither was authorized during the Stage 1–3 run. Until the procedures below pass, real Windows-service and systemd installs remain **unverified**. The 05-Hosting gate lists them as unchecked.
+**Status (2026-12-04):**
+
+- **systemd: passed.** Run as a `Type=notify` unit in `jrei/systemd-ubuntu:24.04`: start, `active (running)`, then stop with `Result=success` and exit 0. A build from before `AddSystemd()` timed out on start, so this test detects the old defect.
+- **Windows service: not yet run.** It needs an elevated shell. Until the Windows procedure below passes, Windows-service installs remain **unverified**.
 
 ## systemd (Docker, any OS)
 

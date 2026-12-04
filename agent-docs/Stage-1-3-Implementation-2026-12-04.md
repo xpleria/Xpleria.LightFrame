@@ -19,6 +19,9 @@ On 2026-12-04 the owner said to "apply your recommendations and implement until 
 | `e7ed676` | 3 | **Defect found and fixed**: `AddWindowsService()`/`AddSystemd()` were referenced and documented as registered since Phase 2, but never called. Now called on every host. **Defect fixed**: the single-instance lock was named after the framework assembly, so two different LightFrame apps on one machine blocked each other. It is now named after the entry assembly. |
 | `e4513ad` | 3 | Generic Host example on `IComponentConfig` (`examples/GenericHost`). `docs/consumers/getting-started.md`. Smoke harness added to the solution, so CI compiles it. |
 | `4fab48c` | 3 | `examples/App` registers the legacy serializer (D1's guardrail stopped it, as designed). Live-hub test checks the snapshot shape. |
+| `95681bf` | 3 | **CI defect found and fixed** (first clean-clone Linux run): a Release solution build compiled the ALC fixtures only in Debug, so the test project's fixture copy failed (MSB3030). Local builds hid it with stale `bin/Release` output. The fixtures are now solution projects. |
+| `9472bb7` | 3 | Two Windows-only test assumptions: a `\` path separator, and a 2.5 s config-reload budget (Linux needed 4–9 s; now 20 s). |
+| `e50a302` | 3 | **CI defect found and fixed**: the pipeline installed only the .NET 8 base runtime, so the net8.0 test assembly could not start ("Zero tests ran", error exit). It now also installs the ASP.NET Core 8 runtime. |
 
 ## Verification (run by the implementer, 2026-12-04)
 
@@ -26,20 +29,25 @@ On 2026-12-04 the owner said to "apply your recommendations and implement until 
 - Test suite: 323 passed, 0 failed (net8.0 + net10.0). It was 299 before. New tests: legacy-store boundary (5), constants reader (2), settings snapshot (4), OTLP all-signals (1), each on both TFMs.
 - `dotnet pack`: 13 packages. Only `Xpleria.LightFrame.NewtonsoftJson` depends on Newtonsoft.Json.
 - TS client: `npm ci`, typecheck, 27 unit tests and the build all pass. Live run against the real framework (`examples/App`, SignalR on `localhost:8400`): 6/6 integration tests pass, and the raw `SettingsUpdated` was `{"list":{}}` (that app has no user-editable settings).
+- **CI-equivalent run** (owner-approved, 2026-12-04): the `Build and test` script, extracted from `bitbucket-pipelines.yml`, was run in `mcr.microsoft.com/dotnet/sdk:10.0` on a clean clone of `e50a302`. It exited 0 with 323/323 tests passing. The `TypeScript client` step passed in `node:22`. Bitbucket itself has not run any of this: pipelines #51–#56 are halted with `allowance_exceeded` (no build minutes left), including #56 for `e64a682`.
+- **systemd, verified** (owner-approved, 2026-12-04): the harness was published self-contained for linux-x64 and run in `jrei/systemd-ubuntu:24.04` (systemd as PID 1) as a `Type=notify` unit.
+  - `systemctl start` returned in 0.4 s with the unit `active (running)`.
+  - `systemctl stop` gave `Result=success` and `ExecMainStatus=0`.
+  - The journal showed `SMOKE: initialized`, `shutdown complete` and `process exiting`.
+  - Control run from `8e19f4c` (before `AddSystemd()`): `start` timed out after 15 s, with `Result=timeout`. This confirms the defect fixed in `e7ed676`.
 - `examples/GenericHost`: run with `--run-for=3`. It read its settings, logged the greeting, shut its module and component down, and exited with 0.
 
 ## Open (scope facts, not done)
 
-1. **Real Windows-service and systemd runs are unverified.** The harness is built. The systemd-in-Docker run was blocked (no consent to pull an image or run a privileged container). Windows needs an elevated shell. Procedures: `tools/service-smoke/README.md`.
-2. **Snapshot values are not live-verified.** Values are covered by unit tests. The only live server available (`examples/App`) has no user-editable settings.
-3. **API review items, pre-1.0** (set to suggestion in `.editorconfig`, not fixed because they change the public API):
+1. **A real Windows-service run is unverified.** It needs an elevated shell, which the owner excluded. systemd is verified (see above). Procedures: `tools/service-smoke/README.md`.
+2. **Bitbucket build minutes are exhausted.** All pipelines are halted, so no Bitbucket run backs the CI-equivalent result yet.
+3. **Snapshot values are not live-verified.** Values are covered by unit tests. The only live server available (`examples/App`) has no user-editable settings.
+4. **API review items, pre-1.0** (set to suggestion in `.editorconfig`, not fixed because they change the public API):
    - RS0026/RS0027 on `SelfHost.RunAsync` (4 overloads), `AddLightFrameObservability` (2) and `MapLightFrameHealth`.
    - `ServiceFactory.RunApplication<TApplication>` has a `new()` constraint that no `BaseApplication` subclass can meet, because they all have DI constructors. The harness uses `Run<GenericService<T>>()` instead.
-4. **The config folder is relative to the working directory** (`ConfigFolderBasePath` is empty by default), so running from another folder writes `Config/` there. The fix is to resolve it from `AppContext.BaseDirectory`. That is a behaviour change for existing installs, so it was left for a decision.
-5. **Docs that disagree with the source**, recorded by the example work:
+5. **The config folder is relative to the working directory** (`ConfigFolderBasePath` is empty by default), so running from another folder writes `Config/` there. The fix is to resolve it from `AppContext.BaseDirectory`. That is a behaviour change for existing installs, so it was left for a decision.
+6. **Docs that disagree with the source**, recorded by the example work:
    - `docs/upgrade/03` says the default instance folder is `Config/default/`. The source uses `Config/` when no `--instance` is given.
    - `docs/upgrade/04` says `IModule`/`IElement` drop the command-line and config types. They still have them.
-6. **Logging providers are not compiled in an example.** The NLog and Serilog wiring is described in the guide only.
-7. **Clean-up for the owner:**
-   - The stray untracked repo-root `Config/` folder, from an early example run, is still there. Deleting it was not authorized.
-   - The TypeScript agent's stand-in hub (`hubprobe`, port 5187, Hermes scratch) may still be running.
+7. **Logging providers are not compiled in an example.** The NLog and Serilog wiring is described in the guide only.
+8. Clean-up done 2026-12-04 (owner-approved): the stray repo-root `Config/` was removed, and the stand-in hub on port 5187 was stopped.
