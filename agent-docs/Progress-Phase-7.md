@@ -15,7 +15,7 @@
 | **SourceLink.** `Microsoft.SourceLink.Bitbucket.Git` 10.0.400 — `PublishRepositoryUrl` alone sets the URL but embeds no mapping, because the mapping comes from the host-specific provider. Verified by reading the `.pdb` inside a packed `.snupkg` for the source mapping | `Directory.Build.props`, `Directory.Packages.props` |
 | **Deterministic CI builds.** `EmbedUntrackedSources=true`, and `ContinuousIntegrationBuild=true` **only** when `CI` is set (Bitbucket sets it). Set at props-evaluation time, so it cannot be conditional on anything GitVersion produces | `Directory.Build.props` |
 | **Analyzer leak fixed.** `Microsoft.CodeAnalysis.NetAnalyzers` gained `PrivateAssets=all`. It was shipping as a `<dependency>` of all twelve packages — visible in every packed `.nuspec`, invisible in the props file | `Directory.Build.props` |
-| **Publishing pipeline.** `clone: depth: full` on every step that builds (a shallow clone silently produces a *different* version), `release/*` packs without publishing (so a release can be inspected first), and the tag pipeline packs then *may* publish — gated by the `PUBLISH_ENABLED` repository variable, which is **off**: see the publishing decision below | `bitbucket-pipelines.yml` |
+| **Publishing pipeline.** `clone: depth: full` on every step that builds (a shallow clone silently produces a *different* version), `release/*` packs without publishing (so a release can be inspected first), and the tag pipeline packs then *may* publish — gated by the `PUBLISH_ENABLED` repository variable (documented as off at the original Phase-7 snapshot; its current external value was not checked here): see the publishing decision below | `bitbucket-pipelines.yml` |
 | **Dependency bot.** `renovate.json`, grouping the analyser set, minor/patch bumps, and OpenTelemetry (which is versioned per-package by API shape and wants a deliberate look). Dependabot is a GitHub product and this repository is on Bitbucket Cloud, so Renovate is the configurable bot here | `renovate.json` (new) |
 
 ## Gate (verified)
@@ -166,6 +166,16 @@ the twelve `src/*/*.csproj` (version constants removed), `docs/upgrade/09-Packag
 - Before enabling publication, assess signing requirements. Schema discovery is implemented; generated schemas remain deferred. The migration-ownership decision is settled (component-owned, with
   version metadata deferred until a real shape change). The S2139 exemption exit was resolved in
   the Phase 6 follow-up (`agent-docs/Progress-Phase-6.md`).
+
+## Owner-authorized point 6 assessment — pre-release decision gates (2026-10-28)
+
+Point 6 was authorized after point 5. Its remaining scope is owner-held decisions; this assessment does not approve a new public API, a breaking package-boundary change, author signing, or publication. No P6 source, package, pipeline, or signing changes have been made.
+
+- **Newtonsoft/core boundary:** `Newtonsoft-Core-Boundary-Inventory.md` establishes that core's legacy public types and `BaseApplication` persistence still depend on Newtonsoft, while the new Configuration package does not. The inventory's retain-vs-isolate alternatives are recommendations, not an owner decision. Choose whether to retain Newtonsoft in core through 1.0 or make a pre-1.0 breaking move/removal of the complete legacy surface.
+- **Format-extension contract:** the owner-approved 2026-10-19 resolution removed `ConfigFileFormat.Yaml`, retained `ConfigFileFormat` as a future extension point, and deferred YAML until a real consumer can validate the full lifecycle. Current code exposes JSON only; `IComponentConfig.Format` participates in file identity, `ComponentConfigBinder` adds files through `AddJsonFile`, and `ConfigLifecycleManager` implements JSON parsing/writing/quarantine only. There is no consumer-registerable format-provider API. Clarify whether the future extension point means LightFrame-owned built-in formats only or a third-party provider contract; no provider abstraction has been added.
+- **Signing assessment:** the pipeline targets NuGet.org and gates publish on `PUBLISH_ENABLED`; its current external value was not inspected. The repository has no package-signing configuration. Microsoft Learn states NuGet.org automatically repository-signs uploaded packages; author signing is an additional provenance/integrity control, requires a registered signing certificate for signed publication, and may become mandatory for an account/package when a signer certificate is registered. The repository contains no customer or organizational policy; confirm whether any such requirement applies. References: <https://learn.microsoft.com/en-us/nuget/reference/signed-packages-reference> and <https://learn.microsoft.com/en-us/nuget/create-packages/sign-a-package>.
+
+**Implementation boundary:** current-owner choices are required before changing the Newtonsoft package boundary or defining a public custom-format contract. No publication is authorized. The independent point-six audit will run after those choices and any resulting implementation are complete.
 
 ## Owner-authorized point 4 follow-up — package README metadata (2026-10-28)
 

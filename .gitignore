@@ -3,6 +3,10 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+# Private collaboration drop zone: only its root README is tracked.
+.ref/**
+!.ref/README.md
+
 # User-specific files
 *.rsuser
 *.suo

@@ -145,9 +145,19 @@ No live Bitbucket pipeline run or publish was triggered. No publish credentials 
 - Release pack command: `dotnet pack Xpleria.LightFrame.slnx --configuration Release --no-restore --output C:/Users/illus/AppData/Local/hermes/cache/scratch/lightframe-point5-pack` succeeded. It emitted 12 `.nupkg` and 12 `.snupkg` at `0.2.0-preview.1`; all nupkg README metadata/content and updated NLog/OpenTelemetry dependency versions were inspected. Nothing was published.
 - At this snapshot, the independent point-five read-only audit was pending; see Snapshot 13 for its later outcome. Point-5 changes remain uncommitted/unpushed.
 
+
 ## Snapshot 13 — independent point-five audit (2026-10-28)
 
 - An independent reviewer inspected `git diff HEAD` and all six changed files. The read-only audit passed with no blockers, logic/documentation errors, or non-blocking suggestions.
 - The reviewer confirmed the package updates stay within existing majors, net8 pins and the documented Scrutor 6.1.0 constraint remain intact, and OpenTelemetry 1.20.1 retains compatible net8 dependency floors. Scrutor 7.0.0's net8 nuspec requires 10.0.0 dependencies, supporting its exclusion.
 - The reviewer did not restore, build, test, pack, edit, commit, push, or publish. The Release/Debug verification and local pack evidence above were run separately by the implementer.
+
+## Snapshot 14 — point 5 commit and point 6 decision-gate assessment (2026-10-28)
+
+- Point 5's six-file change was committed locally as `14aa27a` (`chore: update dependencies for modernization point 5`) after its Release/Debug suites, local pack, vulnerability scan, and independent read-only audit passed. Commit is not pushed.
+- The owner then authorized modernization point 6. Inspection confirms it is a pre-release decision-gate task, not a code feature with an approved implementation shape.
+- Newtonsoft boundary: the current inventory lists two alternatives but explicitly says neither is owner-approved. Core legacy public APIs and persistence still use Newtonsoft; the new Configuration package is independent.
+- Format contract: the owner-approved ruling removes YAML, keeps `ConfigFileFormat` as a future extension point, and defers YAML until a real consumer needs the full lifecycle. Current source supports JSON only and has no consumer-registerable provider API; meaning of “extension point” still needs the owner's choice.
+- Signing: current pipeline targets NuGet.org and is gated on `PUBLISH_ENABLED`; its external value was not inspected. Microsoft Learn says NuGet.org automatically repository-signs uploads; author signing is additional and requires registered certificate handling. The repository does not establish customer/organizational requirements. Sources: <https://learn.microsoft.com/en-us/nuget/reference/signed-packages-reference>, <https://learn.microsoft.com/en-us/nuget/create-packages/sign-a-package>.
+- No point-six code, pipeline, signing, or publication changes were made. Owner choices/requirements remain pending; the independent point-six audit has not yet run.
 - Point-five changes remain uncommitted and unpushed; nothing was published.
