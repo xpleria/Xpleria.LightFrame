@@ -35,10 +35,16 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
     private readonly ConfigLifecycleManager? configLifecycle = configLifecycle;
     private readonly IEnumerable<IComponentConfig>? componentConfigs = componentConfigs;
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Sends the caller a <see cref="SettingsSnapshot"/> of the current user-editable settings
+    /// (<c>SettingsUpdated</c>). It contains values, not only the legacy store's metadata, and it is
+    /// sent even when no legacy store is in use.
+    /// </summary>
+    /// <returns>A task that completes once the snapshot has been sent.</returns>
     public async override Task OnConnectedAsync()
     {
-        await this.Clients.Caller.SendAsync("SettingsUpdated", this.applicationContext.UserSettingsStore, this.applicationContext.CancellationToken).ConfigureAwait(false);
+        var snapshot = SettingsSnapshot.Create(this.applicationContext, this.componentConfigs);
+        await this.Clients.Caller.SendAsync("SettingsUpdated", snapshot, this.applicationContext.CancellationToken).ConfigureAwait(false);
         await base.OnConnectedAsync().ConfigureAwait(false);
     }
 

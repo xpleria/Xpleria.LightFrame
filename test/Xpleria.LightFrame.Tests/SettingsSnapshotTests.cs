@@ -1,0 +1,100 @@
+// -------------------------------------------------------------------------------
+// <copyright file="SettingsSnapshotTests.cs" company="Xpleria.com">
+//   Copyright (c) 2026 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.Tests;
+
+using System;
+using System.Text.Json;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
+using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.Tests.Fixtures;
+using Xpleria.LightFrame.Web.SignalR;
+using Xunit;
+
+/// <summary>
+/// The settings hub's <c>SettingsUpdated</c> payload carries settings values for both
+/// configuration systems. Before this, it sent the legacy store as <c>IJsonConfig</c>, which
+/// System.Text.Json serialized as <c>{ schema }</c> only, and it sent <see langword="null"/> when
+/// no legacy store was in use.
+/// </summary>
+public sealed class SettingsSnapshotTests
+{
+    /// <summary>
+    /// A user-editable component config contributes its current options value, camelCased like
+    /// every hub payload.
+    /// </summary>
+    [Fact]
+    public void Create_IncludesCurrentComponentConfigValues()
+    {
+        var services = new ServiceCollection();
+        services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
+        services.Configure<ProbeSettings>(settings => settings.Theme = "Light");
+        using var provider = services.BuildServiceProvider();
+
+        var snapshot = SettingsSnapshot.Create(new TestApplicationContext(provider), [new ProbeComponentConfig(), new ProbeComponentConfig(null, userEditable: false)]);
+
+        var probe = Assert.Single(snapshot.List);
+        Assert.Equal(typeof(ProbeSettings).FullName, probe.Key);
+        Assert.Equal("Light", probe.Value!["theme"]!.GetValue<string>());
+        Assert.Equal("en-US", probe.Value["language"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A non-user-editable component config is not sent.
+    /// </summary>
+    [Fact]
+    public void Create_OmitsNonUserEditableComponentConfigs()
+    {
+        using var provider = new ServiceCollection().AddOptions().BuildServiceProvider();
+
+        var snapshot = SettingsSnapshot.Create(new TestApplicationContext(provider), [new ProbeComponentConfig(null, userEditable: false)]);
+
+        Assert.Empty(snapshot.List);
+    }
+
+    /// <summary>
+    /// A legacy store entry is serialized by its runtime type (its values), without the schema metadata.
+    /// </summary>
+    [Fact]
+    public void Create_IncludesLegacyStoreValuesWithoutSchema()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+        var store = new ConfigStore();
+        store.List["legacy.settings"] = new LegacyUserSettings { Volume = 7 };
+
+        var snapshot = SettingsSnapshot.Create(new TestApplicationContext(provider, userSettingsStore: store), componentConfigs: null);
+
+        var settings = snapshot.List["legacy.settings"]!.AsObject();
+        Assert.Equal(7, settings["volume"]!.GetValue<int>());
+        Assert.False(settings.ContainsKey("schema"));
+    }
+
+    /// <summary>
+    /// With neither system in use the payload is an empty list, never null.
+    /// </summary>
+    [Fact]
+    public void Create_NothingInUse_SendsAnEmptyList()
+    {
+        using var provider = new ServiceCollection().BuildServiceProvider();
+
+        var snapshot = SettingsSnapshot.Create(new TestApplicationContext(provider), componentConfigs: null);
+
+        Assert.Empty(snapshot.List);
+        Assert.Equal("{\"list\":{}}", JsonSerializer.Serialize(snapshot, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    }
+
+    /// <summary>
+    /// A legacy user-settings type.
+    /// </summary>
+    public sealed class LegacyUserSettings : JsonConfig
+    {
+        /// <summary>
+        /// Gets or sets the volume.
+        /// </summary>
+        public int Volume { get; set; }
+    }
+}
