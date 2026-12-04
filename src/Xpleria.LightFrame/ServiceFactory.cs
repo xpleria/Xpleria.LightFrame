@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame;
 
 using System;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -278,7 +279,12 @@ public static class ServiceFactory
     {
         var configuration = DefaultConfiguration.BuildConfiguration();
         var paths = new LightFramePaths(configuration);
-        var applicationName = typeof(TService).Assembly.GetName().Name ?? "Xpleria.LightFrame";
+        // The entry assembly names the application. typeof(TService).Assembly is the framework
+        // itself for GenericService<T> and ApplicationService, which made every LightFrame app on
+        // a machine share one lock per instance name.
+        var applicationName = Assembly.GetEntryAssembly()?.GetName().Name
+            ?? typeof(TService).Assembly.GetName().Name
+            ?? "Xpleria.LightFrame";
         return InstanceLock.TryAcquire(applicationName, paths.Instance);
     }
 }

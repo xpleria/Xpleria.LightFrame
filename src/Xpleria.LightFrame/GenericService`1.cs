@@ -236,6 +236,19 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     }
 
     /// <summary>
+    /// Service-manager integration, unconditionally: each call is a no-op unless the process
+    /// really runs under that manager (Windows SCM / systemd), so console, Windows-service and
+    /// systemd runs share one host path. The packages were referenced and documented as wired
+    /// since Phase 2, but neither call existed until 2026-12-04.
+    /// </summary>
+    /// <param name="services">The host's service collection.</param>
+    private static void AddServiceManagerIntegration(IServiceCollection services)
+    {
+        services.AddWindowsService();
+        services.AddSystemd();
+    }
+
+    /// <summary>
     /// Initializes the application: the compose moment onto the host builder's single service
     /// collection, the spine's single <c>Build()</c>, the provider binding, and the load moment.
     /// </summary>
@@ -245,6 +258,7 @@ public class GenericService<TApplication> : IService<TApplication>, IDisposable
     protected virtual async Task<IServiceProvider> InitApplicationAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection>? configureServices = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        AddServiceManagerIntegration(builder.Services);
 
         // LightFrame logging owns the providers, as it did before the spine; the host's default
         // console provider is cleared so the compose below re-adds exactly the old set.
