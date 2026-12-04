@@ -29,10 +29,16 @@
 
 ## Deferred / limitations (recorded, not assumed)
 
+- *(Update 2026-12-04: this was wrong. The repo does contain a TypeScript client,
+  `src/xpleria-light-frame`. Under owner decision D5 it is now kept, built and tested against the
+  STJ contract. The original note follows.)*
 - **TS client compatibility**: no TypeScript client exists in this repo, so the STJ wire-contract
   check is pinned by the serialized-options test (`ConfigureWebServices_SignalRJsonContract_
   MatchesTheNewtonsoftShape`) and the payload-level assertion; a coordinated TS client update
   remains the consumer's deliverable (Level 10).
+- *(Update 2026-12-04: resolved. `GetSchemaList` merges the user-editable component-config schemas.
+  `SettingsChangeBroadcaster` broadcasts `SettingsChanged`. `SettingsUpdated` sends a values snapshot
+  for both config systems (`SettingsSnapshot`). The original notes follow.)*
 - **`SettingsHub.GetSchemaList()`** still serves the legacy store's schema list: the new-system
   schema shape is a wire contract with no defined format and no consumer — deferred until the TS
   client work defines it.

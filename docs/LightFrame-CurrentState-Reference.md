@@ -1,5 +1,13 @@
 # Xpleria.LightFrame — Current State Technical Reference
 
+> **Historical baseline (status checked 2026-12-04).** This reference describes the source as it was
+> **before** the modernization branch. Later commits only touched its wording. Several sections no
+> longer match the code. Examples: SignalR uses System.Text.Json, not `AddNewtonsoftJsonProtocol`
+> (§5.9). The legacy config types in §6.2–§6.7 moved to the `Xpleria.LightFrame.NewtonsoftJson`
+> package. `BaseElement`'s default config is `EmptyElementConfig` (§2.1). Applications shut down
+> their modules (§2). For the current state, read the source, `README.md`, `docs/upgrade/` and
+> `docs/consumers/`.
+
 Ground-truth extraction from the source at `D:\Desk\Workspace\CS\Libs\Xpleria.LightFrame`.
 All facts below are quoted from the code, not inferred. Each finding cites its source file.
 Namespaces: `Xpleria.LightFrame`, `Xpleria.LightFrame.Abstractions`, `Xpleria.LightFrame.Config`,
