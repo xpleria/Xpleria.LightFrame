@@ -100,7 +100,8 @@ public sealed class ComponentConfigBindingTests : IDisposable
         await File.WriteAllTextAsync(path, """{"UserSettings":{"theme":"Light"}}""", TestContext.Current.CancellationToken).ConfigureAwait(true);
 
         // The file watcher is asynchronous; poll the monitor instead of assuming an instant push.
-        for (var attempt = 0; attempt < 50 && !string.Equals(monitor.CurrentValue.Theme, "Light", StringComparison.Ordinal); attempt++)
+        // Budget 20 s: on Linux the reload took 4-9 s in the CI image, so 2.5 s failed there.
+        for (var attempt = 0; attempt < 400 && !string.Equals(monitor.CurrentValue.Theme, "Light", StringComparison.Ordinal); attempt++)
         {
             await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
         }

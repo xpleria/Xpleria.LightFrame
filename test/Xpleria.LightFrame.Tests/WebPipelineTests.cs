@@ -156,8 +156,9 @@ public sealed class WebPipelineTests
                 .Where(l => l.Contains("lf-webdet", StringComparison.OrdinalIgnoreCase))
                 .ToList();
             Assert.Equal(2, fromFolders.Distinct(StringComparer.Ordinal).Count());
-            Assert.Contains("\\Alpha\\", fromFolders[0], StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("\\Zeta\\", fromFolders[^1], StringComparison.OrdinalIgnoreCase);
+            var sep = Path.DirectorySeparatorChar;
+            Assert.Contains($"{sep}Alpha{sep}", fromFolders[0], StringComparison.OrdinalIgnoreCase);
+            Assert.Contains($"{sep}Zeta{sep}", fromFolders[^1], StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
