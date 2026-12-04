@@ -397,3 +397,6 @@ TestResults/
 test-reports/
 outputs/
 examples/App/Xpleria.ExampleApp/Config/
+
+# Service smoke harness publish output (tools/service-smoke/README.md)
+.smoke/

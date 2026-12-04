@@ -1,0 +1,14 @@
+<Project>
+
+	<!--
+		Service smoke harness (Stage 3, 2026-12-04). Like examples/, this deliberately does NOT
+		import the root Directory.Build.props: it is a test harness, not a package, so it gets no
+		library TFMs, no analyzers, no public API baseline and no warnings-as-errors.
+	-->
+	<PropertyGroup>
+		<IsPackable>false</IsPackable>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+</Project>
