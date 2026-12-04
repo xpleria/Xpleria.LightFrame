@@ -37,6 +37,9 @@ using Xpleria.LightFrame.Diagnostics;
 /// (<c>name=value</c> pairs separated by <c>;</c>) and <c>TimeoutMilliseconds</c>. A key the
 /// section does not set keeps the exporter's own default, which includes the standard
 /// <c>OTEL_EXPORTER_OTLP_*</c> environment variables. No endpoint is hardcoded here.
+/// <c>Endpoint</c> is the collector's base address, like <c>OTEL_EXPORTER_OTLP_ENDPOINT</c>: over
+/// <c>HttpProtobuf</c> each signal is sent to its standard path (<c>/v1/traces</c>, <c>/v1/metrics</c>,
+/// <c>/v1/logs</c>), and a signal path already on the configured endpoint is replaced.
 /// </para>
 /// <para>
 /// <c>Observability:Otlp:Enabled</c> (default <see langword="true"/>) registers everything
@@ -61,6 +64,10 @@ public static class LightFrameObservabilityExtensions
     /// The name the framework health check is registered under in the health report.
     /// </summary>
     public const string HealthCheckName = "application";
+
+    private const string TracesPath = "/v1/traces";
+    private const string MetricsPath = "/v1/metrics";
+    private const string LogsPath = "/v1/logs";
 
     private static readonly JsonSerializerOptions ReportSerializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -132,6 +139,49 @@ public static class LightFrameObservabilityExtensions
     }
 
     /// <summary>
+    /// Binds one signal's exporter. Over OTLP/HTTP the exporter posts to its configured endpoint
+    /// verbatim once the endpoint is set in code (it appends <c>/v1/&lt;signal&gt;</c> only for the
+    /// <c>OTEL_EXPORTER_OTLP_ENDPOINT</c> environment variable). Measured: without this, a base
+    /// endpoint sent every signal to <c>/</c>, and a <c>/v1/traces</c> endpoint sent metrics and logs to
+    /// <c>/v1/traces</c>, where a collector rejects them. So <c>Observability:Otlp:Endpoint</c> is the
+    /// collector's base address, like the environment variable, and each signal gets its standard
+    /// path. A configured endpoint that already ends in a signal path keeps working: that suffix is
+    /// replaced. gRPC endpoints are used unchanged.
+    /// </summary>
+    private static void BindSignalExporter(OtlpExporterOptions options, IConfiguration? otlp, string signalPath)
+    {
+        if (otlp is null)
+        {
+            return;
+        }
+
+        otlp.Bind(options);
+        if (options.Protocol == OtlpExportProtocol.HttpProtobuf && !string.IsNullOrWhiteSpace(otlp["Endpoint"]))
+        {
+            options.Endpoint = GetSignalEndpoint(options.Endpoint, signalPath);
+        }
+    }
+
+    /// <summary>
+    /// Returns the endpoint for one signal: the base address (any trailing signal path removed)
+    /// followed by the signal's path.
+    /// </summary>
+    /// <param name="endpoint">The configured endpoint.</param>
+    /// <param name="signalPath">The signal path, for example <c>/v1/traces</c>.</param>
+    /// <returns>The signal's endpoint.</returns>
+    private static Uri GetSignalEndpoint(Uri endpoint, string signalPath)
+    {
+        var basePath = endpoint.AbsolutePath.TrimEnd('/');
+        var knownPath = Array.Find((string[])[TracesPath, MetricsPath, LogsPath], path => basePath.EndsWith(path, StringComparison.OrdinalIgnoreCase));
+        if (knownPath is not null)
+        {
+            basePath = basePath[..^knownPath.Length];
+        }
+
+        return new UriBuilder(endpoint) { Path = basePath + signalPath }.Uri;
+    }
+
+    /// <summary>
     /// Registers OpenTelemetry with the framework's sources and meters, the ASP.NET Core, HTTP
     /// client and runtime instrumentation, and (unless switched off) the OTLP exporter.
     /// </summary>
@@ -171,7 +221,7 @@ public static class LightFrameObservabilityExtensions
 
             if (exporterEnabled)
             {
-                tracing.AddOtlpExporter(options => otlp?.Bind(options));
+                tracing.AddOtlpExporter(options => BindSignalExporter(options, otlp, TracesPath));
             }
         });
 
@@ -184,14 +234,14 @@ public static class LightFrameObservabilityExtensions
 
             if (exporterEnabled)
             {
-                metrics.AddOtlpExporter(options => otlp?.Bind(options));
+                metrics.AddOtlpExporter(options => BindSignalExporter(options, otlp, MetricsPath));
             }
         });
 
         if (exporterEnabled)
         {
             telemetry.WithLogging(logging => logging
-                .AddOtlpExporter(options => otlp?.Bind(options)));
+                .AddOtlpExporter(options => BindSignalExporter(options, otlp, LogsPath)));
         }
     }
 

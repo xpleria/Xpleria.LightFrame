@@ -27,6 +27,8 @@ using Microsoft.Extensions.Options;
 using Mono.Options;
 using OpenTelemetry;
 using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Config;
@@ -441,7 +443,98 @@ public sealed class ObservabilityTests
         Assert.Contains("contract.web", seen, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// With a base endpoint (no signal path) over OTLP/HTTP, every signal reaches the collector
+    /// on its own standard path: a framework span on <c>/v1/traces</c>, a framework metric on
+    /// <c>/v1/metrics</c> and a log record on <c>/v1/logs</c>.
+    /// </summary>
+    /// <returns>A task that completes when the test has finished.</returns>
+    [Fact]
+    public async Task AddLightFrameObservability_BaseEndpoint_DeliversTracesMetricsAndLogsOnTheirOwnPaths()
+    {
+        var port = GetFreeLoopbackPort();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        using var captureTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        captureTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var captured = new System.Collections.Concurrent.ConcurrentQueue<CapturedOtlpRequest>();
+        var captureLoop = CaptureAllOtlpRequestsAsync(listener, captured, captureTimeout.Token);
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Observability:Otlp:Endpoint"] = $"http://127.0.0.1:{port}",
+                ["Observability:Otlp:Protocol"] = "HttpProtobuf",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddLightFrameObservability(configuration);
+
+        await using (var serviceProvider = services.BuildServiceProvider())
+        {
+            var tracerProvider = serviceProvider.GetRequiredService<TracerProvider>();
+            var meterProvider = serviceProvider.GetRequiredService<MeterProvider>();
+            var loggerProvider = serviceProvider.GetRequiredService<LoggerProvider>();
+
+            using (LightFrameDiagnostics.Hosting.StartActivity("contract.otlp.all-signals"))
+            {
+                LightFrameDiagnostics.ModulesLoaded.Add(1);
+                serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Xpleria.Tests.Otlp")
+                    .LogWarning("contract.otlp.log-marker");
+            }
+
+            Assert.True(tracerProvider.ForceFlush());
+            Assert.True(meterProvider.ForceFlush());
+            Assert.True(loggerProvider.ForceFlush());
+
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (captured.Select(static r => r.Path).Distinct(StringComparer.Ordinal).Count() < 3 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
+            }
+        }
+
+        await captureTimeout.CancelAsync().ConfigureAwait(true);
+        await captureLoop.ConfigureAwait(true);
+
+        var requests = captured.ToArray();
+        var byPath = requests.GroupBy(static r => r.Path, StringComparer.Ordinal).ToDictionary(static g => g.Key, static g => g.ToList(), StringComparer.Ordinal);
+        Assert.True(
+            byPath.ContainsKey("/v1/traces") && byPath.ContainsKey("/v1/metrics") && byPath.ContainsKey("/v1/logs"),
+            "Paths received: " + string.Join(", ", byPath.Keys));
+        Assert.Contains(byPath["/v1/traces"], static r => Encoding.UTF8.GetString(r.Body).Contains("contract.otlp.all-signals", StringComparison.Ordinal));
+        Assert.Contains(byPath["/v1/metrics"], static r => Encoding.UTF8.GetString(r.Body).Contains(LightFrameDiagnostics.ModulesLoadedInstrument, StringComparison.Ordinal));
+        Assert.Contains(byPath["/v1/logs"], static r => Encoding.UTF8.GetString(r.Body).Contains("contract.otlp.log-marker", StringComparison.Ordinal));
+        Assert.All(requests, static r => Assert.Equal("application/x-protobuf", r.ContentType));
+    }
+
     private sealed record CapturedOtlpRequest(string Path, string? ContentType, byte[] Body);
+
+    private static int GetFreeLoopbackPort()
+    {
+        using var portProbe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        portProbe.Start();
+        var port = ((System.Net.IPEndPoint)portProbe.LocalEndpoint).Port;
+        portProbe.Stop();
+        return port;
+    }
+
+    private static async Task CaptureAllOtlpRequestsAsync(HttpListener listener, System.Collections.Concurrent.ConcurrentQueue<CapturedOtlpRequest> captured, CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                captured.Enqueue(await CaptureOtlpRequestAsync(listener, cancellationToken).ConfigureAwait(false));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The test cancels the loop once it has what it needs.
+        }
+    }
 
     private static async Task<CapturedOtlpRequest> CaptureOtlpRequestAsync(HttpListener listener, CancellationToken cancellationToken)
     {
