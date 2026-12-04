@@ -11,7 +11,8 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
-using Newtonsoft.Json.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Xpleria.LightFrame.Logging;
 
 /// <summary>
@@ -19,6 +20,27 @@ using Xpleria.LightFrame.Logging;
 /// </summary>
 public static class ConstantsInitializer
 {
+    /// <summary>
+    /// Comment- and trailing-comma-tolerant parsing, matching what the former Newtonsoft
+    /// <c>JObject.Parse</c> accepted.
+    /// </summary>
+    private static readonly JsonDocumentOptions ReadDocumentOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    /// <summary>
+    /// Property names in a constants file match case-insensitively, as the former Newtonsoft
+    /// <c>ToObject</c> binding did.
+    /// </summary>
+    private static readonly JsonNodeOptions ReadNodeOptions = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>
+    /// Binding options for <see cref="ConstantsConfig"/>: case-insensitive, like the former Newtonsoft binding.
+    /// </summary>
+    private static readonly JsonSerializerOptions ReadOptions = new() { PropertyNameCaseInsensitive = true };
+
     /// <summary>
     /// Maps a constants-file JSON property name to its <c>LightFrame:</c> configuration key suffix.
     /// Keys absent from this map are ignored when building configuration.
@@ -44,7 +66,7 @@ public static class ConstantsInitializer
     public static ConstantsConfig? LoadFromFile(string? path)
     {
         var root = LoadJson(path);
-        return root?.ToObject<ConstantsConfig>();
+        return root?.Deserialize<ConstantsConfig>(ReadOptions);
     }
 
     /// <summary>
@@ -64,11 +86,12 @@ public static class ConstantsInitializer
         }
 
         var settings = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (var property in root.Properties())
+        foreach (var property in root)
         {
-            if (JsonPropertyToConfigKey.TryGetValue(property.Name, out var configKey))
+            if (JsonPropertyToConfigKey.TryGetValue(property.Key, out var configKey))
             {
-                settings["LightFrame:" + configKey] = property.Value?.ToString();
+                // A JSON null becomes an empty string, as the Newtonsoft JValue reading did.
+                settings["LightFrame:" + configKey] = property.Value?.ToString() ?? string.Empty;
             }
         }
 
@@ -81,7 +104,7 @@ public static class ConstantsInitializer
     /// </summary>
     /// <param name="path">The path to the constants file.</param>
     /// <returns>The parsed JSON object, or null if an error occurs.</returns>
-    private static JObject? LoadJson(string? path)
+    private static JsonObject? LoadJson(string? path)
     {
         if (string.IsNullOrEmpty(path))
         {
@@ -100,7 +123,8 @@ public static class ConstantsInitializer
             }
 
             var json = File.ReadAllText(resolved);
-            return JObject.Parse(json);
+            return JsonNode.Parse(json, ReadNodeOptions, ReadDocumentOptions) as JsonObject
+                ?? throw new JsonException("The constants file must contain a JSON object.");
         }
         catch (Exception ex)
         {

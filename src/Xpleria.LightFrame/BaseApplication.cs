@@ -18,7 +18,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
-using Newtonsoft.Json;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Diagnostics;
@@ -149,7 +148,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
             componentConfig.DevConfig = devConfig;
             updated = true;
         }
-        else if (!string.Equals(componentConfig.DevConfig.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal))
+        else if (!EmptyElementConfig.IsEmpty(componentConfig.DevConfig))
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
             var keysFound = devConfigStore.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCultureIgnoreCase)).ToList();
@@ -229,7 +228,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
 
             updated = true;
         }
-        else if (!string.Equals(componentConfig.UserSettings.GetType().FullName, typeof(EmptyJsonConfig).FullName, StringComparison.Ordinal))
+        else if (!EmptyElementConfig.IsEmpty(componentConfig.UserSettings))
         {
             var errorMessage = $"Cannot load user settings without a schema. Type: {componentConfig.UserSettings.GetType().FullName}";
             if (logger != null)
@@ -421,15 +420,36 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     }
 
     /// <summary>
-    /// Initializes the config file and list for application,
-    /// modules and plugins.
+    /// Initializes the legacy config stores (<c>dev-config.json</c> / <c>user-settings.json</c>)
+    /// for the application, modules and plugins. The stores need an
+    /// <see cref="IConfigStoreSerializer"/> (the <c>Xpleria.LightFrame.NewtonsoftJson</c> package).
+    /// Without one the stores are not used: start-up continues when no element declares a legacy
+    /// config, and fails naming the elements when one does.
     /// </summary>
     /// <returns>A task that completes once the configuration has been initialized.</returns>
+    /// <exception cref="InvalidOperationException">An element declares a legacy dev config or user
+    /// settings and no <see cref="IConfigStoreSerializer"/> is registered.</exception>
     protected async Task InitConfigAsync()
     {
         if (string.Equals(this.Root.ApplicationDevConfigFileName, this.Root.ApplicationUserSettingsFileName, StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Dev Config and User Settings file have the same names: {this.Root.ApplicationDevConfigFileName}");
+        }
+
+        if (this.ServiceProvider.GetService<IConfigStoreSerializer>() is null)
+        {
+            var declaring = this.GetLegacyConfigDeclarers();
+            if (declaring.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "These elements declare a legacy dev config or user settings (IElementConfig with a JsonConfig), "
+                    + $"but no {nameof(IConfigStoreSerializer)} is registered: {string.Join(", ", declaring)}. "
+                    + "Reference the Xpleria.LightFrame.NewtonsoftJson package and call services.AddLightFrameNewtonsoftJson(), "
+                    + "or move the settings to IComponentConfig (Xpleria.LightFrame.Configuration).");
+            }
+
+            this.Logger.LogTrace(" -- No legacy config store in use");
+            return;
         }
 
         await this.InitDevConfigAsync().ConfigureAwait(false);
@@ -537,8 +557,26 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
         await this.UpdateConfigFileAsync(configFilePath, this.UserSettingsStore).ConfigureAwait(false);
     }
 
-    private async Task<ConfigStore> ReadConfigStoreAsync(string configFilePath)
+    private List<string> GetLegacyConfigDeclarers()
     {
+        var elements = new List<IElement> { this };
+        elements.AddRange(this.ScannedModules);
+        elements.AddRange(this.ScannedPlugins);
+
+        return elements
+            .Where(element => !EmptyElementConfig.IsEmpty(element.ElementConfig?.DevConfig) || !EmptyElementConfig.IsEmpty(element.ElementConfig?.UserSettings))
+            .Select(element => element.Name)
+            .ToList();
+    }
+
+    private IConfigStoreSerializer GetConfigStoreSerializer() =>
+        this.ServiceProvider.GetService<IConfigStoreSerializer>()
+        ?? throw new InvalidOperationException($"The legacy config stores need an {nameof(IConfigStoreSerializer)}: reference Xpleria.LightFrame.NewtonsoftJson and call services.AddLightFrameNewtonsoftJson().");
+
+    private async Task<IConfigStore> ReadConfigStoreAsync(string configFilePath)
+    {
+        var serializer = this.GetConfigStoreSerializer();
+
         if (!File.Exists(configFilePath))
         {
             if (this.Logger.IsEnabled(LogLevel.Trace))
@@ -564,18 +602,16 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.Logger.LogTrace("File: {FileName} is empty. Generating default config.", configFilePath);
             }
 
-            return new ConfigStore();
+            return serializer.CreateEmpty();
         }
 
-        try
+        if (serializer.TryDeserialize(configString, out var store))
         {
-            return JsonConvert.DeserializeObject<ConfigStore>(configString, JsonSettings.SerializerSettings) ?? new ConfigStore();
+            return store;
         }
-        catch (JsonException)
-        {
-            BackupInvalidConfigFile(configFilePath);
-            return new ConfigStore();
-        }
+
+        BackupInvalidConfigFile(configFilePath);
+        return serializer.CreateEmpty();
     }
 
     /// <summary>
@@ -684,6 +720,8 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
     {
         try
         {
+            // Serialize before truncating the file, so a failed serialization keeps the old content.
+            var content = this.GetConfigStoreSerializer().Serialize(configStore);
             var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
             await using var streamDisposal = stream.ConfigureAwait(false);
             using var writer = new StreamWriter(stream);
@@ -692,7 +730,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.Logger.LogTrace("Updating config in file: {FileName}", fileName);
             }
 
-            await writer.WriteLineAsync(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings)).ConfigureAwait(false);
+            await writer.WriteLineAsync(content).ConfigureAwait(false);
         }
         catch (UnauthorizedAccessException e)
         {
@@ -729,7 +767,7 @@ public abstract class BaseApplication(IApplicationStartupConfig applicationStart
                 this.Logger.LogError(e, "Cannot access config file: {FileName}. NotSupportedException.", fileName);
             }
         }
-        catch (JsonSerializationException e)
+        catch (ConfigStoreSerializationException e)
         {
             this.Logger.LogError(e, "Unable to serialize configuration. Possible module/plugin version mismatch.");
         }

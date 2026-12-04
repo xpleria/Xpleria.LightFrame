@@ -120,6 +120,8 @@ public class GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericS
         void ConfigureServices(IServiceCollection services)
         {
             DefaultWebConfiguration.ConfigureWebServices(services);
+            // Self-host applications keep the legacy dev-config/user-settings stores.
+            services.AddLightFrameNewtonsoftJson();
             // Use the pre-built configuration to avoid building it twice
             this.ConfigureBaseServices(services, configuration);
             configureServices?.Invoke(services);

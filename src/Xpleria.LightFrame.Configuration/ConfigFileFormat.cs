@@ -11,12 +11,16 @@ namespace Xpleria.LightFrame.Configuration;
 /// the same relative path declared by two components with different formats are two different
 /// files and are never merged.
 /// </summary>
+/// <remarks>
+/// Formats are built into LightFrame: a new format is added as a member of this enum together
+/// with its full lifecycle (binding, writing, repair and quarantine) in this package. There is no
+/// third-party format-provider contract, and an unknown value fails fast (owner decision D2,
+/// 2026-12-04).
+/// </remarks>
 public enum ConfigFileFormat
 {
     /// <summary>
-    /// JSON, via System.Text.Json. The only format implemented by the framework. The enum is
-    /// the public extension point for additional formats; no other format is currently available.
-    /// Reassess the extension contract before the first stable release.
+    /// JSON, via System.Text.Json. Currently the only format.
     /// </summary>
     Json,
 }

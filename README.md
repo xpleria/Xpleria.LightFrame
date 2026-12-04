@@ -54,6 +54,7 @@ Light Frame is split into core libraries and opt-in extensions. Install only the
 | `Xpleria.LightFrame.Abstractions` | Core contracts and interfaces. |
 | `Xpleria.LightFrame` | Core application, module, component, configuration, and logging runtime. |
 | `Xpleria.LightFrame.Configuration` | Modular configuration support. |
+| `Xpleria.LightFrame.NewtonsoftJson` | Compatibility package for the legacy Newtonsoft.Json configuration model (`JsonConfig`, `ComponentConfig<TDevConfig,TUserSettings>`, `dev-config.json`/`user-settings.json`). |
 | `Xpleria.LightFrame.SelfHost` | Self-hosting integration. |
 | `Xpleria.LightFrame.Web.Abstractions` | ASP.NET Core web contracts. |
 | `Xpleria.LightFrame.Web` | ASP.NET Core and SignalR integration. |
@@ -65,6 +66,12 @@ Light Frame is split into core libraries and opt-in extensions. Install only the
 | `Xpleria.LightFrame.SelfHost.Topshelf` | Legacy Topshelf self-host compatibility integration; obsolete. |
 
 Install a package with `dotnet add package <PackageId>`, replacing `<PackageId>` with one of the names above. The Topshelf integrations are retained for compatibility; prefer the current hosting packages for new applications.
+
+The core packages do not depend on Newtonsoft.Json. New components declare their settings with `IComponentConfig` from `Xpleria.LightFrame.Configuration`. Applications that still use the legacy `JsonConfig` model add `Xpleria.LightFrame.NewtonsoftJson` and call `services.AddLightFrameNewtonsoftJson()`; without that registration, an element that declares a legacy config stops start-up with a message naming it. `Xpleria.LightFrame.SelfHost` registers it automatically.
+
+## Supported frameworks
+
+The libraries target `net10.0` (LTS) and `net8.0`. .NET 8 reached the end of Microsoft support on November 10, 2026 and no longer receives security updates; the `net8.0` target is kept for existing applications through the 0.x releases and will be reassessed before 1.0. Prefer `net10.0` for new applications.
 
 ## Hosting environments
 

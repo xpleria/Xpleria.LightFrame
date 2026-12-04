@@ -39,7 +39,7 @@ public abstract class BaseElement : IElement
     public ComponentType ComponentType { get; }
 
     /// <inheritdoc/>
-    public virtual IElementConfig ElementConfig { get; protected set; } = new ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>();
+    public virtual IElementConfig ElementConfig { get; protected set; } = new EmptyElementConfig();
 
     /// <inheritdoc/>
     public virtual string? Icon { get; set; } = string.Empty;
