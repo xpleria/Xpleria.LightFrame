@@ -1,24 +1,38 @@
 {
   "name": "@xpleria/light-frame",
-  "version": "0.0.2",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "compile-scss": "sass src/styles/index.scss:dist/index.css --style compressed",
-    "compile-tsc": "tsc --declaration",
-    "compile": "npm run compile-tsc",
-    "copyJson": "xcopy \"package.json\" \"dist\\\" /y",
-    "build": "npm run compile && npm run copyJson"
-  },
-  "keywords": [],
-  "author": "",
+  "version": "0.1.0",
+  "description": "TypeScript SignalR client for the Xpleria.LightFrame framework hubs.",
   "license": "ISC",
-  "devDependencies": {
-    "typescript": "^5.2.2"
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:integration": "vitest run test/integration",
+    "test:watch": "vitest"
   },
   "peerDependencies": {
-    "@microsoft/signalr": "^7",
-    "rxjs": "^7"
+    "@microsoft/signalr": ">=8 <12",
+    "rxjs": "^7.8.0"
+  },
+  "devDependencies": {
+    "@microsoft/signalr": "^11.0.0",
+    "@types/node": "^24.0.0",
+    "rxjs": "^7.8.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }
