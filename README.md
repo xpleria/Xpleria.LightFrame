@@ -65,6 +65,8 @@ Light Frame is split into core libraries and opt-in extensions. Install only the
 | `Xpleria.LightFrame.Topshelf` | Legacy Topshelf compatibility integration; obsolete. |
 | `Xpleria.LightFrame.SelfHost.Topshelf` | Legacy Topshelf self-host compatibility integration; obsolete. |
 
+New to Light Frame? Start with [the getting-started guide](docs/consumers/getting-started.md).
+
 Install a package with `dotnet add package <PackageId>`, replacing `<PackageId>` with one of the names above. The Topshelf integrations are retained for compatibility; prefer the current hosting packages for new applications.
 
 The core packages do not depend on Newtonsoft.Json. New components declare their settings with `IComponentConfig` from `Xpleria.LightFrame.Configuration`. Applications that still use the legacy `JsonConfig` model add `Xpleria.LightFrame.NewtonsoftJson` and call `services.AddLightFrameNewtonsoftJson()`; without that registration, an element that declares a legacy config stops start-up with a message naming it. `Xpleria.LightFrame.SelfHost` registers it automatically.

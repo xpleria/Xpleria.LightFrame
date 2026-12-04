@@ -16,6 +16,12 @@
   <Folder Name="/examples/Common/">
     <Project Path="examples/Common/Xpleria.Example.Module.Abstractions/Xpleria.Example.Module.Abstractions.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/service-smoke/Xpleria.ServiceSmoke/Xpleria.ServiceSmoke.csproj" />
+  </Folder>
+  <Folder Name="/examples/GenericHost/">
+    <Project Path="examples/GenericHost/Xpleria.Example.GenericHost/Xpleria.Example.GenericHost.csproj" />
+  </Folder>
   <Folder Name="/examples/SelfHost/">
     <Project Path="examples/SelfHost/Xpleria.Example.Module.SelfHost/Xpleria.Example.Module.SelfHost.csproj" />
   </Folder>
