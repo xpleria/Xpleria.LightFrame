@@ -69,7 +69,7 @@ New to Light Frame? Start with [the getting-started guide](docs/consumers/gettin
 
 Install a package with `dotnet add package <PackageId>`, replacing `<PackageId>` with one of the names above. The Topshelf integrations are retained for compatibility; prefer the current hosting packages for new applications.
 
-The core packages do not depend on Newtonsoft.Json. New components declare their settings with `IComponentConfig` from `Xpleria.LightFrame.Configuration`. Applications that still use the legacy `JsonConfig` model add `Xpleria.LightFrame.NewtonsoftJson` and call `services.AddLightFrameNewtonsoftJson()`; without that registration, an element that declares a legacy config stops start-up with a message naming it. `Xpleria.LightFrame.SelfHost` registers it automatically.
+The core packages do not depend on Newtonsoft.Json. New components declare their settings with `IComponentConfig` from `Xpleria.LightFrame.Configuration`. Applications that still use the legacy `JsonConfig` model add `Xpleria.LightFrame.NewtonsoftJson` and call `services.AddLightFrameNewtonsoftJson()`; without that registration, an element that declares a legacy config stops start-up with a message naming it. The SelfHost entry points register it automatically. A plain console host that loads a SelfHost module must call it itself.
 
 ## Supported frameworks
 

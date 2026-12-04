@@ -94,6 +94,19 @@ describe.skipIf(!baseUrl)('framework hubs (live server)', () => {
     await waitFor(() => client.updatedCount > 0);
 
     expect(client.isConnected).toBe(true);
-    expect(client.store.settings.size).toBeGreaterThan(0);
+    // The server may legitimately have no user-editable settings ({ list: {} }), so compare with
+    // what the snapshot listed rather than expecting entries.
+    const listed = Object.keys((settingsUpdated[0]?.[0] as { list?: Record<string, unknown> } | undefined)?.list ?? {});
+    expect([...client.store.settings.keys()].sort()).toEqual(listed.sort());
+  });
+
+  it('SettingsUpdated is a SettingsSnapshot: an object with a list, never null', async () => {
+    expect(settingsUpdated.length).toBeGreaterThan(0);
+    const [payload] = settingsUpdated[0] as [{ list?: Record<string, unknown> } | null];
+    expect(payload).not.toBeNull();
+    expect(typeof payload?.list).toBe('object');
+    for (const value of Object.values(payload?.list ?? {})) {
+      expect(value).not.toHaveProperty('schema');
+    }
   });
 });

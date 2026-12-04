@@ -194,7 +194,8 @@ configuration.
 The older `JsonConfig` and `ComponentConfig<TDevConfig,TUserSettings>` types live in
 `Xpleria.LightFrame.NewtonsoftJson`. Applications that still use them add that package and call
 `services.AddLightFrameNewtonsoftJson()`. Without that call, start-up stops with a message that names
-the elements and the fix. `Xpleria.LightFrame.SelfHost` registers the serializer itself. Use
+the elements and the fix. The SelfHost entry points (`RunSelfHostApplicationAsync`) register the serializer
+themselves. A SelfHost module loaded by a plain console host does not get it, so that host must call it. Use
 `IComponentConfig` for new settings.
 
 ## Running the example
