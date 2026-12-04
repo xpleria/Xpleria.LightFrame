@@ -223,10 +223,10 @@ public sealed class DiagnosticsEmissionTests
     private sealed class ActivityCollector : BaseProcessor<Activity>
     {
         private readonly List<Activity> spans = [];
-        // net8.0 has no System.Threading.Lock, which MA0158 would otherwise demand.
-#pragma warning disable MA0158
+        // net8.0 has no System.Threading.Lock, which MA0158 and Sonar S9422 would otherwise demand.
+#pragma warning disable MA0158, S9422
         private readonly object gate = new();
-#pragma warning restore MA0158
+#pragma warning restore MA0158, S9422
 
         /// <summary>
         /// Gets the spans seen so far. A snapshot, because a span can end on any thread — including

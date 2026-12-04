@@ -37,23 +37,23 @@
 		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
 		<PackageVersion Include="Microsoft.Extensions.Options" Version="8.0.2" />
 		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
-		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.33" />
+		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.34" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-		<PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
-		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.14" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
 	</ItemGroup>
 
 	<!-- TFM-independent dependencies. -->
@@ -69,24 +69,28 @@
 		     module/plugin/component discovery; it populates the registrations, the per-module
 		     provider stays LightFrame's. -->
 		<PackageVersion Include="Scrutor" Version="6.1.0" />
-		<PackageVersion Include="JsonSchema.Net" Version="9.5.0" />
+		<PackageVersion Include="JsonSchema.Net" Version="9.7.1" />
 		<PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageVersion Include="Mono.Options" Version="6.12.0.148" />
 		<PackageVersion Include="Topshelf" Version="4.3.0" />
-		<PackageVersion Include="NLog.Extensions.Logging" Version="6.2.2" />
+		<PackageVersion Include="NLog.Extensions.Logging" Version="6.3.0" />
 		<!--
 			Serilog (Phase 6, Level 4): the Xpleria.LightFrame.Logging.Serilog extension package.
 			Serilog.Extensions.Hosting 10.0.0 is the version named by docs/upgrade/04-Logging.md.
 			Serilog has no net8/net10 split here — one version serves both TFMs.
 		-->
-		<PackageVersion Include="Serilog" Version="4.4.0" />
+		<PackageVersion Include="Serilog" Version="4.4.2" />
 		<PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
 		<PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.1" />
 		<!--
 			Observability (Phase 6, Level 7): the Xpleria.LightFrame.Observability extension
-			package. All six OpenTelemetry packages now use 1.20.1. Their applicable net8.0
+			package. All six OpenTelemetry packages stay on 1.20.1. Their applicable net8.0
 			dependency groups keep Microsoft.Extensions.* floors at 8.0.0/8.0.2; net10.0 groups
 			use 10.0.0. One version serves both TFMs without changing this repo's net8.0 pins.
+			HELD at 1.20.1 (checked 2026-12-04): 1.21.0 ships no net8.0 dependency group, so a
+			net8 consumer falls back to netstandard2.0, whose Microsoft.Extensions.* floors are
+			11.0.0 - the same net8 poisoning that keeps Scrutor on 6.1.0. Revisit when net8 is
+			dropped.
 		-->
 		<PackageVersion Include="OpenTelemetry" Version="1.20.1" />
 		<PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
@@ -104,20 +108,20 @@
 	-->
 	<ItemGroup>
 		<PackageVersion Include="GitVersion.MsBuild" Version="6.8.2" />
-		<PackageVersion Include="Microsoft.SourceLink.Bitbucket.Git" Version="10.0.403" />
+		<PackageVersion Include="Microsoft.SourceLink.Bitbucket.Git" Version="10.0.404" />
 	</ItemGroup>
 
 	<!-- Analyzers. PrivateAssets is applied where they are referenced. -->
 	<ItemGroup>
-		<PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.403" />
-		<PackageVersion Include="Meziantou.Analyzer" Version="3.0.317" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.404" />
+		<PackageVersion Include="Meziantou.Analyzer" Version="3.0.344" />
 		<PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
-		<PackageVersion Include="SonarAnalyzer.CSharp" Version="10.35.0.4138" />
+		<PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
 	</ItemGroup>
 
 	<!-- Test-only packages. -->
 	<ItemGroup>
-		<PackageVersion Include="xunit.v3" Version="4.0.2" />
+		<PackageVersion Include="xunit.v3" Version="4.0.3" />
 		<!--
 			Coverage under Microsoft.Testing.Platform. The old coverlet.* packages are VSTest
 			collectors and are not used here; the MTP code-coverage extension is the supported
