@@ -34,6 +34,7 @@ project-wide
 	<!-- Shared NuGet README metadata for shipping libraries. -->
 	<PropertyGroup Condition="'$(IsPackable)' == 'true'">
 		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(IsPackable)' == 'true'">
 		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />

@@ -121,7 +121,11 @@ jobs:
           name: packages
           path: outputs/packages/
 
-  # Publishes whatever the pack job produced. Two settings gate it; no key appears here:
+  # Publishes whatever the pack job produced. The FIRST release is uploaded to nuget.org by the
+  # owner by hand (owner decision, 2026-12-11), so leave PUBLISH_ENABLED unset until he enables
+  # automated publishing. To get the packages for a manual upload, tag the release and download the
+  # `packages` artifact of the tag's run, or run the pack command below locally on the tagged commit.
+  # Two settings gate it; no key appears here:
   #
   #   vars.PUBLISH_ENABLED  - publishing is DEFERRED until the release checks are complete, so a tag
   #                           on its own must not publish. Unset (or not "true") skips the push with a
