@@ -85,7 +85,8 @@ public sealed class SettingsChangeBroadcaster : IHostedService, IDisposable
         }
 
         // Distinct: several component configs may share one settings type (one per section).
-        var settingsTypes = this.serviceProvider.GetServices<IComponentConfig>()
+        var appProvider = this.serviceProvider.GetService<IApplicationContext>()?.ServiceProvider ?? this.serviceProvider;
+        var settingsTypes = appProvider.GetServices<IComponentConfig>()
             .Select(static config => config.SettingsType)
             .Distinct()
             .ToList();
@@ -101,7 +102,7 @@ public sealed class SettingsChangeBroadcaster : IHostedService, IDisposable
             var key = settingsType.FullName ?? settingsType.Name;
             try
             {
-                if (SubscribeMethod.MakeGenericMethod(settingsType).Invoke(null, [this.serviceProvider, hub, key]) is IDisposable subscription)
+                if (SubscribeMethod.MakeGenericMethod(settingsType).Invoke(null, [appProvider, hub, key]) is IDisposable subscription)
                 {
                     this.subscriptions.Add(subscription);
                 }

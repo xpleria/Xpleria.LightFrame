@@ -11,6 +11,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Configuration;
 using System.Text.Json.Nodes;
@@ -33,7 +34,9 @@ public class SettingsHub(IApplicationContext applicationContext, ILogger<Setting
     private readonly IApplicationContext applicationContext = applicationContext;
     private readonly ILogger logger = logger;
     private readonly ConfigLifecycleManager? configLifecycle = configLifecycle;
-    private readonly IEnumerable<IComponentConfig>? componentConfigs = componentConfigs;
+    private readonly IEnumerable<IComponentConfig>? componentConfigs = componentConfigs?.Any() == true
+        ? componentConfigs
+        : applicationContext.ServiceProvider?.GetServices<IComponentConfig>();
 
     /// <summary>
     /// Sends the caller a <see cref="SettingsSnapshot"/> of the current user-editable settings

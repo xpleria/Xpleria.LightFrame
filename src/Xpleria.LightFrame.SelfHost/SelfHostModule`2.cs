@@ -21,6 +21,8 @@ using Xpleria.LightFrame.Web.Extensions;
 using Xpleria.LightFrame.SelfHost.Hosting;
 using Xpleria.LightFrame.SelfHost.Settings;
 using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.Configuration;
+using Xpleria.LightFrame.Web.SignalR;
 using Xpleria.LightFrame.Web.Settings;
 using Xpleria.LightFrame.Web.SignalR.Hubs;
 
@@ -134,7 +136,20 @@ public abstract class SelfHostModule<TComponent, TPlugin> : WebModule<TComponent
 
     private void ApplicationContext_UserSettingsStoreUpdated(object? sender, ConfigStoreUpdatedEventArgs e)
     {
-        _ = this.ServiceProvider?.GetService<IHubContext<SettingsHub>>()?.Clients.All.SendAsync("SettingsUpdated", this.ApplicationContext.UserSettingsStore);
+        var hub = this.ServiceProvider?.GetService<IHubContext<SettingsHub>>();
+        if (hub is null)
+        {
+            return;
+        }
+
+        var configs = this.ApplicationContext.ServiceProvider?.GetServices<IComponentConfig>();
+        var snapshot = SettingsSnapshot.Create(this.ApplicationContext, configs);
+        var task = hub.Clients.All.SendAsync("SettingsUpdated", snapshot, this.ApplicationContext.CancellationToken);
+        _ = task.ContinueWith(
+            static completedTask => _ = completedTask.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     private void ConfigureApp(WebApp app)
