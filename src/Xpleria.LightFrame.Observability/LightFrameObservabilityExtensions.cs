@@ -169,7 +169,7 @@ public static class LightFrameObservabilityExtensions
     /// <param name="endpoint">The configured endpoint.</param>
     /// <param name="signalPath">The signal path, for example <c>/v1/traces</c>.</param>
     /// <returns>The signal's endpoint.</returns>
-    private static Uri GetSignalEndpoint(Uri endpoint, string signalPath)
+    internal static Uri GetSignalEndpoint(Uri endpoint, string signalPath)
     {
         var basePath = endpoint.AbsolutePath.TrimEnd('/');
         var knownPath = Array.Find((string[])[TracesPath, MetricsPath, LogsPath], path => basePath.EndsWith(path, StringComparison.OrdinalIgnoreCase));

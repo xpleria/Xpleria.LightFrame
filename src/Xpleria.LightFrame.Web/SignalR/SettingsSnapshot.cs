@@ -9,11 +9,13 @@ namespace Xpleria.LightFrame.Web.SignalR;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Configuration;
 
@@ -31,6 +33,9 @@ public sealed record SettingsSnapshot(IReadOnlyDictionary<string, JsonNode?> Lis
     /// </summary>
     private const string SchemaPropertyName = "schema";
 
+    private static readonly Action<ILogger, string, Exception?> LogSkippedEntry = LoggerMessage.Define<string>(
+        LogLevel.Warning, new EventId(1, "SettingsSnapshotEntrySkipped"), "Could not serialize settings entry {Key}; skipping it.");
+
     /// <summary>
     /// Builds the snapshot from the legacy user-settings store (when one is in use) and the
     /// user-editable component configs (when the configuration system is composed). A component
@@ -47,29 +52,55 @@ public sealed record SettingsSnapshot(IReadOnlyDictionary<string, JsonNode?> Lis
         var options = services.GetService<IOptions<JsonHubProtocolOptions>>()?.Value.PayloadSerializerOptions
             ?? new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var list = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+        var logger = services.GetService<ILoggerFactory>()?.CreateLogger(typeof(SettingsSnapshot).FullName!);
 
         IEnumerable<KeyValuePair<string, IJsonConfig>> legacy = applicationContext.UserSettingsStore?.List ?? Enumerable.Empty<KeyValuePair<string, IJsonConfig>>();
         foreach (var (key, config) in legacy)
         {
-            // The runtime type, not IJsonConfig: the interface carries no settings members.
-            var node = JsonSerializer.SerializeToNode(config, config.GetType(), options);
-            if (node is JsonObject settings)
+            try
             {
-                settings.Remove(SchemaPropertyName);
-            }
+                // The runtime type, not IJsonConfig: the interface carries no settings members.
+                var node = JsonSerializer.SerializeToNode(config, config.GetType(), options);
+                if (node is JsonObject settings)
+                {
+                    var schemaKey = settings.Select(static pair => pair.Key).FirstOrDefault(static name => StringComparer.OrdinalIgnoreCase.Equals(name, SchemaPropertyName));
+                    if (schemaKey is not null)
+                    {
+                        settings.Remove(schemaKey);
+                    }
+                }
 
-            list[key] = node;
+                list[key] = node;
+            }
+            catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException or TargetInvocationException)
+            {
+                if (logger is not null)
+                {
+                    LogSkippedEntry(logger, key, exception);
+                }
+            }
         }
 
         foreach (var settingsType in (componentConfigs ?? []).Where(static c => c.UserEditable).Select(static c => c.SettingsType).Distinct())
         {
-            var monitorType = typeof(IOptionsMonitor<>).MakeGenericType(settingsType);
-            var current = services.GetService(monitorType) is { } monitor
-                ? monitorType.GetProperty(nameof(IOptionsMonitor<object>.CurrentValue))?.GetValue(monitor)
-                : null;
-            if (current is not null)
+            var key = settingsType.FullName ?? settingsType.Name;
+            try
             {
-                list[settingsType.FullName ?? settingsType.Name] = JsonSerializer.SerializeToNode(current, settingsType, options);
+                var monitorType = typeof(IOptionsMonitor<>).MakeGenericType(settingsType);
+                var current = services.GetService(monitorType) is { } monitor
+                    ? monitorType.GetProperty(nameof(IOptionsMonitor<object>.CurrentValue))?.GetValue(monitor)
+                    : null;
+                if (current is not null)
+                {
+                    list[key] = JsonSerializer.SerializeToNode(current, settingsType, options);
+                }
+            }
+            catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException or TargetInvocationException)
+            {
+                if (logger is not null)
+                {
+                    LogSkippedEntry(logger, key, exception);
+                }
             }
         }
 

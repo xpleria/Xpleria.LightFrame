@@ -12,6 +12,7 @@
 	     web-host package by construction; core and Abstractions stay free of it. -->
 	<ItemGroup>
 		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<InternalsVisibleTo Include="Xpleria.LightFrame.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>
