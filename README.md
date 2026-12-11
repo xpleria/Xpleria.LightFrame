@@ -45,6 +45,36 @@ For applications that require live monitoring or interaction, Light Frame offers
 
 Combined with the matching TypeScript client package, this can support dashboards, monitoring interfaces, remote control panels, and other browser-based tools.
 
+## NuGet packages
+
+Light Frame is split into core libraries and opt-in extensions. Install only the capabilities your application needs; NuGet restores declared package dependencies automatically.
+
+| Package | Provides |
+|---|---|
+| `Xpleria.LightFrame.Abstractions` | Core contracts and interfaces. |
+| `Xpleria.LightFrame` | Core application, module, component, configuration, and logging runtime. |
+| `Xpleria.LightFrame.Configuration` | Modular configuration support. |
+| `Xpleria.LightFrame.NewtonsoftJson` | Compatibility package for the legacy Newtonsoft.Json configuration model (`JsonConfig`, `ComponentConfig<TDevConfig,TUserSettings>`, `dev-config.json`/`user-settings.json`). |
+| `Xpleria.LightFrame.SelfHost` | Self-hosting integration. |
+| `Xpleria.LightFrame.Web.Abstractions` | ASP.NET Core web contracts. |
+| `Xpleria.LightFrame.Web` | ASP.NET Core and SignalR integration. |
+| `Xpleria.LightFrame.Cloud` | Cloud-hosted runtime integration. |
+| `Xpleria.LightFrame.Observability` | OpenTelemetry and health-check integration. |
+| `Xpleria.LightFrame.NLog` | NLog logging integration. |
+| `Xpleria.LightFrame.Logging.Serilog` | Serilog logging integration. |
+| `Xpleria.LightFrame.Topshelf` | Legacy Topshelf compatibility integration; obsolete. |
+| `Xpleria.LightFrame.SelfHost.Topshelf` | Legacy Topshelf self-host compatibility integration; obsolete. |
+
+New to Light Frame? Start with [the getting-started guide](docs/consumers/getting-started.md).
+
+Install a package with `dotnet add package <PackageId>`, replacing `<PackageId>` with one of the names above. The Topshelf integrations are retained for compatibility; prefer the current hosting packages for new applications.
+
+The core packages do not depend on Newtonsoft.Json. New components declare their settings with `IComponentConfig` from `Xpleria.LightFrame.Configuration`. Applications that still use the legacy `JsonConfig` model add `Xpleria.LightFrame.NewtonsoftJson` and call `services.AddLightFrameNewtonsoftJson()`; without that registration, an element that declares a legacy config stops start-up with a message naming it. The SelfHost entry points register it automatically. A plain console host that loads a SelfHost module must call it itself.
+
+## Supported frameworks
+
+The libraries target `net10.0` (LTS) and `net8.0`. .NET 8 reached the end of Microsoft support on November 10, 2026 and no longer receives security updates; the `net8.0` target is kept for existing applications through the 0.x releases and will be reassessed before 1.0. Prefer `net10.0` for new applications.
+
 ## Hosting environments
 
 Light Frame is designed to work across different hosting models, including:

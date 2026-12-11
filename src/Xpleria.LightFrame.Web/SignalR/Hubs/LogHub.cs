@@ -26,7 +26,7 @@ public class LogHub(ILogger<LogHub> logger) : Hub
     /// <param name="message">The log message.</param>
     public void LogCritical(string message)
     {
-        this.logger.LogCritical("{message}", message);
+        this.logger.LogCritical("{Message}", message);
     }
 
     /// <summary>
@@ -35,7 +35,7 @@ public class LogHub(ILogger<LogHub> logger) : Hub
     /// <param name="message">The log message.</param>
     public void LogDebug(string message)
     {
-        this.logger.LogDebug("{message}", message);
+        this.logger.LogDebug("{Message}", message);
     }
 
     /// <summary>
@@ -44,7 +44,7 @@ public class LogHub(ILogger<LogHub> logger) : Hub
     /// <param name="message">The log message.</param>
     public void LogError(string message)
     {
-        this.logger.LogError("{message}", message);
+        this.logger.LogError("{Message}", message);
     }
 
     /// <summary>
@@ -53,7 +53,7 @@ public class LogHub(ILogger<LogHub> logger) : Hub
     /// <param name="message">The log message.</param>
     public void LogInformation(string message)
     {
-        this.logger.LogInformation("{message}", message);
+        this.logger.LogInformation("{Message}", message);
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public class LogHub(ILogger<LogHub> logger) : Hub
     /// <param name="message">The log message.</param>
     public void LogTrace(string message)
     {
-        this.logger.LogTrace("{message}", message);
+        this.logger.LogTrace("{Message}", message);
     }
 
     /// <summary>
@@ -71,6 +71,6 @@ public class LogHub(ILogger<LogHub> logger) : Hub
     /// <param name="message">The log message.</param>
     public void LogWarning(string message)
     {
-        this.logger.LogWarning("{message}", message);
+        this.logger.LogWarning("{Message}", message);
     }
 }

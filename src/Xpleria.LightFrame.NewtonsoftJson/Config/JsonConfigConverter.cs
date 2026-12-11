@@ -1,0 +1,67 @@
+﻿// -------------------------------------------------------------------------------
+// <copyright file="JsonConfigConverter.cs" company="Xpleria.com">
+//   Copyright (c) 2024 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
+namespace Xpleria.LightFrame.Config;
+
+using System;
+using System.Reflection;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+/// <summary>
+/// The JSON converter for ConfigStore.
+/// </summary>
+public class JsonConfigConverter : JsonConverter
+{
+    /// <inheritdoc/>
+    public override bool CanConvert(Type objectType)
+    {
+        return typeof(IConfigStore).GetTypeInfo().IsAssignableFrom(objectType.GetTypeInfo());
+    }
+
+    /// <inheritdoc/>
+    public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
+    {
+        if (reader.TokenType != JsonToken.StartObject)
+        {
+            return null;
+        }
+
+        // Restore the first character that the camel-case dictionary-key policy lowercases.
+        var start = reader.Path.IndexOf("list['", StringComparison.InvariantCulture) + "list['".Length + 1;
+        var end = reader.Path.LastIndexOf("']", StringComparison.InvariantCulture);
+        var type = reader.Path[start - 1].ToString().ToUpperInvariant() + reader.Path[start..end];
+        var jsonConfigType = Type.GetType(type);
+
+        if (jsonConfigType != null)
+        {
+            var jObject = JObject.Load(reader);
+
+            try
+            {
+                var jToken = JToken.Parse(jObject.ToString());
+                var jsonConfig = jToken?.ToObject(jsonConfigType);
+                if (jsonConfig == null)
+                {
+                    return null;
+                }
+
+                return (IJsonConfig)jsonConfig;
+            }
+            catch (JsonSerializationException)
+            {
+                return Activator.CreateInstance(jsonConfigType);
+            }
+        }
+        else
+        {
+            return new EmptyJsonConfig();
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer) => serializer.Serialize(writer, value);
+}

@@ -23,7 +23,7 @@ public interface IService
     public event EventHandler<EventArgs> Started;
 
     /// <summary>
-    /// An event fired when the service is stopped.
+    /// An event fired after the service and its hosted resources have completed shutdown.
     /// </summary>
     public event EventHandler<EventArgs> Stopped;
 

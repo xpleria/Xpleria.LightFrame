@@ -7,9 +7,11 @@
 namespace Xpleria.LightFrame.Web.DependencyInjection;
 
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Newtonsoft.Json.Converters;
+using System.Text.Json.Serialization;
 using Xpleria.LightFrame.DependencyInjection;
+using Xpleria.LightFrame.Web.SignalR;
 
 /// <summary>
 /// A class that contains methods for default configurations.
@@ -24,12 +26,22 @@ public static class DefaultWebConfiguration
     /// <param name="enableDebugging">Whether to enable debugging for SignalR.</param>
     public static void ConfigureWebServices(IServiceCollection services, Assembly? assembly = null, bool enableDebugging = false)
     {
-        services.AddSignalR(hubOptions => hubOptions.EnableDetailedErrors = enableDebugging).AddNewtonsoftJsonProtocol(options =>
+        services.AddSignalR(hubOptions => hubOptions.EnableDetailedErrors = enableDebugging).AddJsonProtocol(options =>
         {
-            options.PayloadSerializerSettings.Converters.Add(new StringEnumConverter());
-            options.PayloadSerializerSettings.NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore;
-            options.PayloadSerializerSettings.DateTimeZoneHandling = Newtonsoft.Json.DateTimeZoneHandling.Utc;
+            // The pre-P5 Newtonsoft contract, reproduced on System.Text.Json (the SignalR
+            // default): camelCase properties, named enums, ignore-null. STJ writes ISO-8601
+            // date-times; Newtonsoft's DateTimeZoneHandling.Utc has no direct equivalent — the
+            // kind normalization is handled on read by the serializer defaults.
+            options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.PayloadSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+            options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
+
+        // The settings-change bridge (Level 7, "hubs as a monitoring surface"): composed here
+        // because this is where SignalR — and therefore IHubContext<SettingsHub> — is registered.
+        // It is a hosted service because the settings types are runtime types and the hub context
+        // only resolves once the container is built.
+        services.AddHostedService<SettingsChangeBroadcaster>();
 
         var mvcBuilder = services.AddControllersWithViews();
         if (assembly != null)

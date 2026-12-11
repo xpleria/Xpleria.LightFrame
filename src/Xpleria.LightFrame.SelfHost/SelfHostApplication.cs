@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.SelfHost;
 
 using Microsoft.AspNetCore.Builder;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame.SelfHost.Settings;
@@ -20,29 +21,36 @@ using Xpleria.LightFrame.Service;
 /// </summary>
 public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 {
+    private bool settingsConfigured;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SelfHostApplication"/> class
     /// and loads all the modules.
     /// </summary>
-    /// <param name="serviceProvider">The application-wide service provider.</param>
     /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
     /// <param name="logger">The logging service.</param>
-    public SelfHostApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
-        : base(serviceProvider, applicationStartupConfig, logger)
+    public SelfHostApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<SelfHostApplication> logger)
+        : base(applicationStartupConfig, logger)
     {
-        this.SelfHostSettings = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
-        this.ConfigureSettings(this.SelfHostSettings);
     }
 
     /// <inheritdoc/>
     public virtual IWebSettings? WebSettings { get; protected set; }
 
+#pragma warning disable S1075 // Intentional loopback default; ConfigureSettings can override it.
     /// <inheritdoc/>
-    public virtual ISelfHostSettings? SelfHostSettings { get; protected set; }
+    public virtual ISelfHostSettings? SelfHostSettings { get; protected set; } = new SelfHostSettings(new Uri("http://127.0.0.1:7230"));
+#pragma warning restore S1075
 
     /// <inheritdoc/>
-    public void ConfigureApp(IApplicationBuilder app)
+    public void ConfigureApp(WebApp app)
     {
+        if (!this.settingsConfigured && this.SelfHostSettings is { } selfHostSettings)
+        {
+            this.ConfigureSettings(selfHostSettings);
+            this.settingsConfigured = true;
+        }
+
         if (this.WebSettings == null)
         {
             throw new InvalidOperationException("Cannot configure app if ASP NET Core settings object is null");
@@ -57,7 +65,7 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Adding application web files.\n{assembly}\n{webRootNamespace}", this.GetType().Assembly.FullName, this.WebSettings.WebRootNamespace);
+            this.Logger.LogTrace(" -- Adding application web files.\n{Assembly}\n{WebRootNamespace}", this.GetType().Assembly.FullName, this.WebSettings.WebRootNamespace);
         }
 
         app.UseStaticFiles(new StaticFileOptions()
@@ -68,29 +76,26 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
 
         app.UseRouting();
 
-        app.UseEndpoints(endpoints =>
+        foreach (var signalRMapping in this.WebSettings.GetSignalRMappings())
         {
-            foreach (var signalRMapping in this.WebSettings.GetSignalRMappings())
-            {
-                signalRMapping.Map(endpoints);
-            }
+            signalRMapping.Map(app);
+        }
 
-            foreach (var mvcRouteMapping in this.WebSettings.GetMvcRouteMappings())
-            {
-                mvcRouteMapping.Map(endpoints);
-            }
+        foreach (var mvcRouteMapping in this.WebSettings.GetMvcRouteMappings())
+        {
+            mvcRouteMapping.Map(app);
+        }
 
-            endpoints.MapFallback(async context => await context.ReturnIndexFile(this.GetType().Assembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
+        app.MapFallback(async context => await context.ReturnIndexFile(this.GetType().Assembly, this.WebSettings.WebRootNamespace).ConfigureAwait(false));
 
-            if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
+        if (this.SelfHostSettings.Url != null && this.SelfHostSettings.EnableFrameworkHubs)
+        {
+            app.AddFrameworkHubs(this.WebSettings.GetBaseHref());
+            if (this.SelfHostSettings.LaunchBrowser)
             {
-                endpoints.AddFrameworkHubs(this.WebSettings.GetBaseHref());
-                if (this.SelfHostSettings.LaunchBrowser)
-                {
-                    Browser.Launch(this.SelfHostSettings.Url, this.CancellationToken, this.SelfHostSettings.BrowserTitle);
-                }
+                Browser.Launch(this.SelfHostSettings.Url, this.CancellationToken, this.SelfHostSettings.BrowserTitle);
             }
-        });
+        }
 
         this.Configure(app);
     }
@@ -106,6 +111,10 @@ public class SelfHostApplication : Web.WebApplication, ISelfHostApplication
     /// <summary>
     /// Override this method to configure the self-host settings of the module.
     /// </summary>
+    /// <remarks>
+    /// Invoked once at the start of <see cref="ConfigureApp(WebApp)"/> after derived construction
+    /// completes and before the request pipeline is configured.
+    /// </remarks>
     /// <param name="selfHostSettings">The settings of a self-host component.</param>
     protected virtual void ConfigureSettings(ISelfHostSettings selfHostSettings)
     {

@@ -3,6 +3,10 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/master/VisualStudio.gitignore
 
+# Private collaboration drop zone: only its root README is tracked.
+.ref/**
+!.ref/README.md
+
 # User-specific files
 *.rsuser
 *.suo
@@ -389,3 +393,10 @@ FodyWeavers.xsd
 # JetBrains Rider
 .idea/
 *.sln.iml
+TestResults/
+test-reports/
+outputs/
+examples/App/Xpleria.ExampleApp/Config/
+
+# Service smoke harness publish output (tools/service-smoke/README.md)
+.smoke/

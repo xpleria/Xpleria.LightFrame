@@ -65,6 +65,8 @@ embeddings-based retrieval. Structured JSON rather than prose.
 
 ## consumers/
 
+- [getting-started.md](consumers/getting-started.md) — first application: modules, components, `IComponentConfig`, hosting and logging choices.
+
 For developers *using* Light Frame as a library in their own applications.
 Explains how to use each part of the public API, from the consumer's point
 of view (not internals).

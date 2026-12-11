@@ -1,13 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Version>0.1.0</Version>
 		<Description>The LightFrame extension for Web Applications.</Description>
 	</PropertyGroup>
 
-	<ItemGroup>
-		<PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.NewtonsoftJson" Version="$(MicrosoftFrameworkPkgVer)" />
-	</ItemGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />

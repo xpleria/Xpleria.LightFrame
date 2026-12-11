@@ -1,0 +1,86 @@
+#nullable enable
+abstract Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.RelativePath.get -> string!
+abstract Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.SectionName.get -> string!
+const Xpleria.LightFrame.Configuration.Diagnostics.LightFrameConfigurationDiagnostics.ComponentConfigsBoundInstrument = "lf.component-configs.bound" -> string!
+override Xpleria.LightFrame.Configuration.ConfigUpdateResult.Equals(object? obj) -> bool
+override Xpleria.LightFrame.Configuration.ConfigUpdateResult.GetHashCode() -> int
+override Xpleria.LightFrame.Configuration.ConfigUpdateResult.ToString() -> string!
+override Xpleria.LightFrame.Configuration.LegacyMigrationResult.Equals(object? obj) -> bool
+override Xpleria.LightFrame.Configuration.LegacyMigrationResult.GetHashCode() -> int
+override Xpleria.LightFrame.Configuration.LegacyMigrationResult.ToString() -> string!
+static Xpleria.LightFrame.Configuration.ComponentConfigBinder.ConfigureComponentConfigs(Microsoft.Extensions.Configuration.IConfiguration! configuration, Microsoft.Extensions.DependencyInjection.IServiceCollection! services, string? fallbackRootPath = null, Microsoft.Extensions.Logging.ILogger? logger = null) -> void
+static Xpleria.LightFrame.Configuration.ComponentConfigSchemaCatalog.GetSchemaList(System.Collections.Generic.IEnumerable<Xpleria.LightFrame.Configuration.IComponentConfig!>! componentConfigs) -> System.Collections.Generic.IDictionary<string!, string!>!
+static Xpleria.LightFrame.Configuration.ConfigUpdateResult.Fail(string! error) -> Xpleria.LightFrame.Configuration.ConfigUpdateResult!
+static Xpleria.LightFrame.Configuration.ConfigUpdateResult.Ok() -> Xpleria.LightFrame.Configuration.ConfigUpdateResult!
+static Xpleria.LightFrame.Configuration.ConfigUpdateResult.operator !=(Xpleria.LightFrame.Configuration.ConfigUpdateResult? left, Xpleria.LightFrame.Configuration.ConfigUpdateResult? right) -> bool
+static Xpleria.LightFrame.Configuration.ConfigUpdateResult.operator ==(Xpleria.LightFrame.Configuration.ConfigUpdateResult? left, Xpleria.LightFrame.Configuration.ConfigUpdateResult? right) -> bool
+static Xpleria.LightFrame.Configuration.Diagnostics.LightFrameConfigurationDiagnostics.ComponentConfigsBound.get -> System.Diagnostics.Metrics.Counter<long>!
+static Xpleria.LightFrame.Configuration.Diagnostics.LightFrameConfigurationDiagnostics.Configuration.get -> System.Diagnostics.ActivitySource!
+static Xpleria.LightFrame.Configuration.Diagnostics.LightFrameConfigurationDiagnostics.ConfigurationMeter.get -> System.Diagnostics.Metrics.Meter!
+static Xpleria.LightFrame.Configuration.LegacyMigrationResult.NoLegacyFile(string! legacyStorePath) -> Xpleria.LightFrame.Configuration.LegacyMigrationResult!
+static Xpleria.LightFrame.Configuration.LegacyMigrationResult.operator !=(Xpleria.LightFrame.Configuration.LegacyMigrationResult? left, Xpleria.LightFrame.Configuration.LegacyMigrationResult? right) -> bool
+static Xpleria.LightFrame.Configuration.LegacyMigrationResult.operator ==(Xpleria.LightFrame.Configuration.LegacyMigrationResult? left, Xpleria.LightFrame.Configuration.LegacyMigrationResult? right) -> bool
+static Xpleria.LightFrame.Configuration.ServiceCollectionExtensions.AddComponentConfig<TSettings>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, Xpleria.LightFrame.Configuration.IComponentConfig<TSettings!>! config) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+virtual Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.Format.get -> Xpleria.LightFrame.Configuration.ConfigFileFormat
+virtual Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.ReloadOnChange.get -> bool
+virtual Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.SchemaResourceName.get -> string?
+virtual Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.UserEditable.get -> bool
+Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>
+Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.ComponentConfig() -> void
+Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.CreateDefaultInstance() -> TSettings!
+Xpleria.LightFrame.Configuration.ComponentConfig<TSettings>.SettingsType.get -> System.Type!
+Xpleria.LightFrame.Configuration.ComponentConfigBinder
+Xpleria.LightFrame.Configuration.ComponentConfigSchemaCatalog
+Xpleria.LightFrame.Configuration.ConfigFileFormat
+Xpleria.LightFrame.Configuration.ConfigFileFormat.Json = 0 -> Xpleria.LightFrame.Configuration.ConfigFileFormat
+Xpleria.LightFrame.Configuration.ConfigLifecycleManager
+Xpleria.LightFrame.Configuration.ConfigLifecycleManager.ConfigLifecycleManager(Xpleria.LightFrame.Configuration.IConfigRoot! root) -> void
+Xpleria.LightFrame.Configuration.ConfigLifecycleManager.EnsureValidConfigFile(System.Collections.Generic.IReadOnlyList<Xpleria.LightFrame.Configuration.IComponentConfig!>! owners) -> string!
+Xpleria.LightFrame.Configuration.ConfigLifecycleManager.ResolvePath(Xpleria.LightFrame.Configuration.IComponentConfig! owner) -> string!
+Xpleria.LightFrame.Configuration.ConfigLifecycleManager.UpdateSection(Xpleria.LightFrame.Configuration.IComponentConfig! owner, string! payloadJson) -> Xpleria.LightFrame.Configuration.ConfigUpdateResult!
+Xpleria.LightFrame.Configuration.ConfigLifecycleManager.UpdateUserSection(Xpleria.LightFrame.Configuration.IComponentConfig! owner, string! payloadJson) -> Xpleria.LightFrame.Configuration.ConfigUpdateResult!
+Xpleria.LightFrame.Configuration.ConfigRoot
+Xpleria.LightFrame.Configuration.ConfigRoot.ConfigRoot(string! path) -> void
+Xpleria.LightFrame.Configuration.ConfigRoot.RootPath.get -> string!
+Xpleria.LightFrame.Configuration.ConfigUpdateResult
+Xpleria.LightFrame.Configuration.ConfigUpdateResult.<Clone>$() -> Xpleria.LightFrame.Configuration.ConfigUpdateResult!
+Xpleria.LightFrame.Configuration.ConfigUpdateResult.Equals(Xpleria.LightFrame.Configuration.ConfigUpdateResult? other) -> bool
+Xpleria.LightFrame.Configuration.ConfigUpdateResult.Error.get -> string?
+Xpleria.LightFrame.Configuration.ConfigUpdateResult.Success.get -> bool
+Xpleria.LightFrame.Configuration.Diagnostics.LightFrameConfigurationDiagnostics
+Xpleria.LightFrame.Configuration.IComponentConfig
+Xpleria.LightFrame.Configuration.IComponentConfig.CreateDefaultInstance() -> object!
+Xpleria.LightFrame.Configuration.IComponentConfig.Format.get -> Xpleria.LightFrame.Configuration.ConfigFileFormat
+Xpleria.LightFrame.Configuration.IComponentConfig.RelativePath.get -> string!
+Xpleria.LightFrame.Configuration.IComponentConfig.ReloadOnChange.get -> bool
+Xpleria.LightFrame.Configuration.IComponentConfig.SchemaResourceName.get -> string?
+Xpleria.LightFrame.Configuration.IComponentConfig.SectionName.get -> string!
+Xpleria.LightFrame.Configuration.IComponentConfig.SettingsType.get -> System.Type!
+Xpleria.LightFrame.Configuration.IComponentConfig.UserEditable.get -> bool
+Xpleria.LightFrame.Configuration.IComponentConfig<TSettings>
+Xpleria.LightFrame.Configuration.IComponentConfig<TSettings>.CreateDefaultInstance() -> TSettings!
+Xpleria.LightFrame.Configuration.IConfigRoot
+Xpleria.LightFrame.Configuration.IConfigRoot.RootPath.get -> string!
+Xpleria.LightFrame.Configuration.LegacyConfigMigrator
+Xpleria.LightFrame.Configuration.LegacyConfigMigrator.LegacyConfigMigrator(Xpleria.LightFrame.Configuration.ConfigLifecycleManager! lifecycle, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Configuration.LegacyConfigMigrator!>? logger = null) -> void
+Xpleria.LightFrame.Configuration.LegacyConfigMigrator.Migrate(System.Collections.Generic.IReadOnlyList<Xpleria.LightFrame.Configuration.IComponentConfig!>! configs, string! legacyStorePath) -> Xpleria.LightFrame.Configuration.LegacyMigrationResult!
+Xpleria.LightFrame.Configuration.LegacyMigrationResult
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.<Clone>$() -> Xpleria.LightFrame.Configuration.LegacyMigrationResult!
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.Deconstruct(out bool Migrated, out bool LegacyFileFound, out int MigratedEntries, out System.Collections.Generic.IReadOnlyList<string!>! UnmatchedKeys, out System.Collections.Generic.IReadOnlyList<string!>! SectionErrors, out string? LegacyBackupPath, out string? Error) -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.Equals(Xpleria.LightFrame.Configuration.LegacyMigrationResult? other) -> bool
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.Error.get -> string?
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.Error.init -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.LegacyBackupPath.get -> string?
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.LegacyBackupPath.init -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.LegacyFileFound.get -> bool
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.LegacyFileFound.init -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.LegacyMigrationResult(bool Migrated, bool LegacyFileFound, int MigratedEntries, System.Collections.Generic.IReadOnlyList<string!>! UnmatchedKeys, System.Collections.Generic.IReadOnlyList<string!>! SectionErrors, string? LegacyBackupPath, string? Error) -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.Migrated.get -> bool
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.Migrated.init -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.MigratedEntries.get -> int
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.MigratedEntries.init -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.SectionErrors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.SectionErrors.init -> void
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.UnmatchedKeys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Xpleria.LightFrame.Configuration.LegacyMigrationResult.UnmatchedKeys.init -> void
+Xpleria.LightFrame.Configuration.ServiceCollectionExtensions

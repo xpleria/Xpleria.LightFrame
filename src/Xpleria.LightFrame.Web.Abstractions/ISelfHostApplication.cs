@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.Web;
 
 using Microsoft.AspNetCore.Builder;
+using WebApp = Microsoft.AspNetCore.Builder.WebApplication;
 using Xpleria.LightFrame.Web.Settings;
 
 /// <summary>
@@ -25,8 +26,9 @@ public interface ISelfHostApplication : IApplication
     ISelfHostSettings? SelfHostSettings { get; }
 
     /// <summary>
-    /// Configures the ASP.NET Core Web Host.
+    /// Configures the ASP.NET Core Web Host. The built <see cref="WebApplication"/> — the
+    /// pipeline-moment handoff (host owns the server; modules declare).
     /// </summary>
-    /// <param name="app">Configures the application.</param>
-    void ConfigureApp(IApplicationBuilder app);
+    /// <param name="app">The web application built by the host, after the load moment completes.</param>
+    void ConfigureApp(WebApp app);
 }

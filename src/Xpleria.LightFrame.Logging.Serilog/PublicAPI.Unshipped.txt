@@ -1,0 +1,4 @@
+#nullable enable
+static Xpleria.LightFrame.Logging.Serilog.LightFrameSerilogBuilderExtensions.AddLightFrameSerilog(this Microsoft.Extensions.Logging.ILoggingBuilder! builder) -> Microsoft.Extensions.Logging.ILoggingBuilder!
+static Xpleria.LightFrame.Logging.Serilog.LightFrameSerilogBuilderExtensions.AddLightFrameSerilog(this Microsoft.Extensions.Logging.ILoggingBuilder! builder, Microsoft.Extensions.Configuration.IConfiguration! configuration) -> Microsoft.Extensions.Logging.ILoggingBuilder!
+Xpleria.LightFrame.Logging.Serilog.LightFrameSerilogBuilderExtensions

@@ -1,0 +1,3 @@
+{
+  "Xpleria.Probe.AppSettings, Xpleria.Probe": "{\"type\":\"object\",\"properties\":{\"theme\":{\"type\":\"string\",\"title\":\"Theme\",\"default\":\"dark\"},\"refreshIntervalSeconds\":{\"type\":\"integer\",\"title\":\"Refresh Interval Seconds\",\"default\":30},\"units\":{\"type\":\"string\",\"title\":\"Units\",\"enum\":[\"Metric\",\"Imperial\"],\"default\":\"Metric\"},\"windowPosition\":{\"type\":\"object\",\"title\":\"Window Position\",\"properties\":{\"x\":{\"type\":\"integer\",\"title\":\"X\"},\"y\":{\"type\":\"integer\",\"title\":\"Y\"}}},\"nickname\":{\"type\":\"string\",\"title\":\"Nickname\",\"default\":\"guest\"}}}"
+}

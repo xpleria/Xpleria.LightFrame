@@ -36,8 +36,8 @@ public static class HttpContextExtensions
         else
         {
             using var reader = new StreamReader(fileInfo.CreateReadStream());
-            var text = await reader.ReadToEndAsync().ConfigureAwait(false);
-            await context.Response.WriteAsync(text).ConfigureAwait(false);
+            var text = await reader.ReadToEndAsync(context.RequestAborted).ConfigureAwait(false);
+            await context.Response.WriteAsync(text, context.RequestAborted).ConfigureAwait(false);
         }
     }
 }

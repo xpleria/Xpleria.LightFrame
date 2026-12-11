@@ -1,0 +1,5 @@
+#nullable enable
+static Xpleria.LightFrame.NLog.LightFrameLoggingBuilderExtensions.AddLightFrameNLog(this Microsoft.Extensions.Logging.ILoggingBuilder! builder, bool debug = false) -> Microsoft.Extensions.Logging.ILoggingBuilder!
+static Xpleria.LightFrame.NLog.NLogConfig.CreateDefault(bool debug = false) -> NLog.LogFactory!
+Xpleria.LightFrame.NLog.LightFrameLoggingBuilderExtensions
+Xpleria.LightFrame.NLog.NLogConfig

@@ -59,6 +59,18 @@ public interface IApplicationContext
     string InstanceFolderName { get; }
 
     /// <summary>
+    /// Gets the resolution seam for all framework paths (config root, instance, modules, plugins, dependencies).
+    /// </summary>
+    // Phase 1 shim, kept deliberately: the default throws to force explicit implementation
+    // without breaking external implementers of the Abstractions contract. The P2 seam has
+    // landed — every framework implementation (BaseApplication) supplies the paths itself — so
+    // the default is unreachable in the framework; removing it is a breaking Abstractions
+    // change and waits for the contract revision.
+#pragma warning disable MA0025 // Implement the functionality
+    ILightFramePaths Root => throw new NotImplementedException("Root must be implemented by the application context.");
+#pragma warning restore MA0025
+
+    /// <summary>
     /// Gets the application's IServiceProvider.
     /// </summary>
     IServiceProvider ServiceProvider { get; }

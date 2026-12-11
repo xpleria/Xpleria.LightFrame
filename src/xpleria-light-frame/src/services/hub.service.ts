@@ -4,6 +4,14 @@ import { BaseService } from './base.service';
 import { EventEmitter } from '../core/event-emitter';
 import { Subscription } from 'rxjs';
 
+/**
+ * A service bound to one SignalR hub.
+ *
+ * Server-to-client methods listed in `hubMethods` are routed to a method of the
+ * subclass whose name is the hub method name with a lower-case first letter
+ * (`SettingsUpdated` -> `settingsUpdated`). The client sends no subscription
+ * messages: none of the framework hubs implement one.
+ */
 export class HubService extends BaseService {
   private hubIsInitializedInternal = false;
 
@@ -11,8 +19,6 @@ export class HubService extends BaseService {
   protected connected = new EventEmitter<void>();
   protected disconnected = new EventEmitter<void>();
   protected hub?: Hub;
-  protected prototype: unknown;
-  protected subscribedIds = new Array<string>();
   protected httpConnectionOptions?: IHttpConnectionOptions;
 
   protected get hubIsInitialized(): boolean {
@@ -24,17 +30,16 @@ export class HubService extends BaseService {
   }
 
   constructor(serviceName: string, private hubUrl: string, private hubMethodsInternal = new Array<string>(),
-    autoSubscribeDefault = false, protected autoInitiateConnection = true, autoReconnect = true) {
+    protected autoInitiateConnection = true, autoReconnect = true) {
     super(serviceName);
 
     // Execute outside the constructor
-    setTimeout(() => this.init(autoReconnect, autoSubscribeDefault), 0);
+    setTimeout(() => this.init(autoReconnect), 0);
   }
 
-  private init(autoReconnect: boolean, autoSubscribeDefault: boolean) {
+  private init(autoReconnect: boolean) {
     this.hub = new Hub(this.hubUrl, this.httpConnectionOptions, LogLevel.Information, autoReconnect);
     this.hub.disconnected.subscribe(() => {
-      this.subscribedIds = new Array<string>();
       this.disconnected.next();
     });
 
@@ -44,12 +49,6 @@ export class HubService extends BaseService {
 
     for (const hubMethod of this.hubMethodsInternal) {
       this.subscribeHubMethod(hubMethod);
-    }
-
-    if (autoSubscribeDefault) {
-      this.hub.connected.subscribe(() => {
-        this.subscribe();
-      });
     }
 
     if (this.autoInitiateConnection) {
@@ -127,40 +126,17 @@ export class HubService extends BaseService {
   }
 
   /**
-   * Subscribes to the given ID.
-   * @param subscriptionId The ID to subscribe to. Default: ''
+   * Invokes a hub method (client-to-server call) and resolves with its result.
+   * Rejects when the hub is not connected or the server reports an error.
+   * @param methodName The hub method name, case-sensitive (e.g. `GetSchemaList`).
+   * @param args The arguments, in the order of the server method's parameters.
    */
-  protected subscribe(subscriptionId = ''): void {
-    if (this.hub?.isConnected === false) {
-      console.error(`${this.SERVICE_NAME} Service: Cannot subscribe when the Hub is not connected.`);
-      return;
+  protected invoke<T = unknown>(methodName: string, ...args: unknown[]): Promise<T> {
+    if (!this.hub) {
+      return Promise.reject(new Error(`${this.SERVICE_NAME} Service: Hub is not initialized.`));
     }
 
-    if (this.subscribedIds.includes(subscriptionId)) {
-      console.error(`${this.SERVICE_NAME} Service: Already subscribed to ${subscriptionId}.`);
-      return;
-    }
-
-    this.hub?.sendMessage('Subscribe', subscriptionId);
-    this.subscribedIds.push(subscriptionId);
-  }
-
-  /**
-   * Unsubscribes from the given ID.
-   * @param subscriptionId The ID to unsubscribe from. Default: ''
-   */
-  protected unsubscribe(subscriptionId = ''): void {
-    if (this.hub?.isConnected === false) {
-      console.error(`${this.SERVICE_NAME} Service: Cannot unsubscribe when the Hub is not connected.`);
-      return;
-    }
-
-    // Unsubscribe regardless of whether the ID is present in the subscribed list.
-    // It is possible to send subscribe to hub directly.
-    this.hub?.sendMessage('Unsubscribe', subscriptionId);
-    if (this.subscribedIds.includes(subscriptionId)) {
-      this.subscribedIds.splice(this.subscribedIds.indexOf(subscriptionId), 1);
-    }
+    return this.hub.sendMessage<T>(methodName, ...args);
   }
 
   private subscribeHubMethod(hubMethod: string): void {
@@ -168,9 +144,10 @@ export class HubService extends BaseService {
       throw new Error(`${this.name} Hub not connected`);
     }
 
-    const methodName = hubMethod.charAt(0).toLowerCase() + hubMethod.slice(1) as keyof typeof HubService;
-    if (this[methodName] !== undefined && this[methodName] instanceof Function) {
-      const method = this[methodName] as (...args: unknown[]) => void;
+    const methodName = hubMethod.charAt(0).toLowerCase() + hubMethod.slice(1);
+    const candidate = (this as unknown as Record<string, unknown>)[methodName];
+    if (candidate instanceof Function) {
+      const method = candidate as (...args: unknown[]) => void;
       this.hub?.on(hubMethod, (...args) => {
         method.apply(this, args);
       });

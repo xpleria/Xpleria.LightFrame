@@ -1,0 +1,137 @@
+#nullable enable
+const Xpleria.LightFrame.Web.Diagnostics.LightFrameWebDiagnostics.PipelinesConfiguredInstrument = "lf.web.pipelines.configured" -> string!
+const Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster.ClientMethod = "SettingsChanged" -> string!
+override Xpleria.LightFrame.Web.SignalR.Hubs.SettingsHub.OnConnectedAsync() -> System.Threading.Tasks.Task!
+override Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.Equals(object? obj) -> bool
+override Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.GetHashCode() -> int
+override Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.ToString() -> string!
+override Xpleria.LightFrame.Web.WebApplication.CheckModuleForConflicts(Xpleria.LightFrame.IModule! module) -> bool
+override Xpleria.LightFrame.Web.WebApplication.NotifyAsync(string! message, Xpleria.LightFrame.Enums.NotificationType notificationType) -> System.Threading.Tasks.Task!
+override Xpleria.LightFrame.Web.WebApplication.NotifyAsync(string! message, Xpleria.LightFrame.Enums.NotificationType notificationType, int duration) -> System.Threading.Tasks.Task!
+override Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.AddLogging(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+override Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.ConfigureModule() -> void
+override Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.ConfigurePlugin(Microsoft.Extensions.DependencyInjection.IServiceCollection! services, TPlugin plugin) -> void
+override Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.IsPluginConflicted(TPlugin plugin) -> System.Collections.Generic.IEnumerable<TPlugin>!
+override Xpleria.LightFrame.Web.WebService.AddLogging(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+static Xpleria.LightFrame.Web.Browser.Launch(System.Uri! url, System.Threading.CancellationToken cancellationToken, string! pageTitle = "") -> void
+static Xpleria.LightFrame.Web.Browser.LaunchAsync(System.Uri! url, System.Threading.CancellationToken cancellationToken, string! pageTitle = "") -> System.Threading.Tasks.Task!
+static Xpleria.LightFrame.Web.DependencyInjection.DefaultWebConfiguration.AddLogging(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+static Xpleria.LightFrame.Web.DependencyInjection.DefaultWebConfiguration.ConfigureWebServices(Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Reflection.Assembly? assembly = null, bool enableDebugging = false) -> void
+static Xpleria.LightFrame.Web.Diagnostics.LightFrameWebDiagnostics.PipelinesConfigured.get -> System.Diagnostics.Metrics.Counter<long>!
+static Xpleria.LightFrame.Web.Diagnostics.LightFrameWebDiagnostics.Web.get -> System.Diagnostics.ActivitySource!
+static Xpleria.LightFrame.Web.Diagnostics.LightFrameWebDiagnostics.WebMeter.get -> System.Diagnostics.Metrics.Meter!
+static Xpleria.LightFrame.Web.Extensions.EndpointExtensions.AddFrameworkHubs(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints, string! baseHref = "") -> void
+static Xpleria.LightFrame.Web.Extensions.HttpContextExtensions.ReturnIndexFile(this Microsoft.AspNetCore.Http.HttpContext! context, System.Reflection.Assembly! assembly, string! webRootNamespace) -> System.Threading.Tasks.Task!
+static Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.Create(Xpleria.LightFrame.IApplicationContext! applicationContext, System.Collections.Generic.IEnumerable<Xpleria.LightFrame.Configuration.IComponentConfig!>? componentConfigs) -> Xpleria.LightFrame.Web.SignalR.SettingsSnapshot!
+static Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.operator !=(Xpleria.LightFrame.Web.SignalR.SettingsSnapshot? left, Xpleria.LightFrame.Web.SignalR.SettingsSnapshot? right) -> bool
+static Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.operator ==(Xpleria.LightFrame.Web.SignalR.SettingsSnapshot? left, Xpleria.LightFrame.Web.SignalR.SettingsSnapshot? right) -> bool
+virtual Xpleria.LightFrame.Web.Settings.WebSettings.GetBaseHref() -> string!
+virtual Xpleria.LightFrame.Web.Settings.WebSettings.WebRootNamespace.get -> string!
+virtual Xpleria.LightFrame.Web.Settings.WebSettings.WebRootNamespace.set -> void
+virtual Xpleria.LightFrame.Web.WebApplication.ConfigureAppInternal(Microsoft.AspNetCore.Builder.WebApplication! app) -> void
+virtual Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.Configure(Microsoft.AspNetCore.Builder.IApplicationBuilder! app) -> void
+virtual Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.ConfigureSettings(Xpleria.LightFrame.Web.Settings.IWebSettings! webSettings) -> void
+Xpleria.LightFrame.Web.Browser
+Xpleria.LightFrame.Web.Cors.CorsPolicy
+Xpleria.LightFrame.Web.Cors.CorsPolicy.CorsPolicy(string! name, System.Action<Microsoft.AspNetCore.Cors.Infrastructure.CorsPolicyBuilder!>! policyBuilder) -> void
+Xpleria.LightFrame.Web.Cors.CorsPolicy.Name.get -> string!
+Xpleria.LightFrame.Web.Cors.CorsPolicy.PolicyBuilder.get -> System.Action<Microsoft.AspNetCore.Cors.Infrastructure.CorsPolicyBuilder!>!
+Xpleria.LightFrame.Web.DependencyInjection.DefaultWebConfiguration
+Xpleria.LightFrame.Web.Diagnostics.LightFrameWebDiagnostics
+Xpleria.LightFrame.Web.Extensions.EndpointExtensions
+Xpleria.LightFrame.Web.Extensions.HttpContextExtensions
+Xpleria.LightFrame.Web.Hosting.WebOwnerGateMiddleware
+Xpleria.LightFrame.Web.Hosting.WebOwnerGateMiddleware.InvokeAsync(Microsoft.AspNetCore.Http.HttpContext! context, Xpleria.LightFrame.Web.Hosting.WebOwnerRegistry! registry) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.Web.Hosting.WebOwnerGateMiddleware.WebOwnerGateMiddleware(Microsoft.AspNetCore.Http.RequestDelegate! next) -> void
+Xpleria.LightFrame.Web.Hosting.WebOwnerMetadata
+Xpleria.LightFrame.Web.Hosting.WebOwnerMetadata.OwnerName.get -> string!
+Xpleria.LightFrame.Web.Hosting.WebOwnerMetadata.WebOwnerMetadata(string! ownerName) -> void
+Xpleria.LightFrame.Web.Hosting.WebOwnerRegistry
+Xpleria.LightFrame.Web.Hosting.WebOwnerRegistry.Add(string! ownerName, string! baseHref, System.Func<bool>! isEnabled) -> void
+Xpleria.LightFrame.Web.Hosting.WebOwnerRegistry.IsDisabled(string! ownerName) -> bool
+Xpleria.LightFrame.Web.Hosting.WebOwnerRegistry.IsPathDisabled(string! requestPath) -> bool
+Xpleria.LightFrame.Web.Hosting.WebOwnerRegistry.WebOwnerRegistry() -> void
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.Constraints.get -> object?
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.Defaults.get -> object!
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.Map(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder?
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.Map(Microsoft.AspNetCore.Routing.IRouteBuilder! routes) -> void
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.MvcRouteMapping(string! name, object! defaults, string! template) -> void
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.MvcRouteMapping(string! name, object! defaults, string! template, object! constraints) -> void
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.MvcRouteMapping(string! name, string! controller, string! action, string! template) -> void
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.MvcRouteMapping(string! name, string! controller, string! action, string! template, object! constraints) -> void
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.Name.get -> string!
+Xpleria.LightFrame.Web.Mvc.MvcRouteMapping.Template.get -> string!
+Xpleria.LightFrame.Web.Settings.PluginWebSettings
+Xpleria.LightFrame.Web.Settings.PluginWebSettings.ModuleWebPath.get -> string!
+Xpleria.LightFrame.Web.Settings.PluginWebSettings.ModuleWebPath.set -> void
+Xpleria.LightFrame.Web.Settings.PluginWebSettings.PluginWebSettings() -> void
+Xpleria.LightFrame.Web.Settings.WebSettings
+Xpleria.LightFrame.Web.Settings.WebSettings.AddMvcRouteMapping(string! routeName, string! controller, string! action, string! routePattern) -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.AddSignalRMapping<THub>(string! relativePath) -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.AddSignalRMapping<THub>(string! relativePath, System.Action<Microsoft.AspNetCore.Http.Connections.HttpConnectionDispatcherOptions!>! configureOptions) -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.ClearMvcRouteMappings() -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.ClearSignalRMappings() -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.ConfigureSpaIndex.get -> bool
+Xpleria.LightFrame.Web.Settings.WebSettings.ConfigureSpaIndex.set -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.CorsPolicy.get -> Xpleria.LightFrame.Web.Cors.ICorsPolicy?
+Xpleria.LightFrame.Web.Settings.WebSettings.CorsPolicy.set -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.GetMvcRouteMappings() -> System.Collections.Generic.IList<Xpleria.LightFrame.Web.Mvc.IMvcRouteMapping!>!
+Xpleria.LightFrame.Web.Settings.WebSettings.GetSignalRMappings() -> System.Collections.Generic.IList<Xpleria.LightFrame.Web.SignalR.ISignalRMapping!>!
+Xpleria.LightFrame.Web.Settings.WebSettings.MvcRouteMappingList.get -> System.Collections.Generic.IList<Xpleria.LightFrame.Web.Mvc.IMvcRouteMapping!>!
+Xpleria.LightFrame.Web.Settings.WebSettings.SignalRMappingsList.get -> System.Collections.Generic.IList<Xpleria.LightFrame.Web.SignalR.ISignalRMapping!>!
+Xpleria.LightFrame.Web.Settings.WebSettings.WebPath.get -> string!
+Xpleria.LightFrame.Web.Settings.WebSettings.WebPath.set -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.WebRootAssembly.get -> System.Reflection.Assembly!
+Xpleria.LightFrame.Web.Settings.WebSettings.WebRootAssembly.set -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.WebSettings() -> void
+Xpleria.LightFrame.Web.Settings.WebSettings.WebSettings(System.Reflection.Assembly! webRootAssembly, string! webRootNamespace) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogCritical(string! message) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogDebug(string! message) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogError(string! message) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogHub(Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.SignalR.Hubs.LogHub!>! logger) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogInformation(string! message) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogTrace(string! message) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.LogHub.LogWarning(string! message) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.NotificationHub
+Xpleria.LightFrame.Web.SignalR.Hubs.NotificationHub.NotificationHub() -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.SettingsHub
+Xpleria.LightFrame.Web.SignalR.Hubs.SettingsHub.GetSchemaList() -> System.Collections.Generic.IDictionary<string!, string!>!
+Xpleria.LightFrame.Web.SignalR.Hubs.SettingsHub.SettingsHub(Xpleria.LightFrame.IApplicationContext! applicationContext, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.SignalR.Hubs.SettingsHub!>! logger, Xpleria.LightFrame.Configuration.ConfigLifecycleManager? configLifecycle = null, System.Collections.Generic.IEnumerable<Xpleria.LightFrame.Configuration.IComponentConfig!>? componentConfigs = null) -> void
+Xpleria.LightFrame.Web.SignalR.Hubs.SettingsHub.UpdateSettings(string! userSettingsFullyQualifiedName, string! settingsString) -> void
+Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster
+Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster.Dispose() -> void
+Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster.SettingsChangeBroadcaster(System.IServiceProvider! serviceProvider, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster!>! logger) -> void
+Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster.StartAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.Web.SignalR.SettingsChangeBroadcaster.StopAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.<Clone>$() -> Xpleria.LightFrame.Web.SignalR.SettingsSnapshot!
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.Deconstruct(out System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>! List) -> void
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.Equals(Xpleria.LightFrame.Web.SignalR.SettingsSnapshot? other) -> bool
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.List.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.List.init -> void
+Xpleria.LightFrame.Web.SignalR.SettingsSnapshot.SettingsSnapshot(System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>! List) -> void
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.ConfigureOptions.get -> System.Action<Microsoft.AspNetCore.Http.Connections.HttpConnectionDispatcherOptions!>?
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.ConfigureOptions.set -> void
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.Map(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder! endpoints) -> Microsoft.AspNetCore.Builder.IEndpointConventionBuilder?
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.Path.get -> string!
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.Path.set -> void
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.SignalRMapping(string! path) -> void
+Xpleria.LightFrame.Web.SignalR.SignalRMapping<THub>.SignalRMapping(string! path, System.Action<Microsoft.AspNetCore.Http.Connections.HttpConnectionDispatcherOptions!>! configureOptions) -> void
+Xpleria.LightFrame.Web.WebApplication
+Xpleria.LightFrame.Web.WebApplication.NotificationHubContext.get -> Microsoft.AspNetCore.SignalR.IHubContext<Xpleria.LightFrame.Web.SignalR.Hubs.NotificationHub!>!
+Xpleria.LightFrame.Web.WebApplication.WebApplication(Xpleria.LightFrame.Service.IApplicationStartupConfig! applicationStartupConfig, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.WebApplication!>! logger) -> void
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.ConfigureAppInternal(Microsoft.AspNetCore.Builder.WebApplication! app) -> void
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.ConfigureServicesInternal(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.WebModule(string! moduleName, string! moduleWebPath, System.IServiceProvider! applicationServiceProvider, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.WebModule<TComponent!, TPlugin>!>! logger) -> void
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.WebModule(string! moduleName, System.IServiceProvider! applicationServiceProvider, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.WebModule<TComponent!, TPlugin>!>! logger) -> void
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.WebSettings.get -> Xpleria.LightFrame.Web.Settings.IWebSettings!
+Xpleria.LightFrame.Web.WebModule<TComponent, TPlugin>.WebSettings.set -> void
+Xpleria.LightFrame.Web.WebPlugin
+Xpleria.LightFrame.Web.WebPlugin.WebPlugin(string! pluginName, System.IServiceProvider! applicationServiceProvider, Microsoft.Extensions.Logging.ILogger<Xpleria.LightFrame.Web.WebPlugin!>! logger) -> void
+Xpleria.LightFrame.Web.WebPlugin.WebSettings.get -> Xpleria.LightFrame.Web.Settings.IPluginWebSettings!
+Xpleria.LightFrame.Web.WebService
+Xpleria.LightFrame.Web.WebService.WebService() -> void

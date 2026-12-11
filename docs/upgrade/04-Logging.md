@@ -85,12 +85,24 @@ with a `"{message}"` template (Level 6).
 
    - **`Microsoft.CodeAnalysis.NetAnalyzers`** (inbox, `10.0.400`) — `CA2254` (template must be a
      constant / not a variable message) and `CA2017` (parameter count mismatch in the template).
-   - **`CA1727`** — prefer the named-placeholder `{Property}` form over ordinal `{0}`.
-   - **`CA1848`** — prefer `LoggerMessage` (source-generated) delegates for hot paths.
+   - **`CA1727`** — **"Use PascalCase for named placeholders"**. (This chapter previously
+     described it as "prefer the named-placeholder `{Property}` form over ordinal `{0}`" — that is
+     wrong; CA1727 is the casing rule and does not flag ordinal placeholders at all. Verified from
+     the rule's own title in a Release build, 2026-10-14. The correction belongs here, not in a
+     footnote.) Measured at `warning`: ~380 findings per TFM leg, all lowercase placeholders like
+     `{message}` — a repo-wide rename.
+   - **`CA1848`** — prefer `LoggerMessage` (source-generated) delegates for hot paths. Measured at
+     `warning`: ~488 findings per TFM leg — a repo-wide rewrite.
 
-   Just **make sure these rules are at `warning`/`error`** in `.editorconfig` (many CA rules ship as
-   `none`/`silent`). The built-in `[LoggerMessage]` source generator lives in
-   `Microsoft.Extensions.Logging.Abstractions` — no extra package required.
+   Both of the last two are therefore **enabled but left at `suggestion`** in the current tree,
+   with the counts recorded in `.editorconfig`; raising them to `warning` is a separate refactor,
+   not the logging phase's body swap. See `agent-docs/Progress-Phase-6.md`.
+
+   Just **make sure these rules are set explicitly** in `.editorconfig` (many CA rules ship as
+   `none`/`silent`): `CA2254`/`CA2017` at `warning` (they are clean — 0 findings), `CA1727`/
+   `CA1848` at `suggestion` until the refactor they describe is scheduled. The built-in
+   `[LoggerMessage]` source generator lives in `Microsoft.Extensions.Logging.Abstractions` — no
+   extra package required.
 
 4. **Provider packages become thin builder extensions** on `ILoggingBuilder`, exactly like the
    existing `AddLightFrameNLog` — but keep the package name **`Xpleria.LightFrame.NLog`** (the
@@ -118,7 +130,9 @@ with a `"{message}"` template (Level 6).
 2. Move provider wiring from `LightFrameLogging.Configure` into the host's `builder.Logging`.
 3. Enable/raise CA2254, CA2017, CA1727 (and CA1848) in `.editorconfig` — **do not** add a
    `Microsoft.Extensions.Logging.Analyzers` package (it does not exist); fix all log-template
-   findings.
+   findings. CA2254/CA2017 have none (set them to `warning`); CA1727/CA1848 report hundreds and
+   stay at `suggestion` until their refactor is scheduled (see §4.2 and
+   `agent-docs/Progress-Phase-6.md`).
 4. Keep `AddLightFrameNLog`; add `Logging.Serilog` extension package with `AddLightFrameSerilog`.
 5. Route `LogFactory` through DI `ILoggerFactory`; keep the static API as a deprecated shim.
 
@@ -129,6 +143,7 @@ with a `"{message}"` template (Level 6).
 - [ ] Console logging works with `SingleLine` + timestamp; no `Trace`-everything default.
 - [ ] `Logging` section in `appsettings.json` changes category levels at runtime (reloadOnChange).
 - [ ] NLog and (new) Serilog extensions both build; structured output includes named properties.
-- [ ] CA2254/CA2017/CA1727 enabled and passing with zero ordinal/non-constant-template warnings
-      (Release); no non-existent analyzer package referenced.
+- [ ] CA2254/CA2017/CA1727 set explicitly; zero non-constant-template and parameter-count
+      warnings (Release); no non-existent analyzer package referenced. (CA2254/CA2017 are clean at
+      `warning`; CA1727 is at `suggestion` with ~380 findings per TFM leg pending its rename.)
 - [ ] `LightFrameLogging.Configure` static hook removed or marked `[Obsolete]` in favor of host config.

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0</TargetFrameworks>
+    <OutputType>Library</OutputType>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>LightFrame.ALCFixture.Entry</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="xunit.v3" />
+    <PackageReference Remove="Microsoft.Testing.Extensions.CodeCoverage" />
+    <Using Remove="Xunit" />
+    <ProjectReference Include="..\Dependency\LightFrame.ALCFixture.Dependency.csproj" />
+  </ItemGroup>
+</Project>

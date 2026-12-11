@@ -11,7 +11,7 @@ using Mono.Options;
 /// <summary>
 /// The interface for an Application Module.
 /// </summary>
-public interface IModule : IFirstClassElement
+public interface IModule : IFirstClassElement, ILoadableElement
 {
     /// <summary>
     /// Gets the command line options.

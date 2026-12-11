@@ -1,7 +1,32 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Cloud\Xpleria.LightFrame.Cloud.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Logging.Serilog\Xpleria.LightFrame.Logging.Serilog.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.NewtonsoftJson\Xpleria.LightFrame.NewtonsoftJson.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Observability\Xpleria.LightFrame.Observability.csproj" />
     <ProjectReference Include="..\..\src\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Web\Xpleria.LightFrame.Web.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.SelfHost\Xpleria.LightFrame.SelfHost.csproj" />
+    <ProjectReference Include="..\..\src\Xpleria.LightFrame.Topshelf\Xpleria.LightFrame.Topshelf.csproj" />
+    <ProjectReference Include="..\AssemblyLoadContextFixtures\Entry\LightFrame.ALCFixture.Entry.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="WebRoot\index.html" />
+    <EmbeddedResource Include="SchemaFixtures\*.schema.json">
+      <LogicalName>Xpleria.LightFrame.Tests.Schemas.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
+  <Target Name="CopyAssemblyLoadContextFixtures" AfterTargets="Build" Condition="'$(TargetFramework)' != ''">
+    <PropertyGroup>
+      <ALCFixtureOutput>$(MSBuildThisFileDirectory)..\AssemblyLoadContextFixtures\Entry\bin\$(Configuration)\netstandard2.0</ALCFixtureOutput>
+    </PropertyGroup>
+    <MakeDir Directories="$(TargetDir)AssemblyLoadContextFixtures" />
+    <Copy SourceFiles="$(ALCFixtureOutput)\LightFrame.ALCFixture.Entry.dll;$(ALCFixtureOutput)\LightFrame.ALCFixture.Dependency.dll"
+          DestinationFolder="$(TargetDir)AssemblyLoadContextFixtures" />
+  </Target>
 </Project>

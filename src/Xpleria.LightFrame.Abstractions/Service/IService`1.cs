@@ -12,7 +12,7 @@ using Xpleria.LightFrame;
 /// An interface for a service.
 /// </summary>
 /// <typeparam name="TApplication">The type of application.</typeparam>
-public interface IService<TApplication> : IService
+public interface IService<out TApplication> : IService
     where TApplication : IApplication
 {
     /// <summary>

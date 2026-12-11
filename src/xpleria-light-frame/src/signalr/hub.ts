@@ -19,7 +19,7 @@ export class Hub {
   public attemptingConnection = false;
   public connected: EventEmitter<void> = new EventEmitter();
   public disconnected: EventEmitter<void> = new EventEmitter();
-  public tryConnectTimeout!: number;
+  public tryConnectTimeout?: ReturnType<typeof setTimeout>;
 
   public get autoReconnect(): boolean {
     return this.autoReconnectInternal;

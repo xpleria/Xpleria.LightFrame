@@ -51,7 +51,8 @@ code is a bug in these docs — please report it.
 1. **Grounded, not aspirational.** Every "current" claim must match the source. Target
    suggestions are prescriptive but never presented as if they already ship.
 2. **Minimal core dependencies.** The core and abstractions packages stay lean. Heavy or
-   optional capability (NLog, Serilog, observability, YAML) lives in extension packages.
+   optional capability (NLog, Serilog, observability) lives in extension packages. Additional
+   configuration formats are future extensions, not currently supported.
 3. **Modern .NET patterns.** `Microsoft.Extensions.Hosting` (generic host), `IConfiguration`
    + `IOptions`/`IOptionsMonitor` for reload, `System.Text.Json` by default,
    `System.CommandLine` for CLI, `AssemblyLoadContext` for loadable plugin contexts.
@@ -88,10 +89,12 @@ suite.
 | `Xpleria.LightFrame.SelfHost.Topshelf` | Extension (legacy) | Topshelf self-host — **mark `[Obsolete]`**, keep only for compat. |
 
 **Planned extensions (new, opt-in):** `Xpleria.LightFrame.Configuration` (modular
-`IConfigRoot`/`IOptions` layer per Level 3), `Xpleria.LightFrame.Configuration.Yaml`
-(`YamlDotNet`), `Xpleria.LightFrame.Logging.Serilog` (Serilog provider),
+`IConfigRoot`/`IOptions` layer per Level 3), `Xpleria.LightFrame.Logging.Serilog` (Serilog provider),
 `Xpleria.LightFrame.Observability` (OpenTelemetry + health checks),
 `Xpleria.LightFrame.NewtonsoftJson` (compat serialization only).
+
+**Deferred:** `Xpleria.LightFrame.Configuration.Yaml` is not in the planned package set. The public
+`ConfigFileFormat` enum exposes JSON only; its extension contract will be revisited before 1.0.
 
 ---
 
@@ -110,7 +113,7 @@ Management / Dependabot track forward.
 | DI scanning | `Scrutor` | `7.0.0` |
 | CLI | `System.CommandLine` | `2.0.12` |
 | Serialization | `System.Text.Json` | inbox (no package needed) |
-| YAML | `YamlDotNet` | `18.1.0` |
+| YAML | — | Deferred; no package or enum member. Revisit the `ConfigFileFormat` extension contract before 1.0. |
 | Logging provider | `NLog.Extensions.Logging` | `6.2.1` |
 | Logging provider | `Serilog.Extensions.Hosting` | `10.0.0` |
 | Observability | OpenTelemetry / Exporter.OTLP / Extensions.Hosting | `1.19.1` |
@@ -178,7 +181,7 @@ comparison and the early `return` that skipped the per-module scan.
 **Verification limits lifted.** The reviewer could not see `build/` or `test/`; both exist in the
 repo and the Level 0/8 current-state claims were re-checked against them (`build/common.props`,
 `common.prod.props`, `common.test.props` match). All NuGet baselines were checked against the live
-feed: `System.CommandLine 2.0.12`, `Scrutor 7.0.0`, `YamlDotNet 18.1.0`, `xunit.v3 4.0.1`,
+feed: `System.CommandLine 2.0.12`, `Scrutor 7.0.0`, `xunit.v3 4.0.1`,
 `Testcontainers 4.15.0`, `NLog.Extensions.Logging 6.2.1`, `Serilog.Extensions.Hosting 10.0.0`,
 `OpenTelemetry 1.19.1`, `Meziantou.Analyzer 3.0.290`, `Roslynator.Analyzers 5.0.0`,
 `SonarAnalyzer.CSharp 10.35.0` all resolve. The one correction: the net8 `Microsoft.Extensions.*`
@@ -213,7 +216,7 @@ A follow-up review found the deeper integration issues. All addressed:
 |-------|-----------|
 | Scan-registered `IComponentConfig`s are silently ignored (`AddSingleton(type, implType)` leaves `ImplementationInstance` null, which 3.2.4(b) read) | **3.2.9(a)** now requires the scan to **instantiate and register the instance** for configs; **3.2.4(b)** reads `ImplementationInstance` *or* materialises an `ImplementationType`, and **fails fast** on factory-registered configs. |
 | A **missing** section was treated as corruption (a new component would quarantine + repair the file) | **3.2.3** — sections are classified **Absent / Valid / Unbindable**; absent gets defaults silently, only unbindable (present-but-can't-bind) triggers quarantine. |
-| Grouping by `RelativePath` ignored `Format`, so a JSON and a YAML owner of one path merged wrongly | **3.2.3 / 3.2.4 / 3.2.8** — identity is now **`(RelativePath, Format)`**; `Format` is part of the identity and conflicts are `(path, format, section)`. |
+| Grouping by `RelativePath` ignored `Format`, so a JSON and a future-format owner of one path merged wrongly | **3.2.3 / 3.2.4 / 3.2.8** — identity is now **`(RelativePath, Format)`**; `Format` is part of the identity and conflicts are `(path, format, section)`. |
 | Lock file: `Path.GetTempPath()` is per-user (not machine-scoped); `AppName` undefined; `catch (IOException)` misreports any I/O failure as contention | **5.2** — a `MachineScopedDir()` helper (`ProgramData` / writable `/var/run`), a defined `appName`, and an `IsSharingViolation` filter (`ERROR_SHARING_VIOLATION` on Windows; message-based on Unix) with a separate branch for real I/O errors; ACL caveat added. |
 | 3.2.9 referenced a "write lock (Level 3.2.7)" that 3.2.7 never defined | **3.2.7** item 3 now **defines** the lock (per-path `SemaphoreSlim` in-process / OS file lock cross-process, held across the whole read-modify-write). |
 | 3.2.7 didn't say the merged document is validated before writing | **3.2.7** item 3 — re-validate against `SettingsType` after merging; that is how "type mismatch rejects the update" is enforced. |
@@ -330,7 +333,7 @@ touched.
 | Finding | Verification | Resolution |
 |---------|--------------|-----------|
 | **New examples policy supersedes round 11's examples handling** | n/a (owner decision) | New **"Examples policy"** section in `10-Migration-Guide.md` before Phase 0: compilation-only goal (`dotnet build Xpleria.LightFrame.slnx` including all `examples/*`); smallest change that compiles; record each edit; shimmed items need no example edit, broken-deliberately items need the minimal edit **plus a before/after snippet**; examples stay **outside** the umbrella (own `net8.0`, no analyzers, no warnings-as-errors). Exit gates, the Phase 0 gate (item 7) and the final checklist now scope warnings-as-errors to `src/`+`test/`. **The reversal is recorded explicitly** — round 11 said "examples under the root props umbrella"; round 12 reverses it, with the reasons (old examples use APIs the plan changes; warnings-as-errors + multi-TFM on them is scope creep). |
-| Phase 0 item 6 / item 1 (examples + root props) | Round-11 wording contradicted the new policy | **Removed** the "put `examples/` under the same umbrella as `src/`" bullet and replaced it with the exemption statement. **Replaced** the `/examples/Console/` bullet with **"drop the empty solution folder"** (no new example is added). Phase 0 item 2 now says examples are *intentionally* outside the props chain. **Added to item 1:** an `examples/Directory.Build.props` that does **not** import the parent and sets `ManagePackageVersionsCentrally=false`, plus the one-line CPM audit — *verified: no `examples/*.csproj` currently contains any `PackageReference`, so the audit passes today and must be re-run as examples change.* |
+| Phase 0 item 6 / item 1 (examples + root props) | Round-11 wording contradicted the new policy | **Removed** the "put `examples/` under the same umbrella as `src/`" bullet and replaced it with the exemption statement. **Replaced** the `/examples/Console/` bullet with **"drop the empty solution folder"** (no new example is added). Phase 0 item 2 now says examples are *intentionally* outside the props chain. **Added to item 1:** an `examples/Directory.Build.props` that does **not** import the parent and sets `IsPackable=false`; it keeps examples outside the shared build-props chain while root `Directory.Packages.props` keeps CPM enabled. The six current example projects contain no `PackageReference`, and no `examples/Directory.Packages.props` exists; if an example later adds one, its version belongs in the root central file. |
 | Original "new examples" scenarios are fixtures, not examples | n/a | One sentence + list added under **8.F**: two components sharing a relative path, a `UserEditable` vs non-editable component, a corrupt section, a plugin with a private dependency version, a plugin web-path conflict, a disabled-plugin 404 — all are **`test/` fixtures**, each mapped to the section that specifies it. |
 | **Phase 0 item 0 ordering contradiction** | Confirmed by reading the plan: the preferred 8.C approach needs an injectable assembly source (a change to the code under test), and the pre-fix code has no seam — so the test cannot precede the seam | Item 0, 8.C and 2.3 step 3 now state the order: **(1)** behavior-preserving commit adding the seam, **(2)** tests written and shown **failing** against the buggy logic (the fixes already exist, so demonstrate by temporarily reverting — e.g. `git stash`), **(3)** fixes re-applied, tests pass. 8.C also notes the scan enumerates the **real** file system, so the temp tree needs **empty placeholder `*.dll` files**. The "no de-static prerequisite" claim is now qualified: **no `Constants` de-static prerequisite — the seam is the prerequisite**. |
 | **`ElementConfig` family classification** | Verified in the repo: `ExampleSelfHostModule` overrides `IElementConfig ElementConfig` with `new ComponentConfig<ExampleDevConfig, EmptyJsonConfig>()`; `ExampleDevConfig : JsonConfig`; `BaseElement` defaults `ElementConfig` to `ComponentConfig<EmptyJsonConfig, EmptyJsonConfig>` | New **Level 1.2.3** with a per-item table and the recommended default (**all broken deliberately**, owner may override): `IElementConfig` (the dev/user pair → two `IComponentConfig`s), `ComponentConfig<,>`, `JsonConfig` (Newtonsoft-based, which Level 10 refuses to shim), and the `IElement.ElementConfig` property (**dropped**, not a type). Includes a **before/after snippet from the real consumer** and notes the incidental `ConfigParameter { get; }` → `{ get; init; }` bindability fix. Mirrored in **Level 3.3.1 step 9** and added to Level 10's broken-deliberately list, Level 1.3, and the 02/08/10 checklists. |

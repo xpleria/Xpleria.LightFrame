@@ -1,5 +1,11 @@
 # Light Frame — Lifecycle Hook Analysis
 
+> **Historical (superseded; status checked 2026-12-04).** This analysis was written before the
+> modernization branch, and the lifecycle work it called for has since been implemented. The
+> findings below describe the old code, not the current code. For example,
+> `BaseApplication.ShutdownAsync` now shuts down every module and then calls `OnShutdownAsync`, and
+> initialization ends in `OnInitAsync`. See `docs/upgrade/01-Core-Abstractions.md` and the source.
+
 ## 1. What's actually there today
 
 I read `BaseApplication`, `BaseModule` → `BaseModule<TComponent>` → `BaseModule<TComponent,TPlugin>`, `ConsoleModule<T,P>`, `WebModule<T,P>`, `SelfHostModule<T,P>`, `CloudModule<T,P>`, `ConsoleComponent`, `ConsolePlugin`/`WebPlugin`, and the `GenericService<TApplication>` host. There are **three different template-method implementations of "Init"** in the library, and they don't agree with each other. That's the root of the inconsistency you're sensing.

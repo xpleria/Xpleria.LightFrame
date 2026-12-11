@@ -1,0 +1,116 @@
+#nullable enable
+Xpleria.LightFrame.Config.ConfigStoreUpdatedEventArgs
+Xpleria.LightFrame.Config.ConfigStoreUpdatedEventArgs.ConfigStore.get -> Xpleria.LightFrame.Config.IConfigStore!
+Xpleria.LightFrame.Config.ConfigStoreUpdatedEventArgs.ConfigStoreUpdatedEventArgs(Xpleria.LightFrame.Config.IConfigStore! configStore) -> void
+Xpleria.LightFrame.Config.ConfigUpdatedEventArgs
+Xpleria.LightFrame.Config.ConfigUpdatedEventArgs.ConfigUpdatedEventArgs(Xpleria.LightFrame.Config.IJsonConfig! jsonConfig) -> void
+Xpleria.LightFrame.Config.ConfigUpdatedEventArgs.JsonConfig.get -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Config.IConfigStore
+Xpleria.LightFrame.Config.IConfigStore.List.get -> System.Collections.Generic.IDictionary<string!, Xpleria.LightFrame.Config.IJsonConfig!>!
+Xpleria.LightFrame.Config.IElementConfig
+Xpleria.LightFrame.Config.IElementConfig.DevConfig.get -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Config.IElementConfig.DevConfig.set -> void
+Xpleria.LightFrame.Config.IElementConfig.UserSettings.get -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Config.IElementConfig.UserSettings.set -> void
+Xpleria.LightFrame.Config.IJsonConfig
+Xpleria.LightFrame.Config.IJsonConfig.ConfigUpdated -> System.EventHandler<Xpleria.LightFrame.Config.ConfigUpdatedEventArgs!>!
+Xpleria.LightFrame.Config.IJsonConfig.ResetToDefaults() -> void
+Xpleria.LightFrame.Config.IJsonConfig.Schema.get -> string!
+Xpleria.LightFrame.Config.IJsonConfig.Serialize() -> string!
+Xpleria.LightFrame.Config.IJsonConfig.UpdateConfig(string! updatedJsonConfig) -> Xpleria.LightFrame.Config.IJsonConfig!
+Xpleria.LightFrame.Enums.ComponentType
+Xpleria.LightFrame.Enums.ComponentType.Application = 0 -> Xpleria.LightFrame.Enums.ComponentType
+Xpleria.LightFrame.Enums.ComponentType.Component = 1 -> Xpleria.LightFrame.Enums.ComponentType
+Xpleria.LightFrame.Enums.ComponentType.Module = 2 -> Xpleria.LightFrame.Enums.ComponentType
+Xpleria.LightFrame.Enums.ComponentType.Plugin = 3 -> Xpleria.LightFrame.Enums.ComponentType
+Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.Enums.HostingEnvironmentType.Development = 0 -> Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.Enums.HostingEnvironmentType.Production = 1 -> Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.Enums.HostingEnvironmentType.Staging = 2 -> Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.Enums.HostingEnvironmentType.Testing = 3 -> Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.Enums.NotificationType
+Xpleria.LightFrame.Enums.NotificationType.Error = 0 -> Xpleria.LightFrame.Enums.NotificationType
+Xpleria.LightFrame.Enums.NotificationType.Info = 1 -> Xpleria.LightFrame.Enums.NotificationType
+Xpleria.LightFrame.Enums.NotificationType.Success = 2 -> Xpleria.LightFrame.Enums.NotificationType
+Xpleria.LightFrame.Enums.NotificationType.Warning = 3 -> Xpleria.LightFrame.Enums.NotificationType
+Xpleria.LightFrame.IApplication
+Xpleria.LightFrame.IApplication.WaitForInitializationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.IApplicationContext
+Xpleria.LightFrame.IApplicationContext.CancellationToken.get -> System.Threading.CancellationToken
+Xpleria.LightFrame.IApplicationContext.ConfigFolderPath.get -> string!
+Xpleria.LightFrame.IApplicationContext.DevConfigStore.get -> Xpleria.LightFrame.Config.IConfigStore?
+Xpleria.LightFrame.IApplicationContext.DevConfigStoreUpdated -> System.EventHandler<Xpleria.LightFrame.Config.ConfigStoreUpdatedEventArgs!>!
+Xpleria.LightFrame.IApplicationContext.GetDevConfigSchemaList() -> System.Collections.Generic.IDictionary<string!, string!>!
+Xpleria.LightFrame.IApplicationContext.GetModule<TConcreteType>() -> TConcreteType?
+Xpleria.LightFrame.IApplicationContext.GetPlugin<TConcreteType>() -> TConcreteType?
+Xpleria.LightFrame.IApplicationContext.GetUserSettingsSchemaList() -> System.Collections.Generic.IDictionary<string!, string!>!
+Xpleria.LightFrame.IApplicationContext.HostingEnvironment.get -> Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.IApplicationContext.Instance.get -> string!
+Xpleria.LightFrame.IApplicationContext.InstanceFolderName.get -> string!
+Xpleria.LightFrame.IApplicationContext.NotifyAsync(string! message, Xpleria.LightFrame.Enums.NotificationType notificationType) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.IApplicationContext.NotifyAsync(string! message, Xpleria.LightFrame.Enums.NotificationType notificationType, int duration) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.IApplicationContext.Root.get -> Xpleria.LightFrame.ILightFramePaths!
+Xpleria.LightFrame.IApplicationContext.ServiceProvider.get -> System.IServiceProvider!
+Xpleria.LightFrame.IApplicationContext.UserSettingsStore.get -> Xpleria.LightFrame.Config.IConfigStore?
+Xpleria.LightFrame.IApplicationContext.UserSettingsStoreUpdated -> System.EventHandler<Xpleria.LightFrame.Config.ConfigStoreUpdatedEventArgs!>!
+Xpleria.LightFrame.IComponent
+Xpleria.LightFrame.IComponent.ConfigureServices(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+Xpleria.LightFrame.IComponent.SetServiceProvider(System.IServiceProvider! serviceProvider) -> void
+Xpleria.LightFrame.IElement
+Xpleria.LightFrame.IElement.ComponentType.get -> Xpleria.LightFrame.Enums.ComponentType
+Xpleria.LightFrame.IElement.ElementConfig.get -> Xpleria.LightFrame.Config.IElementConfig!
+Xpleria.LightFrame.IElement.Icon.get -> string?
+Xpleria.LightFrame.IElement.InitAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.IElement.Name.get -> string!
+Xpleria.LightFrame.IFirstClassElement
+Xpleria.LightFrame.IFirstClassElement.ShutdownAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.ILightFramePaths
+Xpleria.LightFrame.ILightFramePaths.ApplicationDevConfigFileName.get -> string!
+Xpleria.LightFrame.ILightFramePaths.ApplicationUserSettingsFileName.get -> string!
+Xpleria.LightFrame.ILightFramePaths.ConfigFolderBasePath.get -> string!
+Xpleria.LightFrame.ILightFramePaths.ConfigFolderName.get -> string!
+Xpleria.LightFrame.ILightFramePaths.ConfigFolderPath.get -> string!
+Xpleria.LightFrame.ILightFramePaths.DependenciesFolderName.get -> string!
+Xpleria.LightFrame.ILightFramePaths.Instance.get -> string!
+Xpleria.LightFrame.ILightFramePaths.InstanceFolderName.get -> string!
+Xpleria.LightFrame.ILightFramePaths.ModulesFolderPath.get -> string!
+Xpleria.LightFrame.ILightFramePaths.PluginsFolderPath.get -> string!
+Xpleria.LightFrame.ILoadableElement
+Xpleria.LightFrame.ILoadableElement.IsLoaded.get -> bool
+Xpleria.LightFrame.ILoadableElement.LoadAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.IModule
+Xpleria.LightFrame.IModule.CommandLineOptions.get -> Mono.Options.OptionSet!
+Xpleria.LightFrame.IModule<TComponent, TPlugin>
+Xpleria.LightFrame.IModule<TComponent, TPlugin>.DisablePluginsAsync() -> System.Threading.Tasks.Task<bool>!
+Xpleria.LightFrame.IModule<TComponent, TPlugin>.GetLoadedPlugins() -> System.Collections.Generic.IList<TPlugin>!
+Xpleria.LightFrame.IModule<TComponent>
+Xpleria.LightFrame.IModule<TComponent>.GetLoadedComponents() -> System.Collections.Generic.IList<TComponent>!
+Xpleria.LightFrame.IPlugin
+Xpleria.LightFrame.IPlugin.CanDisable() -> bool
+Xpleria.LightFrame.IPlugin.CanEnable() -> bool
+Xpleria.LightFrame.IPlugin.ConfigureServices(Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> void
+Xpleria.LightFrame.IPlugin.DisableAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Xpleria.LightFrame.IPlugin.EnableAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Xpleria.LightFrame.IPlugin.IsEnabled.get -> bool
+Xpleria.LightFrame.IPlugin.SetServiceProvider(System.IServiceProvider! serviceProvider) -> void
+Xpleria.LightFrame.Service.IApplicationStartupConfig
+Xpleria.LightFrame.Service.IApplicationStartupConfig.CancellationToken.get -> System.Threading.CancellationToken
+Xpleria.LightFrame.Service.IApplicationStartupConfig.HostingEnvironment.get -> Xpleria.LightFrame.Enums.HostingEnvironmentType
+Xpleria.LightFrame.Service.IApplicationStartupConfig.ServiceInfo.get -> Xpleria.LightFrame.Service.IServiceInfo!
+Xpleria.LightFrame.Service.IApplicationStartupConfig.ServiceInfo.set -> void
+Xpleria.LightFrame.Service.IService
+Xpleria.LightFrame.Service.IService.ServiceInfo.get -> Xpleria.LightFrame.Service.IServiceInfo?
+Xpleria.LightFrame.Service.IService.StartAsync(Xpleria.LightFrame.Service.IServiceInfo! serviceInfo, Xpleria.LightFrame.Enums.HostingEnvironmentType hostingEnvironmentType, System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!>? configureServices = null, System.Action<System.IServiceProvider!>? onServiceProviderCreated = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Xpleria.LightFrame.Service.IService.Started -> System.EventHandler<System.EventArgs!>!
+Xpleria.LightFrame.Service.IService.StopAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+Xpleria.LightFrame.Service.IService.Stopped -> System.EventHandler<System.EventArgs!>!
+Xpleria.LightFrame.Service.IService.WaitForInitializationAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+Xpleria.LightFrame.Service.IService<TApplication>
+Xpleria.LightFrame.Service.IService<TApplication>.Application.get -> TApplication?
+Xpleria.LightFrame.Service.IServiceInfo
+Xpleria.LightFrame.Service.IServiceInfo.Description.get -> string!
+Xpleria.LightFrame.Service.IServiceInfo.Description.set -> void
+Xpleria.LightFrame.Service.IServiceInfo.DisplayName.get -> string!
+Xpleria.LightFrame.Service.IServiceInfo.DisplayName.set -> void
+Xpleria.LightFrame.Service.IServiceInfo.Name.get -> string!
+Xpleria.LightFrame.Service.IServiceInfo.Name.set -> void

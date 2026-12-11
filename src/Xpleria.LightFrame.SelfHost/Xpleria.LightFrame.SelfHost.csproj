@@ -1,12 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Version>0.1.0</Version>
 		<Description>The LightFrame extension for Self-Host Applications.</Description>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\Xpleria.LightFrame.Web\Xpleria.LightFrame.Web.csproj" />
+		<!-- SelfHostDevConfig and its endpoint file are the legacy JsonConfig model. -->
+		<ProjectReference Include="..\Xpleria.LightFrame.NewtonsoftJson\Xpleria.LightFrame.NewtonsoftJson.csproj" />
 	</ItemGroup>
 
 </Project>

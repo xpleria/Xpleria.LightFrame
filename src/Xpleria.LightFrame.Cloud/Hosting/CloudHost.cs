@@ -12,11 +12,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Config;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Hosting;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -33,7 +34,6 @@ public static class CloudHost
     public static IHost RunAsync<TStartup>(HostingEnvironmentType hostingEnvironment)
         where TStartup : class
     {
-        var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
@@ -43,13 +43,21 @@ public static class CloudHost
                 .UseEnvironment(hostingEnvironment.ToString());
 
             var host = webHostBuilder.Build();
-            host.RunAsync();
+            _ = host.RunAsync(); // fire-and-forget by contract; the caller holds the host and stops it
             return host;
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "Cloud",
+                "Build and start web application",
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["StartupType"] = typeof(TStartup).FullName,
+                    ["HostingModel"] = "generic host with Startup",
+                },
+                e);
         }
     }
 
@@ -61,29 +69,36 @@ public static class CloudHost
     /// <param name="configure">The action that configures the application.</param>
     /// <param name="cancellationToken">The cancellation tokenof the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, CancellationToken cancellationToken)
+    public static IHost RunAsync(HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<WebApplication> configure, CancellationToken cancellationToken)
     {
-        var logger = LogFactory.GetLogger(typeof(CloudHost).FullName!);
         ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());
 
         try
         {
-            var webHostBuilder = Host.CreateDefaultBuilder()
-                .ConfigureWebHostDefaults(webHost =>
-                {
-                    webHost.ConfigureServices(services => configureServices?.Invoke(services));
-                    webHost.Configure(app => configure(app));
-                    webHost.UseEnvironment(hostingEnvironment.ToString());
-                });
+            // Minimal hosting (Phase 5): the host owns the server; the built WebApplication is
+            // the IHost the caller holds (it implements both).
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = hostingEnvironment.ToString() });
+            configureServices?.Invoke(builder.Services);
 
-            var host = webHostBuilder.Build();
-            host.RunAsync(cancellationToken);
-            return host;
+            var app = builder.Build();
+            configure(app);
+            _ = app.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
+            return app;
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "Cloud",
+                "Build and start web application",
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["HostingModel"] = "minimal hosting",
+                    ["ConfigureServicesProvided"] = (configureServices is not null).ToString().ToLowerInvariant(),
+                    ["ConfigureApplicationProvided"] = (configure is not null).ToString().ToLowerInvariant(),
+                    ["CancellationTokenCanCancel"] = cancellationToken.CanBeCanceled.ToString().ToLowerInvariant(),
+                },
+                e);
         }
     }
 
@@ -94,7 +109,7 @@ public static class CloudHost
     /// <param name="configureServices">The action that configures the services.</param>
     /// <param name="configure">The action that configures the application.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure)
+    public static IHost RunAsync(IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<WebApplication> configure)
     {
         return applicationContext is null ? throw new ArgumentNullException(nameof(applicationContext)) : RunAsync(applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken);
     }
@@ -109,18 +124,6 @@ public static class CloudHost
     public static IHost RunAsync(IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure)
     {
         return applicationStartupConfig is null ? throw new ArgumentNullException(nameof(applicationStartupConfig)) : RunAsync(applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken);
-    }
-
-    private static Action<IWebHostBuilder> CreateWebHostConfigurator(HostingEnvironmentType hostingEnvironment, Action<IApplicationBuilder> configure, Action<IWebHostBuilder>? configureHost = null)
-    {
-        return builder =>
-        {
-            configureHost?.Invoke(builder);
-            builder.UseIIS()
-                .ConfigureLogging(options => options.ClearProviders())
-                .Configure(configure)
-                .UseEnvironment(hostingEnvironment.ToString());
-        };
     }
 
     private static Action<IWebHostBuilder> CreateWebHostConfigurator<TStartup>(HostingEnvironmentType hostingEnvironment, Action<IWebHostBuilder>? configureHost = null)

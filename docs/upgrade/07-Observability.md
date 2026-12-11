@@ -34,9 +34,18 @@ builder.Services
 app.MapHealthChecks("/health");                        // or map to /health/live + /health/ready
 ```
 
-In LightFrame, define a `LightFrameHealthCheck : IHealthCheck` that reports the union of loaded
-module/plugin/component states (`LoadedModules`, `LoadedComponents`, `LoadedPlugins` from
-`IApplicationContext`) so `/health` reflects real framework health, not just process liveness.
+In LightFrame, define a `LightFrameHealthCheck : IHealthCheck` that reports loaded
+module/plugin state so `/health` reflects real framework health, not just process liveness.
+
+**Mechanism correction (measured 2026-10-14):** `IApplicationContext` does **not** expose
+`LoadedModules`, `LoadedComponents` or `LoadedPlugins` — they are `protected` on `BaseApplication`
+and per-module typed lists on `BaseModule<,>`. Modules and plugins are read from
+`IApplicationContext.ServiceProvider` (`GetServices<IModule>()` / `GetServices<IPlugin>()`, which is
+how `BaseApplication.GetModule<T>` resolves them). Components have no generic enumeration surface,
+so they are not reported; adding one is an Abstractions contract change and was deliberately not
+made. The mapping is the consumer's, via `MapLightFrameHealth()` at the pipeline-moment seam —
+core `Web` stays free of health-check types so that "core builds without any health-check
+reference" remains true.
 
 ### B. OpenTelemetry (metrics, traces, logs) with OTLP export
 
@@ -57,9 +66,16 @@ builder.Services.AddOpenTelemetry()
 
 - **Add `ActivitySource`/`Meter`** to the framework: one source per subsystem (hosting, config,
   web, logging) so consumers/sinks can opt in by name when trimming is on.
-- **Log–trace correlation:** `ILogger` writes carry `TraceId`/`SpanId` automatically once tracing
-  is active (via `Activity`); the structured JSON console formatter and OTLP log exporter expose
-  them for free (Level 4).
+- **Log–trace correlation:** `ILogger` writes carry `TraceId`/`SpanId` once tracing is active
+  (via `Activity`) **and** the tracking option is on — the structured JSON console formatter and OTLP
+  log exporter then expose them (Level 4).
+
+  **Mechanism correction (measured 2026-10-14):** this is *not* automatic.
+  `LoggerFactoryOptions.ActivityTrackingOptions` defaults to `None`, so with an `Activity` active and
+  `IncludeScopes=true` no `TraceId`/`SpanId` appears anywhere. Both halves are required:
+  `ActivityTrackingOptions.TraceId | SpanId | ParentId` (these are `Microsoft.Extensions.Logging`
+  *activity tracking* options, not OpenTelemetry flags) and `IncludeScopes=true` on the formatter —
+  the single-line console does not emit scopes, so the default output is unchanged.
 - **Configuration:** exporter endpoint, protocol (OTLP/gRPC/HTTP), and headers come from
   `appsettings` (OTLP standard env/`IConfiguration` keys), not hardcoded.
 
@@ -74,10 +90,22 @@ this becomes the lightweight "live status" channel without adding a metrics sink
 ## 7.3 Migration steps
 
 1. Add the `Observability` extension package (OpenTelemetry + health checks) — core untouched.
-2. Introduce `ActivitySource`/`Meter` constants in the framework (guarded by trimming
-   annotations for AOT).
+2. Introduce `ActivitySource`/`Meter` constants in the framework, one per subsystem, raised by
+   the package that owns the subsystem — core's `LightFrameDiagnostics` (hosting, logging),
+   `LightFrameConfigurationDiagnostics` in the standalone configuration package (which therefore
+   spells its name out, being unable to reference the shared constant) and `LightFrameWebDiagnostics`
+   in the web package.
+
+   **Correction:** no trimming/AOT annotation is warranted — there is no reflection in these types.
+   The real hazard is that `AddSource`/`AddMeter` match by **name**, which the linker cannot see, so
+   a trimmed consumer must keep the sources it wants alive (the observability extension holds static
+   references to the core ones; the configuration and web packages keep theirs alive by raising
+   them).
 3. Add `LightFrameHealthCheck` backed by `IApplicationContext` state; map `/health`.
-4. Enable OTLP export from configuration; verify `TraceId`/`SpanId` appear in structured logs.
+4. Enable OTLP export from configuration (the `Observability:Otlp` section binds
+   `OtlpExporterOptions`: endpoint, protocol, headers, timeout; `Enabled=false` composes everything
+   but the exporter); then verify `TraceId`/`SpanId` appear in structured logs — which needs step 2's
+   tracking option *and* a scope-emitting formatter, not merely active tracing.
 5. Keep everything behind the extension package so core stays sink-free.
 
 ---
@@ -85,7 +113,9 @@ this becomes the lightweight "live status" channel without adding a metrics sink
 ## 7.4 Verification checklist
 
 - [ ] Core + abstractions packages build **without** OpenTelemetry/health-check references.
-- [ ] `/health` reports real loaded module/component/plugin state (Healthy/Degraded/Unhealthy).
+- [ ] `/health` reports real loaded module/plugin state (Healthy/Degraded/Unhealthy). Components
+  are not covered — see the §7.2.A mechanism correction.
 - [ ] `.AddOpenTelemetry()` compiles with sources `Xpleria.LightFrame.*`.
-- [ ] Structured JSON logs contain `TraceId`/`SpanId` when tracing is active.
+- [ ] Structured JSON logs contain `TraceId`/`SpanId` when tracing is active **and**
+  `ActivityTrackingOptions` is set — the option is not on by default (see the §7.2.B correction).
 - [ ] OTLP exporter sends spans/metrics/logs to a configured endpoint (gRPC/HTTP).

@@ -148,7 +148,7 @@ foreach (var subscriber in (this.Started?.GetInvocationList() ?? []).Cast<EventH
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "{message}", e.Message);
+                this.Logger.LogError(e, "{Message}", e.Message);
             }
 
             throw;
@@ -298,11 +298,11 @@ Beyond lifecycle hooks, the same philosophy applies everywhere:
   ```csharp
   if (this.Logger.IsEnabled(LogLevel.Trace))
   {
-      this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
+      this.Logger.LogTrace(" -- Initializing Module: {Module}", module.Name);
   }
   ```
 
-  Always use structured logging placeholders (`{message}`, `{name}`) rather
+  Always use PascalCase structured logging placeholders (`{Message}`, `{Name}`) rather
   than string interpolation into the log message itself.
 - When a loop processes a collection of loosely-coupled units (modules,
   plugins, components) where one failing shouldn't abort the rest, catch

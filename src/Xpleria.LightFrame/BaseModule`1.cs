@@ -38,12 +38,12 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
     protected IList<TComponent> ScannedComponentsList { get; } = [];
 
     /// <inheritdoc/>
-    public IList<TComponent> GetLoadedComponents() => [.. this.LoadedComponentsList.OfType<TComponent>()];
+    public IList<TComponent> GetLoadedComponents() => [.. this.LoadedComponentsList];
 
     /// <inheritdoc/>
     public async override Task ShutdownAsync(CancellationToken cancellationToken = default)
     {
-        await base.ShutdownAsync(cancellationToken);
+        await base.ShutdownAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var component in this.LoadedComponentsList.ToList())
         {
@@ -56,7 +56,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when shutting down component '{name}': {message}", component.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when shutting down component '{Name}': {Message}", component.Name, e.Message);
                 }
 
                 this.LoadedComponentsList.Remove(component);
@@ -85,7 +85,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
 
         if (this.Logger.IsEnabled(LogLevel.Information))
         {
-            this.Logger.LogInformation("Loaded components count: {count}", this.LoadedComponentsList.Count);
+            this.Logger.LogInformation("Loaded components count: {Count}", this.LoadedComponentsList.Count);
         }
 
         foreach (var component in this.LoadedComponentsList.ToList())
@@ -99,7 +99,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when configuring service collection in component '{name}': {message}", component.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when configuring service collection in component '{Name}': {Message}", component.Name, e.Message);
                 }
 
                 this.LoadedComponentsList.Remove(component);
@@ -118,7 +118,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Initialising Components of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Initialising Components of Module: {Name}", this.Name);
         }
 
         foreach (var component in this.LoadedComponentsList.ToList())
@@ -133,7 +133,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when initialising component '{name}': {message}", component.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when initialising component '{Name}': {Message}", component.Name, e.Message);
                 }
 
                 this.LoadedComponentsList.Remove(component);
@@ -156,7 +156,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" ==== Loading Components for: {name} ==== ", this.Name);
+            this.Logger.LogTrace(" ==== Loading Components for: {Name} ==== ", this.Name);
         }
 
         ((List<TComponent>)this.ScannedComponentsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IComponent>().OfType<TComponent>());
@@ -174,12 +174,12 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting up component: {name}", component.Name);
+            this.Logger.LogTrace(" -- Setting up component: {Name}", component.Name);
         }
 
         try
         {
-            // TODO: Introduce alias in IFirstClassElement and check for conflicting aliases
+            // Alias contract and conflict behavior remain open; see agent-docs/Warning-Cleanup-OpenItems.md §1.
             this.LoadedComponentsList.Add(component);
         }
         catch (Exception e)
@@ -187,7 +187,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
             this.FailedComponentsList.Add(component);
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", component.Name, e.Message);
+                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{Name}': {Message}", component.Name, e.Message);
             }
 
             throw;
@@ -206,7 +206,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting service provider Components of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Setting service provider Components of Module: {Name}", this.Name);
         }
 
         foreach (var component in this.LoadedComponentsList.ToList())
@@ -219,7 +219,7 @@ public abstract class BaseModule<TComponent>(string moduleName, IServiceProvider
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when setting the service provider of component '{name}': {message}", component.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when setting the service provider of component '{Name}': {Message}", component.Name, e.Message);
                 }
 
                 this.LoadedComponentsList.Remove(component);

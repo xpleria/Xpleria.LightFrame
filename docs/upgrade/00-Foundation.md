@@ -1,5 +1,7 @@
 # Level 0 — Foundation: Project Structure & Build System
 
+> **Warning-policy status note (2026-10-27):** This document preserves the pre-modernization baseline and its Phase 0 acceptance checklist. The seven visible `WarningsNotAsErrors` IDs and 37 `NoWarn` IDs cited below are historical counts, not the active policy. On `feature/modernization` after warning-cleanup group 78, no custom project-level analyzer `NoWarn` IDs remain and only S1133 is listed in `WarningsNotAsErrors`. See the [current warning-policy recheck](../../agent-docs/modernization-audit/recheck-2026-10-27.md); do not read the frozen checklist as a current gate report.
+
 ## 0.1 Current state (verified)
 
 The repo does **not** use Central Package Management. Versioning and properties are centralized
@@ -29,7 +31,7 @@ by hand in `build/` files that each project imports through thin `src/` / `test/
 - `<TargetFrameworks>net6.0;net7.0;net8.0;net9.0;net10.0</TargetFrameworks>`
 - `OutputType=Library`, `Version=0.1.3`
 - `Deterministic=true`, `EnableNETAnalyzers=true`, `GenerateDocumentationFile=true`
-- Library-only: `IsPackable`, `PublishRepositoryUrl`, `IncludeSymbols` + `SymbolsPackageFormat=snupkg`
+- Library-only: `IsPackable`, `PublishRepositoryUrl`, `IncludeSymbols` + `SymbolPackageFormat=snupkg`
 - Release+Library: `GeneratePackageOnBuild`; then `DeletePackage` + `CopyPackage` targets push
   builds into `outputs\packages`.
 
@@ -135,7 +137,7 @@ automatically by MSBuild from the repo root.
     <PackageVersion Include="NLog.Extensions.Logging" Version="6.2.1" />
     <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
     <PackageVersion Include="System.CommandLine" Version="2.0.12" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+
     <PackageVersion Include="Scrutor" Version="7.0.0" />
     <PackageVersion Include="OpenTelemetry" Version="1.19.1" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
@@ -154,6 +156,9 @@ automatically by MSBuild from the repo root.
   </ItemGroup>
 </Project>
 ```
+
+> YAML is not included in the current dependency set. Any future format package must follow the
+> pre-1.0 extension-contract review recorded in `Owner-Decisions-Resolution-2026-10-19.md`.
 
 > Because the library multi-targets `net8.0;net10.0`, the `Microsoft.Extensions.*` packages are
 > declared twice under `Condition="'$(TargetFramework)' == '<tfm>'"` (net8.0 → 8.0.3x,
@@ -259,6 +264,14 @@ NetAnalyzers` (10.0.400, aligned to the SDK) and add modern, maintained analyzer
 Mark analyzer + codegen packages `<PrivateAssets>all</PrivateAssets>` so they don't leak into
 consumers or the package graph. Remove the `SA1210` `NoWarn` workaround once StyleCop is gone.
 
+**Phase 0 implementation note:** the replacement analyzers exposed ~556 pre-existing findings.
+`Directory.Build.targets` keeps seven correctness/security-adjacent rule IDs visible with
+`WarningsNotAsErrors` (`MA0009`, `MA0134`, `S1699`, `S2139`, `S3881`, `S4036`, `S6444`), so
+Release prints them but does not fail. Exit: Phase 2 for MA0134/S1699/S3881, Phase 3 for
+MA0009/S6444, Phase 4 for S2139, Phase 5 for S4036 (web/process launching). The other
+37 style rule IDs are suppressed in `NoWarn` (they do not print); exit Phase 5 after style cleanup. The old `SA1210` exemption
+remains removed.
+
 ---
 
 ## 0.6 Verification checklist (Level 0)
@@ -270,6 +283,7 @@ consumers or the package graph. Remove the `SA1210` `NoWarn` workaround once Sty
 - [ ] No explicit `<Import>` and no `Version=` in any `.csproj`.
 - [ ] `global.json` pins SDK `10.0.400`; `dotnet build /t:Rebuild` clean.
 - [ ] StyleCop beta removed; Meziantou/Roslynator/Sonar + NetAnalyzers active in Release
-      `TreatWarningsAsErrors`.
+      `TreatWarningsAsErrors`, except the seven visible `WarningsNotAsErrors` rules;
+      style-only rules listed in `NoWarn` do not print (exit phases above).
 - [ ] Strong: `Deterministic=true`, XML docs generated, SourceLink (`PublishRepositoryUrl`,
       `IncludeSymbols`, `snupkg`) verified on the produced package (see Level 9).

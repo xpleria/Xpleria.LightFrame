@@ -9,6 +9,7 @@ namespace Xpleria.LightFrame;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -17,9 +18,9 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mono.Options;
-using Newtonsoft.Json;
 using Xpleria.LightFrame.CommandLine;
 using Xpleria.LightFrame.Config;
+using Xpleria.LightFrame.Diagnostics;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Service;
 
@@ -30,10 +31,17 @@ using Xpleria.LightFrame.Service;
 /// Initializes a new instance of the <see cref="BaseApplication"/> class
 /// and loads all the modules.
 /// </remarks>
-/// <param name="serviceProvider">The application-wide IServiceProvider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public abstract class BaseApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
+/// <remarks>
+/// The application-wide <see cref="IServiceProvider"/> is deliberately not a constructor
+/// parameter: there is exactly one <c>Build()</c> in the hosting spine, and the provider is bound
+/// to the application once, immediately after it — never during compose. Framework applications
+/// (<see cref="ConsoleApplication"/>, web/self-host/cloud applications) are constructed by DI from
+/// the startup config and logger alone; external <see cref="IApplicationContext"/> implementations
+/// bind their provider themselves.
+/// </remarks>
+public abstract class BaseApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<BaseApplication> logger)
     : BaseFirstClassElement(applicationStartupConfig.ServiceInfo.Name, ComponentType.Application), IApplication, IApplicationContext
 {
     // Backs initialization waits with a genuine awaitable, instead of forcing a thread-pool
@@ -41,7 +49,19 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     // interface implementations would.
     private readonly TaskCompletionSource initializationTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    // Single-flight load state for the load moment (compose → load → pipeline → start). The load
+    // task is cached once; a faulted task stays cached, so a failed load is never retried.
+#if NET9_0_OR_GREATER
+    private readonly Lock loadGate = new();
+#else
+    private readonly object loadGate = new();
+#endif
+    private Task? loadTask;
+
     private bool initializationStarted;
+    private bool scanned;
+    private bool commandLineOptionsParsed;
+    private IServiceProvider? boundServiceProvider;
 
     /// <inheritdoc/>
     public event EventHandler<ConfigStoreUpdatedEventArgs>? DevConfigStoreUpdated;
@@ -53,7 +73,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public CancellationToken CancellationToken { get; } = applicationStartupConfig.CancellationToken;
 
     /// <inheritdoc/>
-    public string ConfigFolderPath => Path.Combine(Constants.ConfigFolderBasePath, Constants.ConfigFolderName, this.InstanceFolderName);
+    public ILightFramePaths Root => this.ServiceProvider.GetRequiredService<ILightFramePaths>();
+
+    /// <inheritdoc/>
+    public string ConfigFolderPath => this.Root.ConfigFolderPath;
 
     /// <inheritdoc/>
     public IConfigStore? DevConfigStore { get; private set; }
@@ -65,10 +88,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public string Instance { get; protected set; } = string.Empty;
 
     /// <inheritdoc/>
-    public string InstanceFolderName => Constants.GetInstanceFolder(Environment.GetCommandLineArgs());
+    public string InstanceFolderName => this.Root.InstanceFolderName;
 
     /// <inheritdoc/>
-    public IServiceProvider ServiceProvider { get; } = serviceProvider;
+    public IServiceProvider ServiceProvider => this.boundServiceProvider ?? throw new InvalidOperationException("The application service provider is not bound yet; it is assigned once by the hosting spine after the host is built.");
 
     /// <inheritdoc/>
     public IConfigStore? UserSettingsStore { get; private set; }
@@ -125,7 +148,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             componentConfig.DevConfig = devConfig;
             updated = true;
         }
-        else if (componentConfig.DevConfig.GetType().FullName != typeof(EmptyJsonConfig).FullName)
+        else if (!EmptyElementConfig.IsEmpty(componentConfig.DevConfig))
         {
             var assemblyInfo = assemblyQualifiedName.Split(',');
             var keysFound = devConfigStore.List.Keys.Where(aqn => aqn.Split(',')[0].Equals(assemblyInfo[0], StringComparison.InvariantCultureIgnoreCase)).ToList();
@@ -205,14 +228,14 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
             updated = true;
         }
-        else if (componentConfig.UserSettings.GetType().FullName != typeof(EmptyJsonConfig).FullName)
+        else if (!EmptyElementConfig.IsEmpty(componentConfig.UserSettings))
         {
             var errorMessage = $"Cannot load user settings without a schema. Type: {componentConfig.UserSettings.GetType().FullName}";
             if (logger != null)
             {
                 if (logger.IsEnabled(LogLevel.Error))
                 {
-                    logger.LogError("{message}", errorMessage);
+                    logger.LogError("{Message}", errorMessage);
                 }
             }
             else
@@ -232,7 +255,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <inheritdoc/>
     public IDictionary<string, string> GetDevConfigSchemaList()
     {
-        var devConfigSchemaList = new Dictionary<string, string>();
+        var devConfigSchemaList = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var item in this.DevConfigStore?.List ?? ImmutableDictionary<string, IJsonConfig>.Empty)
         {
@@ -246,7 +269,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public TConcreteType? GetModule<TConcreteType>()
         where TConcreteType : class, IModule
     {
-        var module = this.ServiceProvider.GetServices<IModule>().FirstOrDefault(m => typeof(TConcreteType).IsAssignableFrom(m.GetType()));
+        var module = this.ServiceProvider.GetServices<IModule>().FirstOrDefault(m => m is TConcreteType);
         return module is null ? null : (TConcreteType)module;
     }
 
@@ -254,7 +277,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     public TConcreteType? GetPlugin<TConcreteType>()
         where TConcreteType : class, IPlugin
     {
-        var plugin = this.ServiceProvider.GetServices<IPlugin>().FirstOrDefault(p => typeof(TConcreteType).IsAssignableFrom(p.GetType()));
+        var plugin = this.ServiceProvider.GetServices<IPlugin>().FirstOrDefault(p => p is TConcreteType);
         return plugin is null ? null : (TConcreteType)plugin;
     }
 
@@ -266,7 +289,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             return ImmutableDictionary<string, string>.Empty;
         }
 
-        return this.UserSettingsStore.List.ToDictionary(item => item.Key, item => item.Value.Schema);
+        return this.UserSettingsStore.List.ToDictionary(item => item.Key, item => item.Value.Schema, StringComparer.Ordinal);
     }
 
     /// <inheritdoc/>
@@ -300,26 +323,26 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         switch (notificationType)
         {
             case NotificationType.Error:
-                this.Logger.LogError("{message}", message);
+                this.Logger.LogError("{Message}", message);
                 break;
             case NotificationType.Info:
                 if (this.Logger.IsEnabled(LogLevel.Information))
                 {
-                    this.Logger.LogInformation("{message}", message);
+                    this.Logger.LogInformation("{Message}", message);
                 }
 
                 break;
             case NotificationType.Success:
                 if (this.Logger.IsEnabled(LogLevel.Information))
                 {
-                    this.Logger.LogInformation("{message}", message);
+                    this.Logger.LogInformation("{Message}", message);
                 }
 
                 break;
             case NotificationType.Warning:
                 if (this.Logger.IsEnabled(LogLevel.Warning))
                 {
-                    this.Logger.LogWarning("{message}", message);
+                    this.Logger.LogWarning("{Message}", message);
                 }
 
                 break;
@@ -344,7 +367,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 this.FailedModules.Add(module);
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when shutting down module '{name}': {message}", module.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when shutting down module '{Name}': {Message}", module.Name, e.Message);
                 }
             }
         }
@@ -359,6 +382,34 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
+    /// Gets a value indicating whether the load moment completed successfully for this application.
+    /// </summary>
+    public bool IsLoaded => this.loadTask?.IsCompletedSuccessfully == true;
+
+    /// <summary>
+    /// Runs the application's load moment: scans its elements from the container, parses the
+    /// module command line options, and walks every scanned module's
+    /// <see cref="ILoadableElement.LoadAsync"/>. Single-flight — the first caller creates the
+    /// load task and everyone else awaits it; a faulted task stays cached, so a failed load is
+    /// never retried.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel <b>waiting</b> for the load. The
+    /// shared load task itself is bound to the application's lifetime token, never to the first
+    /// caller's token — later callers share the load and must not observe its cancellation.</param>
+    /// <returns>A task that completes once the application's load step has run to completion.</returns>
+    public Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        // Single-flight: the first caller creates the task, everyone else awaits it. No bool race
+        // when InitAsync and LoadAsync overlap. The shared task carries the application's
+        // lifetime token, NOT the first caller's: the load outlives any one caller, and a later
+        // caller must not find its load cancelled by someone else's token.
+        lock (this.loadGate)
+        {
+            return this.loadTask ??= this.LoadCoreAsync(this.CancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Sets up the given module and enables it.
     /// </summary>
     /// <param name="module">The module to set up.</param>
@@ -369,15 +420,36 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Initializes the config file and list for application,
-    /// modules and plugins.
+    /// Initializes the legacy config stores (<c>dev-config.json</c> / <c>user-settings.json</c>)
+    /// for the application, modules and plugins. The stores need an
+    /// <see cref="IConfigStoreSerializer"/> (the <c>Xpleria.LightFrame.NewtonsoftJson</c> package).
+    /// Without one the stores are not used: start-up continues when no element declares a legacy
+    /// config, and fails naming the elements when one does.
     /// </summary>
     /// <returns>A task that completes once the configuration has been initialized.</returns>
+    /// <exception cref="InvalidOperationException">An element declares a legacy dev config or user
+    /// settings and no <see cref="IConfigStoreSerializer"/> is registered.</exception>
     protected async Task InitConfigAsync()
     {
-        if (Constants.ApplicationDevConfigFileName == Constants.ApplicationUserSettingsFileName)
+        if (string.Equals(this.Root.ApplicationDevConfigFileName, this.Root.ApplicationUserSettingsFileName, StringComparison.Ordinal))
         {
-            throw new ApplicationException($"Dev Config and User Settings file have the same names: {Constants.ApplicationDevConfigFileName}");
+            throw new InvalidOperationException($"Dev Config and User Settings file have the same names: {this.Root.ApplicationDevConfigFileName}");
+        }
+
+        if (this.ServiceProvider.GetService<IConfigStoreSerializer>() is null)
+        {
+            var declaring = this.GetLegacyConfigDeclarers();
+            if (declaring.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "These elements declare a legacy dev config or user settings (IElementConfig with a JsonConfig), "
+                    + $"but no {nameof(IConfigStoreSerializer)} is registered: {string.Join(", ", declaring)}. "
+                    + "Reference the Xpleria.LightFrame.NewtonsoftJson package and call services.AddLightFrameNewtonsoftJson(), "
+                    + "or move the settings to IComponentConfig (Xpleria.LightFrame.Configuration).");
+            }
+
+            this.Logger.LogTrace(" -- No legacy config store in use");
+            return;
         }
 
         await this.InitDevConfigAsync().ConfigureAwait(false);
@@ -385,10 +457,17 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
-    /// Initializes the command line options of the application.
+    /// Initializes the command line options of the application. Idempotent: the load moment and
+    /// <see cref="InitAsync"/> both call this, but the module option sets are parsed once.
     /// </summary>
     protected void InitCommandLineOptions()
     {
+        if (this.commandLineOptionsParsed)
+        {
+            return;
+        }
+
+        this.commandLineOptionsParsed = true;
         var args = Environment.GetCommandLineArgs();
         foreach (var module in this.ScannedModules)
         {
@@ -407,45 +486,8 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         Directory.CreateDirectory(this.ConfigFolderPath);
 
-        var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName);
-        if (!File.Exists(configFilePath))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
-            }
-
-            await using var stream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
-        }
-
-        var devConfigString = string.Empty;
-        await using (var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
-        using (var reader = new StreamReader(stream))
-        {
-            devConfigString = await reader.ReadToEndAsync().ConfigureAwait(false);
-        }
-
-        if (string.IsNullOrEmpty(devConfigString))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
-            }
-
-            this.DevConfigStore = new ConfigStore();
-        }
-        else
-        {
-            try
-            {
-                this.DevConfigStore = JsonConvert.DeserializeObject<ConfigStore>(devConfigString, JsonSettings.SerializerSettings) ?? new ConfigStore();
-            }
-            catch (JsonException)
-            {
-                BackupInvalidConfigFile(configFilePath);
-                this.DevConfigStore = new ConfigStore();
-            }
-        }
+        var configFilePath = Path.Combine(this.ConfigFolderPath, this.Root.ApplicationDevConfigFileName);
+        this.DevConfigStore = await this.ReadConfigStoreAsync(configFilePath).ConfigureAwait(false);
 
         var assemblyQualifiedName = this.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
@@ -453,21 +495,21 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, this.ElementConfig, this.DevConfig_ConfigUpdated);
         }
 
-        foreach (var module in this.ScannedModules)
+        foreach (var elementConfig in this.ScannedModules.Select(module => module.ElementConfig))
         {
-            assemblyQualifiedName = module.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, module.ElementConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, elementConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
-        foreach (var plugin in this.ScannedPlugins)
+        foreach (var elementConfig in this.ScannedPlugins.Select(plugin => plugin.ElementConfig))
         {
-            assemblyQualifiedName = plugin.ElementConfig.DevConfig.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.DevConfig.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, plugin.ElementConfig, this.DevConfig_ConfigUpdated);
+                ConfigureDevConfig(assemblyQualifiedName, this.DevConfigStore, elementConfig, this.DevConfig_ConfigUpdated);
             }
         }
 
@@ -485,45 +527,8 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         Directory.CreateDirectory(this.ConfigFolderPath);
 
-        var configFilePath = Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName);
-        if (!File.Exists(configFilePath))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} does not exist. Creating new file.", configFilePath);
-            }
-
-            await using var stream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
-        }
-
-        var userSettingsString = string.Empty;
-        await using (var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true))
-        using (var reader = new StreamReader(stream))
-        {
-            userSettingsString = await reader.ReadToEndAsync().ConfigureAwait(false);
-        }
-
-        if (string.IsNullOrEmpty(userSettingsString))
-        {
-            if (this.Logger.IsEnabled(LogLevel.Trace))
-            {
-                this.Logger.LogTrace("File: {fileName} is empty. Generating default config.", configFilePath);
-            }
-
-            this.UserSettingsStore = new ConfigStore();
-        }
-        else
-        {
-            try
-            {
-                this.UserSettingsStore = JsonConvert.DeserializeObject<ConfigStore>(userSettingsString, JsonSettings.SerializerSettings) ?? new ConfigStore();
-            }
-            catch (JsonException)
-            {
-                BackupInvalidConfigFile(configFilePath);
-                this.UserSettingsStore = new ConfigStore();
-            }
-        }
+        var configFilePath = Path.Combine(this.ConfigFolderPath, this.Root.ApplicationUserSettingsFileName);
+        this.UserSettingsStore = await this.ReadConfigStoreAsync(configFilePath).ConfigureAwait(false);
 
         var assemblyQualifiedName = this.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
         if (!string.IsNullOrEmpty(assemblyQualifiedName))
@@ -531,25 +536,82 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, this.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
         }
 
-        foreach (var module in this.ScannedModules)
+        foreach (var elementConfig in this.ScannedModules.Select(module => module.ElementConfig))
         {
-            assemblyQualifiedName = module.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, module.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, elementConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
-        foreach (var plugin in this.ScannedPlugins)
+        foreach (var elementConfig in this.ScannedPlugins.Select(plugin => plugin.ElementConfig))
         {
-            assemblyQualifiedName = plugin.ElementConfig.UserSettings.GetType().AssemblyQualifiedName;
+            assemblyQualifiedName = elementConfig.UserSettings.GetType().AssemblyQualifiedName;
             if (!string.IsNullOrEmpty(assemblyQualifiedName))
             {
-                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, plugin.ElementConfig, this.UserSettings_ConfigUpdated, this.Logger);
+                ConfigureUserSettings(assemblyQualifiedName, this.UserSettingsStore, elementConfig, this.UserSettings_ConfigUpdated, this.Logger);
             }
         }
 
         await this.UpdateConfigFileAsync(configFilePath, this.UserSettingsStore).ConfigureAwait(false);
+    }
+
+    private List<string> GetLegacyConfigDeclarers()
+    {
+        var elements = new List<IElement> { this };
+        elements.AddRange(this.ScannedModules);
+        elements.AddRange(this.ScannedPlugins);
+
+        return elements
+            .Where(element => !EmptyElementConfig.IsEmpty(element.ElementConfig?.DevConfig) || !EmptyElementConfig.IsEmpty(element.ElementConfig?.UserSettings))
+            .Select(element => element.Name)
+            .ToList();
+    }
+
+    private IConfigStoreSerializer GetConfigStoreSerializer() =>
+        this.ServiceProvider.GetService<IConfigStoreSerializer>()
+        ?? throw new InvalidOperationException($"The legacy config stores need an {nameof(IConfigStoreSerializer)}: reference Xpleria.LightFrame.NewtonsoftJson and call services.AddLightFrameNewtonsoftJson().");
+
+    private async Task<IConfigStore> ReadConfigStoreAsync(string configFilePath)
+    {
+        var serializer = this.GetConfigStoreSerializer();
+
+        if (!File.Exists(configFilePath))
+        {
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {FileName} does not exist. Creating new file.", configFilePath);
+            }
+
+            await using var creationStream = new FileStream(configFilePath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true).ConfigureAwait(false);
+        }
+
+        var configString = string.Empty;
+        var stream = new FileStream(configFilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, useAsync: true);
+        await using (stream.ConfigureAwait(false))
+        using (var reader = new StreamReader(stream))
+        {
+            configString = await reader.ReadToEndAsync(this.CancellationToken).ConfigureAwait(false);
+        }
+
+        if (string.IsNullOrEmpty(configString))
+        {
+            if (this.Logger.IsEnabled(LogLevel.Trace))
+            {
+                this.Logger.LogTrace("File: {FileName} is empty. Generating default config.", configFilePath);
+            }
+
+            return serializer.CreateEmpty();
+        }
+
+        if (serializer.TryDeserialize(configString, out var store))
+        {
+            return store;
+        }
+
+        BackupInvalidConfigFile(configFilePath);
+        return serializer.CreateEmpty();
     }
 
     /// <summary>
@@ -560,8 +622,19 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     /// <returns>A task that completes once the module has been initialized and enabled.</returns>
     protected virtual async Task InitModuleAsync(IModule module, CancellationToken cancellationToken = default)
     {
+        // The load moment's telemetry: one span and one duration sample per module. The
+        // instruments carry no dimensions (a module name is an unbounded dimension); the name
+        // goes on the span, where cardinality is the point.
+        using var activity = LightFrameDiagnostics.Hosting.StartActivity("module.load");
+        activity?.SetTag("lf.module.name", module.Name);
+        activity?.SetTag("lf.module.type", module.GetType().FullName);
+
+        var started = Stopwatch.GetTimestamp();
         await module.InitAsync(cancellationToken).ConfigureAwait(false);
         this.LoadedModules.Add(module);
+
+        LightFrameDiagnostics.ModuleLoadDuration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        LightFrameDiagnostics.ModulesLoaded.Add(1);
     }
 
     /// <summary>
@@ -598,7 +671,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 {
                     if (this.Logger.IsEnabled(LogLevel.Trace))
                     {
-                        this.Logger.LogTrace(" -- Initializing Module: {module}", module.Name);
+                        this.Logger.LogTrace(" -- Initializing Module: {Module}", module.Name);
                     }
 
                     await this.InitModuleAsync(module, cancellationToken).ConfigureAwait(false);
@@ -608,7 +681,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                     this.FailedModules.Add(module);
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        this.Logger.LogError(e, "{Message}", e.Message);
                     }
                 }
             }
@@ -617,7 +690,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 this.ConflictedModules.Add(module);
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(" xx Cannot load '{module}' due to conflicts", module.Name);
+                    this.Logger.LogError(" xx Cannot load '{Module}' due to conflicts", module.Name);
                 }
             }
         }
@@ -647,51 +720,54 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     {
         try
         {
-            await using var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+            // Serialize before truncating the file, so a failed serialization keeps the old content.
+            var content = this.GetConfigStoreSerializer().Serialize(configStore);
+            var stream = new FileStream(fileName, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true);
+            await using var streamDisposal = stream.ConfigureAwait(false);
             using var writer = new StreamWriter(stream);
             if (this.Logger.IsEnabled(LogLevel.Trace))
             {
-                this.Logger.LogTrace("Updating config in file: {fileName}", fileName);
+                this.Logger.LogTrace("Updating config in file: {FileName}", fileName);
             }
 
-            await writer.WriteLineAsync(JsonConvert.SerializeObject(configStore, Formatting.Indented, JsonSettings.SerializerSettings)).ConfigureAwait(false);
+            await writer.WriteLineAsync(content).ConfigureAwait(false);
         }
         catch (UnauthorizedAccessException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Unable to access file: {fileName}", fileName);
+                this.Logger.LogError(e, "Unable to access file: {FileName}", fileName);
             }
         }
         catch (ArgumentException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Argument exception for file path: {fileName}", fileName);
+                this.Logger.LogError(e, "Argument exception for file path: {FileName}", fileName);
             }
         }
         catch (PathTooLongException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Unable to access config file: {fileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
+                this.Logger.LogError(e, "Unable to access config file: {FileName}, path too long. Consider moving the base folder of the application closer to the drive.", fileName);
             }
         }
         catch (DirectoryNotFoundException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Directory not found for the file path: {fileName}. Please check if all folders in the path exist.", fileName);
+                this.Logger.LogError(e, "Directory not found for the file path: {FileName}. Please check if all folders in the path exist.", fileName);
             }
         }
         catch (NotSupportedException e)
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "Cannot access config file: {fileName}. NotSupportedException.", fileName);
+                this.Logger.LogError(e, "Cannot access config file: {FileName}. NotSupportedException.", fileName);
             }
         }
-        catch (JsonSerializationException e)
+        catch (ConfigStoreSerializationException e)
         {
             this.Logger.LogError(e, "Unable to serialize configuration. Possible module/plugin version mismatch.");
         }
@@ -704,7 +780,8 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         var extension = Path.GetExtension(configFilePath);
         var date = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
 
-        for (var iteration = 1; ; iteration++)
+        var iteration = 1;
+        while (true)
         {
             var backupFilePath = Path.Combine(directory, $"{fileName}.{date}.{iteration}{extension}");
             try
@@ -714,8 +791,43 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
             }
             catch (IOException) when (File.Exists(backupFilePath))
             {
+                iteration++;
             }
         }
+    }
+
+    /// <summary>
+    /// The body of the application's load moment: scan elements from the container, parse the
+    /// module command line options, then walk every scanned module's <see cref="ILoadableElement.LoadAsync"/>
+    /// (single-flight — modules that already loaded return immediately).
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <returns>A task that completes once the application's declarations are loaded.</returns>
+    private async Task LoadCoreAsync(CancellationToken cancellationToken)
+    {
+        this.EnsureScanned();
+        this.InitCommandLineOptions();
+
+        foreach (var module in this.ScannedModules)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await module.LoadAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Binds the application-wide service provider, exactly once, after the hosting spine's single
+    /// <c>Build()</c>. This replaces the <see langword="IServiceProvider"/> constructor parameter.
+    /// </summary>
+    /// <param name="serviceProvider">The application-wide service provider.</param>
+    internal void BindServiceProvider(IServiceProvider serviceProvider)
+    {
+        if (this.boundServiceProvider is not null && !ReferenceEquals(this.boundServiceProvider, serviceProvider))
+        {
+            throw new InvalidOperationException("The application service provider is already bound to a different provider.");
+        }
+
+        this.boundServiceProvider ??= serviceProvider;
     }
 
     private static bool ShouldShowHelp()
@@ -740,7 +852,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         foreach (var subscriber in (this.DevConfigStoreUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigStoreUpdatedEventArgs>>())
         {
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 try
                 {
@@ -750,15 +862,15 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 {
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        this.Logger.LogError(e, "{Message}", e.Message);
                     }
 
                     throw;
                 }
-            });
+            }, CancellationToken.None);
         }
 
-        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, Constants.ApplicationDevConfigFileName), this.DevConfigStore);
+        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, this.Root.ApplicationDevConfigFileName), this.DevConfigStore);
     }
 
     private void PrintHelp()
@@ -783,6 +895,33 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
     }
 
     /// <summary>
+    /// Resolves the scanned modules and plugins from the container, once. The load moment and
+    /// <see cref="InitAsync"/> share this so elements are never scanned (or listed) twice.
+    /// </summary>
+    private void EnsureScanned()
+    {
+        if (this.scanned)
+        {
+            return;
+        }
+
+        this.scanned = true;
+        this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
+        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
+        if (this.Logger.IsEnabled(LogLevel.Debug))
+        {
+            this.Logger.LogDebug(" -- Scanned modules: {Count} --", this.ScannedModules.Count);
+        }
+
+        this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
+        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
+        if (this.Logger.IsEnabled(LogLevel.Debug))
+        {
+            this.Logger.LogDebug(" -- Scanned plugins: {Count} --", this.ScannedPlugins.Count);
+        }
+    }
+
+    /// <summary>
     /// Runs the scan-for-modules / show-help guard shared by <see cref="InitAsync"/>.
     /// </summary>
     /// <returns><see langword="true"/> if this call should proceed to run the init pipeline; <see langword="false"/> if the application was already initialized.</returns>
@@ -798,22 +937,10 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         if (this.Logger.IsEnabled(LogLevel.Information))
         {
-            this.Logger.LogInformation("Application Instance: {instance}", this.Instance);
+            this.Logger.LogInformation("Application Instance: {Instance}", this.Instance);
         }
 
-        this.Logger.LogTrace(" ==== Scanning for Modules and Plugins ==== ");
-        ((List<IModule>)this.ScannedModules).AddRange(this.ServiceProvider.GetServices<IModule>());
-        if (this.Logger.IsEnabled(LogLevel.Debug))
-        {
-            this.Logger.LogDebug(" -- Scanned modules: {count} --", this.ScannedModules.Count);
-        }
-
-        this.Logger.LogTrace(" ==== Scanning Pluggins ==== ");
-        ((List<IPlugin>)this.ScannedPlugins).AddRange(this.ServiceProvider.GetServices<IPlugin>());
-        if (this.Logger.IsEnabled(LogLevel.Debug))
-        {
-            this.Logger.LogDebug(" -- Scanned plugins: {count} --", this.ScannedPlugins.Count);
-        }
+        this.EnsureScanned();
 
         return true;
     }
@@ -853,7 +980,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
         {
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "An exception occurred during the initialization of the application: {message}", e.Message);
+                this.Logger.LogError(e, "An exception occurred during the initialization of the application: {Message}", e.Message);
             }
 
             this.initializationTcs.TrySetException(e);
@@ -875,7 +1002,7 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
 
         foreach (var subscriber in (this.UserSettingsStoreUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigStoreUpdatedEventArgs>>())
         {
-            Task.Run(() =>
+            _ = Task.Run(() =>
             {
                 try
                 {
@@ -885,14 +1012,14 @@ public abstract class BaseApplication(IServiceProvider serviceProvider, IApplica
                 {
                     if (this.Logger.IsEnabled(LogLevel.Error))
                     {
-                        this.Logger.LogError(e, "{message}", e.Message);
+                        this.Logger.LogError(e, "{Message}", e.Message);
                     }
 
                     throw;
                 }
-            });
+            }, CancellationToken.None);
         }
 
-        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, Constants.ApplicationUserSettingsFileName), this.UserSettingsStore);
+        _ = this.UpdateConfigFileAsync(Path.Combine(this.ConfigFolderPath, this.Root.ApplicationUserSettingsFileName), this.UserSettingsStore);
     }
 }

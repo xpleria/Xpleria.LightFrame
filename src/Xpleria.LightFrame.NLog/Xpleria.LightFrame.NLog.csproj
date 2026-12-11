@@ -1,7 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<Version>0.1.0</Version>
 		<Description>The LightFrame extension for NLog Logging Framework.</Description>
 	</PropertyGroup>
 
@@ -16,7 +15,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="NLog.Extensions.Logging" Version="6.0.0" />
+		<PackageReference Include="NLog.Extensions.Logging" />
 	</ItemGroup>
 
 	<ItemGroup>

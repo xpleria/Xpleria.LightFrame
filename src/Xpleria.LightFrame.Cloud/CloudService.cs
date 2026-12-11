@@ -7,13 +7,12 @@
 namespace Xpleria.LightFrame.Cloud;
 
 using System;
-using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Xpleria.LightFrame.DependencyInjection;
 using Xpleria.LightFrame.Enums;
 using Xpleria.LightFrame.Logging;
-using Xpleria.LightFrame.Reflection;
 using Xpleria.LightFrame.Service;
+using Xpleria.LightFrame.ServiceHosting;
 using Xpleria.LightFrame.Web;
 
 /// <summary>
@@ -36,6 +35,19 @@ public static class CloudService
         where TCloudApplication : ICloudApplication => RunAsync<TService, TCloudApplication>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess).GetAwaiter().GetResult();
 
     /// <summary>
+    /// Starts the service.
+    /// </summary>
+    /// <param name="serviceInfo">The service information.</param>
+    /// <param name="configureServices">The action that configures the services.</param>
+    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
+    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
+    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
+    public static void Run(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
+    {
+        Run<GenericService<CloudApplication>, CloudApplication>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
+    }
+
+    /// <summary>
     /// Starts the cloud service asynchronously.
     /// </summary>
     /// <typeparam name="TService">The type of the service.</typeparam>
@@ -50,45 +62,38 @@ public static class CloudService
         where TService : class, IService<TCloudApplication>, new()
         where TCloudApplication : ICloudApplication
     {
-        var logger = LogFactory.GetLogger(typeof(CloudService).FullName!);
+        // Initialize bootstrap logging before callbacks; this also applies the configured provider hook.
+        _ = LogFactory.GetLogger(typeof(CloudService).FullName!);
 
-        AppDomain.CurrentDomain.AssemblyResolve += new ResolveEventHandler(AssemblyResolver.ComponentResolver);
-
-        var service = new TService();
-
-        if (singleInstanceProcess && Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName).Length > 1)
+        // Single-instance guard: a per-instance file lock in a machine-scoped directory (the
+        // instance name comes from the P1 resolution seam), not process-name counting.
+        var configuration = DefaultConfiguration.BuildConfiguration();
+        var paths = new LightFramePaths(configuration);
+        var applicationName = typeof(TService).Assembly.GetName().Name ?? "Xpleria.LightFrame.Cloud";
+        using (InstanceLock? instanceLock = singleInstanceProcess ? InstanceLock.TryAcquire(applicationName, paths.Instance) : null)
         {
-            logger.LogError("Instance already running! Cannot start Application");
-            logger.LogError("Press any key to exit...");
-            Console.ReadKey();
+            if (singleInstanceProcess && instanceLock is null)
+            {
+                return;
+            }
+
+            serviceInfo ??= ServiceInfo.Default();
+
+            var service = new TService();
+
+            await service.StartAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
+
+            await service.WaitForInitializationAsync().ConfigureAwait(false);
+
+            if (service.Application is null)
+            {
+                return;
+            }
+
+            await service.Application.WaitForShutdownAsync().ConfigureAwait(false);
         }
-
-        serviceInfo ??= ServiceInfo.Default();
-
-        await service.StartAsync(serviceInfo, hostingEnvironment, configureServices, onServiceProviderCreated).ConfigureAwait(false);
-
-        await service.WaitForInitializationAsync().ConfigureAwait(false);
-
-        if (service.Application is null)
-        {
-            return;
-        }
-
-        await service.Application.WaitForShutdownAsync().ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Starts the service.
-    /// </summary>
-    /// <param name="serviceInfo">The service information.</param>
-    /// <param name="configureServices">The action that configures the services.</param>
-    /// <param name="onServiceProviderCreated">The delegate to be called when the application service provider is created.</param>
-    /// <param name="hostingEnvironment">The hosting environment of the application.</param>
-    /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
-    public static void Run(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-    {
-        Run<GenericService<CloudApplication>, CloudApplication>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
-    }
 
     /// <summary>
     /// Starts the service.

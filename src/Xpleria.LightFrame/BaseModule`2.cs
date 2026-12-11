@@ -24,6 +24,16 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     where TComponent : IComponent
     where TPlugin : IPlugin
 {
+    // Single-flight load state. The load task is cached once and every caller awaits the same
+    // task; a faulted task stays cached, so a failed load aborts startup and is never retried
+    // (a retry could duplicate entries in LoadedPluginsList/LoadedComponentsList).
+#if NET9_0_OR_GREATER
+    private readonly Lock loadGate = new();
+#else
+    private readonly object loadGate = new();
+#endif
+    private Task? loadTask;
+
     /// <summary>
     /// Gets the list of plugins that weren't loaded due to conflicts.
     /// </summary>
@@ -59,7 +69,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
                     succeeded = false;
                     if (this.Logger.IsEnabled(LogLevel.Warning))
                     {
-                        this.Logger.LogWarning("Plugin {plugin} could not be successfully disabled.", plugin.Name);
+                        this.Logger.LogWarning("Plugin {Plugin} could not be successfully disabled.", plugin.Name);
                     }
                 }
             }
@@ -67,7 +77,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 throw;
@@ -78,7 +88,34 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     }
 
     /// <inheritdoc/>
-    public IList<TPlugin> GetLoadedPlugins() => [.. this.LoadedPluginsList.OfType<TPlugin>()];
+    public IList<TPlugin> GetLoadedPlugins() => [.. this.LoadedPluginsList];
+
+    /// <summary>
+    /// Gets a value indicating whether the load moment completed successfully for this module.
+    /// </summary>
+    public bool IsLoaded => this.loadTask?.IsCompletedSuccessfully == true;
+
+    /// <summary>
+    /// Runs the load step. Single-flight: the first caller creates the load task and everyone
+    /// else awaits it — no bool race when <see cref="InitAsync"/> and <see cref="LoadAsync"/>
+    /// overlap. A faulted task stays cached, so a failed load is never retried.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel <b>waiting</b> for the load. The
+    /// shared load task itself is bound to the application context's lifetime token, never to the
+    /// first caller's token — later callers share the load and must not observe its
+    /// cancellation.</param>
+    /// <returns>A task that completes once the module's load step has run to completion.</returns>
+    public Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        // Single-flight: the first caller creates the task, everyone else awaits it. No bool race
+        // when InitAsync and LoadAsync overlap. The shared task carries the application context's
+        // lifetime token, NOT the first caller's (same contract as BaseApplication.LoadAsync): the
+        // load outlives any one caller.
+        lock (this.loadGate)
+        {
+            return this.loadTask ??= this.LoadCoreAsync(this.ApplicationContext.CancellationToken);
+        }
+    }
 
     /// <inheritdoc/>
     public sealed override async Task InitAsync(CancellationToken cancellationToken = default)
@@ -89,12 +126,9 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             return;
         }
 
-        await this.OnBeforeInitAsync(cancellationToken).ConfigureAwait(false);
-
-        this.ConfigureModule();
-
-        this.LoadAllPlugins();
-        this.LoadAllComponents();
+        // Self-load: no-op when the hosting spine already ran the load moment (the single-flight
+        // task returns immediately), otherwise the load happens here exactly as before.
+        await this.LoadAsync(cancellationToken).ConfigureAwait(false);
 
         await this.OnStartHostAsync(cancellationToken).ConfigureAwait(false);
 
@@ -130,7 +164,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when disabling plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);
@@ -146,6 +180,24 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     /// <param name="plugin">A plugin of the module.</param>
     protected virtual void ConfigurePlugin(IServiceCollection services, TPlugin plugin)
     {
+    }
+
+    /// <summary>
+    /// The body of the load moment: <see cref="ConfigureModule"/>, then the
+    /// plugin and component loads with their conflict resolution. Called once — through the
+    /// single-flight <see cref="LoadAsync"/> — whether the load moment or
+    /// <see cref="InitAsync"/> got there first.
+    /// </summary>
+    /// <param name="cancellationToken">A token used to cancel the load.</param>
+    /// <returns>A task that completes once the module's declarations are loaded.</returns>
+    protected virtual async Task LoadCoreAsync(CancellationToken cancellationToken)
+    {
+        await this.OnBeforeInitAsync(cancellationToken).ConfigureAwait(false);
+
+        this.ConfigureModule();
+
+        this.LoadAllPlugins();
+        this.LoadAllComponents();
     }
 
     /// <summary>
@@ -175,7 +227,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when configuring service collection in plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when configuring service collection in plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);
@@ -194,7 +246,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Initialising Plugins of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Initialising Plugins of Module: {Name}", this.Name);
         }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
@@ -209,7 +261,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when initialising plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);
@@ -248,7 +300,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" ==== Loading Plugins for: {name} ==== ", this.Name);
+            this.Logger.LogTrace(" ==== Loading Plugins for: {Name} ==== ", this.Name);
         }
 
         ((List<TPlugin>)this.ScannedPluginsList).AddRange(this.ApplicationContext.ServiceProvider.GetServices<IPlugin>().OfType<TPlugin>());
@@ -266,7 +318,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
     {
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting up plugin: {name}", plugin.Name);
+            this.Logger.LogTrace(" -- Setting up plugin: {Name}", plugin.Name);
         }
 
         try
@@ -284,7 +336,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             this.FailedPluginsList.Add(plugin);
             if (this.Logger.IsEnabled(LogLevel.Error))
             {
-                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{name}': {message}", plugin.Name, e.Message);
+                this.Logger.LogError(e, "An exception occurred when setting up user interface of '{Name}': {Message}", plugin.Name, e.Message);
             }
 
             throw;
@@ -303,7 +355,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
 
         if (this.Logger.IsEnabled(LogLevel.Trace))
         {
-            this.Logger.LogTrace(" -- Setting service provider Plugins of Module: {name}", this.Name);
+            this.Logger.LogTrace(" -- Setting service provider Plugins of Module: {Name}", this.Name);
         }
 
         foreach (var plugin in this.LoadedPluginsList.ToList())
@@ -316,7 +368,7 @@ public abstract class BaseModule<TComponent, TPlugin>(string moduleName, IServic
             {
                 if (this.Logger.IsEnabled(LogLevel.Error))
                 {
-                    this.Logger.LogError(e, "An exception occurred when setting the service provider of plugin '{name}': {message}", plugin.Name, e.Message);
+                    this.Logger.LogError(e, "An exception occurred when setting the service provider of plugin '{Name}': {Message}", plugin.Name, e.Message);
                 }
 
                 this.LoadedPluginsList.Remove(plugin);

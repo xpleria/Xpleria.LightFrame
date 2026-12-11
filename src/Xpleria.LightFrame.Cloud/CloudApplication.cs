@@ -21,10 +21,9 @@ using Xpleria.LightFrame.Web;
 /// Initializes a new instance of the <see cref="CloudApplication"/> class
 /// and loads all the modules.
 /// </remarks>
-/// <param name="serviceProvider">The application-wide service provider.</param>
 /// <param name="applicationStartupConfig">The startup configuration of the application.</param>
 /// <param name="logger">The logging service.</param>
-public class CloudApplication(IServiceProvider serviceProvider, IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(serviceProvider, applicationStartupConfig, logger), ICloudApplication
+public class CloudApplication(IApplicationStartupConfig applicationStartupConfig, ILogger<CloudApplication> logger) : BaseApplication(applicationStartupConfig, logger), ICloudApplication
 {
     /// <inheritdoc/>
     public override Task NotifyAsync(string message, NotificationType notificationType) => Task.CompletedTask;
@@ -64,16 +63,16 @@ public class CloudApplication(IServiceProvider serviceProvider, IApplicationStar
     {
         if (module is ISelfHostModule)
         {
-            this.Logger.LogError("Cannot load module: {module}. Self-Host modules can not be loaded in a cloud application.", module.Name);
+            this.Logger.LogError("Cannot load module: {Module}. Self-Host modules can not be loaded in a cloud application.", module.Name);
             return true;
         }
 
-        if (module is ICloudModule cloudModule)
+        if (module is ICloudModule)
         {
             var loadedCloudModule = this.LoadedModules.FirstOrDefault(m => m is ICloudModule);
             if (loadedCloudModule != null)
             {
-                this.Logger.LogError("Cannot load module: {module}. Only one cloud module can be loaded per application. Already loaded: {loadedModule}", module.Name, loadedCloudModule.Name);
+                this.Logger.LogError("Cannot load module: {Module}. Only one cloud module can be loaded per application. Already loaded: {LoadedModule}", module.Name, loadedCloudModule.Name);
                 return true;
             }
         }

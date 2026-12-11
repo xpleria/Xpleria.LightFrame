@@ -1,0 +1,13 @@
+[
+  "Xpleria.Probe.AppSettings, Xpleria.Probe",
+  {
+    "theme": "dark",
+    "refreshIntervalSeconds": 30,
+    "units": "Metric",
+    "windowPosition": {
+      "x": 10,
+      "y": 20
+    },
+    "lastChangedUtc": "2026-12-04T10:00:00Z"
+  }
+]

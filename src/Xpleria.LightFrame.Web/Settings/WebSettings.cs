@@ -22,13 +22,15 @@ using Xpleria.LightFrame.Web.SignalR;
 /// </summary>
 public class WebSettings : IWebSettings
 {
+    private string webRootNamespace = string.Empty;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="WebSettings"/> class.
     /// </summary>
     public WebSettings()
     {
         this.WebRootAssembly = this.GetType().Assembly;
-        this.WebRootNamespace = this.GetType().Namespace ?? string.Empty;
+        this.webRootNamespace = this.GetType().Namespace ?? string.Empty;
     }
 
     /// <summary>
@@ -39,7 +41,7 @@ public class WebSettings : IWebSettings
     public WebSettings(Assembly webRootAssembly, string webRootNamespace)
     {
         this.WebRootAssembly = webRootAssembly;
-        this.WebRootNamespace = webRootNamespace;
+        this.webRootNamespace = webRootNamespace;
     }
 
     /// <inheritdoc/>
@@ -58,7 +60,13 @@ public class WebSettings : IWebSettings
     /// Gets or sets the namespace of the WebRoot folder of the component. The default value is
     /// the namespace of the component class appended by ".WebRoot".
     /// </summary>
-    public virtual string WebRootNamespace { get; set; }
+#pragma warning disable S2292 // The backing field allows constructor initialization without virtual setter dispatch.
+    public virtual string WebRootNamespace
+    {
+        get => this.webRootNamespace;
+        set => this.webRootNamespace = value;
+    }
+#pragma warning restore S2292
 
     /// <summary>
     /// Gets the list of MVC Route Mappings.
@@ -81,14 +89,15 @@ public class WebSettings : IWebSettings
         where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref())));
 
     /// <inheritdoc/>
+    public void AddSignalRMapping<THub>(string relativePath, Action<HttpConnectionDispatcherOptions> configureOptions)
+        where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref()), configureOptions));
+
+    /// <inheritdoc/>
     public void ClearMvcRouteMappings() => this.MvcRouteMappingList.Clear();
 
     /// <inheritdoc/>
     public void ClearSignalRMappings() => this.SignalRMappingsList.Clear();
 
-    /// <inheritdoc/>
-    public void AddSignalRMapping<THub>(string relativePath, Action<HttpConnectionDispatcherOptions> configureOptions)
-        where THub : Hub => this.SignalRMappingsList.Add(new SignalRMapping<THub>(relativePath.GetAbsolutePath(this.GetBaseHref()), configureOptions));
 
     /// <inheritdoc/>
     public virtual string GetBaseHref() => this.WebPath;

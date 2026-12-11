@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<Description>Compatibility package for LightFrame's legacy Newtonsoft.Json configuration model (JsonConfig, ComponentConfig&lt;TDevConfig,TUserSettings&gt;, ConfigStore and the dev-config/user-settings store files). New code should use IComponentConfig from Xpleria.LightFrame.Configuration instead.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Newtonsoft.Json" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
+	</ItemGroup>
+
+</Project>

@@ -50,7 +50,8 @@ public class SignalRMapping<THub> : ISignalRMapping
     protected Action<HttpConnectionDispatcherOptions>? ConfigureOptions { get; set; }
 
     /// <inheritdoc/>
-    public void Map(IEndpointRouteBuilder endpoints)
+    /// <returns>The mapped hub endpoint's convention builder (for owner metadata tagging).</returns>
+    public IEndpointConventionBuilder? Map(IEndpointRouteBuilder endpoints)
     {
         if (endpoints is null)
         {
@@ -59,11 +60,11 @@ public class SignalRMapping<THub> : ISignalRMapping
 
         if (this.ConfigureOptions != null)
         {
-            endpoints.MapHub<THub>(this.Path, this.ConfigureOptions);
+            return endpoints.MapHub<THub>(this.Path, this.ConfigureOptions);
         }
         else
         {
-            endpoints.MapHub<THub>(this.Path);
+            return endpoints.MapHub<THub>(this.Path);
         }
     }
 }

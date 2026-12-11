@@ -302,14 +302,14 @@ and point consumers to `AddWindowsService()`.
 
 ## 5.4 Verification checklist
 
-- [ ] Console + Windows-service + systemd kinds all run off one generic-host path.
-- [ ] Ctrl+C / OS-signal / service-stop triggers graceful `ShutdownAsync` and host stop.
+- [x] Console + Windows-service + systemd kinds all run off one generic-host path. *(2026-12-04: `tools/service-smoke` ran under systemd and the Windows SCM. Start, graceful stop and exit 0 passed on both. Before `e7ed676` neither started: systemd timed out, and Windows failed with error 1053.)*
+- [ ] Ctrl+C / OS-signal / service-stop triggers graceful `ShutdownAsync` and host stop. *(2026-12-04: service-stop is verified on both managers: `systemctl stop` sends SIGTERM, then `sc stop`. Both ran `OnShutdownAsync` to the end. An interactive Ctrl+C is not exercised yet.)*
 - [ ] A second process instance is rejected atomically by the per-instance file lock; a *different*
       `-i/--instance` is allowed to start.
 - [ ] The app's init gate uses `IHostedService.StartAsync`; the host does not report ready before
       `InitAsync` completes; a module that needs the server first is covered by a deadlock test.
 - [ ] Web-server ownership decided (5.2.1): host-owned `GenericWebHostService` vs module-owned; the
       deadlock test asserts *that* model's readiness semantics (they are not interchangeable).
-- [ ] `AddWindowsService` / `AddSystemd` packages build for net8.0;net10.0.
+- [x] `AddWindowsService` / `AddSystemd` packages build for net8.0;net10.0. *(Both are called in `GenericService<T>.ConfigureHost` since `e7ed676`, and the solution builds for both TFMs.)*
 - [ ] Topshelf packages `[Obsolete]` warn with a migration pointer.
 - [ ] `_ = await host.RunAsync()` and graceful `StopAsync` verified with health checks (Level 7).

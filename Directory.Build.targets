@@ -1,0 +1,42 @@
+<Project>
+
+	<!--
+	The new analyzer set (Meziantou / Roslynator / Sonar, replacing the unmaintained StyleCop
+	beta) reported ~556 pre-existing findings at the Phase 0 baseline. Fixing them would be a
+	behavior-changing refactor; Release treats warnings as errors by default.
+
+	S1133 remains demoted because obsolete public APIs stay available until a breaking release.
+	Keep these warnings visible. Remove the exemption when those APIs are retired. A scan with
+	`NoWarn` cleared found no findings for MA0009, MA0134, S1699, S3881, or S6444, so those
+	entries were removed to keep the Release gate enforcing them. S2139's hosting sites were
+	converted to contextual LightFrameHostStartException wrappers in Phase 6 and the exemption
+	was removed.
+
+	The suppression-cleared Release scan after group77 reported no analyzer diagnostics for the then-configured
+project-wide
+	NoWarn IDs, so the custom NoWarn list has been removed. Keep analyzer rules enabled; use only
+	narrow source pragmas with specific rationale where needed.
+	MA0026 and S1135 TODO markers were replaced by tracked open-item references; keep both rules enabled.
+	S1075 is locally suppressed only at the two intentional loopback self-host defaults; both are
+	overrideable through the existing ISelfHostSettings.Url and configuration hooks. Keep S1075
+	enabled for any other URI/path literals.
+	Earlier S1133 deprecations (the Constants shim and scanner fallback) were retired in Phase 2. The
+	remaining four S1133 sites are explicit next-major deprecations listed in
+	agent-docs/Warning-Cleanup-OpenItems.md; keep them visible until those APIs are retired.
+
+	These live in .targets, not .props: the csc task reads NoWarn as a property, and the
+	item-to-property conversion that feeds it happens after props are evaluated.
+	-->
+	<PropertyGroup>
+	<WarningsNotAsErrors>$(WarningsNotAsErrors);S1133</WarningsNotAsErrors>
+	</PropertyGroup>
+
+	<!-- Shared NuGet README metadata for shipping libraries. -->
+	<PropertyGroup Condition="'$(IsPackable)' == 'true'">
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(IsPackable)' == 'true'">
+		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="README.md" />
+	</ItemGroup>
+
+</Project>

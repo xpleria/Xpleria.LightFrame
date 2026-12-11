@@ -1,0 +1,142 @@
+<Project>
+
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+
+		<!--
+			CentralPackageTransitivePinningEnabled is deliberately NOT set.
+
+			With it on, CPM demands a central version for EVERY transitive dependency, including
+			the .NET Framework ones the examples drag in through Topshelf (Newtonsoft.Json 3.5.8,
+			TopShelf 2.1.0.85, log4net 1.2.10). Restore then fails with NU1107 version conflicts.
+			Leaving it off lets NuGet resolve those transitives normally.
+
+			The transitive-pinning benefit is not needed here: every DIRECT reference in src/ and
+		test/ has an explicit PackageVersion, which is what CPM actually enforces.
+		-->
+	</PropertyGroup>
+
+	<!--
+		Microsoft.Extensions.* MUST be versioned per TFM: one flat version cannot serve both
+		net8.0 and net10.0. The old build/common.props switch (MicrosoftFrameworkPkgVer) mapped
+		net9.0 AND net10.0 to 8.0.0, so every net10 build resolved 8.0.x packages. These
+		conditional groups replace it with one version per TFM.
+
+		Per-package net8 patch numbers differ; most Microsoft.Extensions.* stop at 8.0.0/8.0.1.
+	-->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+		<PackageVersion Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="8.0.0" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="8.0.0" />
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="8.0.2" />
+		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="8.0.0" />
+		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.34" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+		<PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
+		<PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.15" />
+	</ItemGroup>
+
+	<!-- TFM-independent dependencies. -->
+	<ItemGroup>
+		<!-- 6.1.0, NOT 7.0.0: Scrutor 7.0.0's nuspec floors Microsoft.Extensions.DependencyInjection
+		     .Abstractions and Microsoft.Extensions.DependencyModel at 10.0.0 for every TFM, which
+		     poisons every net8 consumer (one 10.0.0.0 assembly next to the 8.0.30 shared
+		     frameworks; JIT binds for 8.0.0.0 references fail and surface as bogus
+		     MissingMethodException — found by the P4 example-app smoke run). 6.1.0 floors
+		     8.0.1/8.0.2 and has the exact semantics the scanner relies on (GetLoadableTypes
+		     per-type isolation, AddClasses(publicOnly:), IsBasedOn -> IsAssignableFrom), so one
+		     net8.0 package serves both TFMs. Convention-based registration for
+		     module/plugin/component discovery; it populates the registrations, the per-module
+		     provider stays LightFrame's. -->
+		<PackageVersion Include="Scrutor" Version="6.1.0" />
+		<!-- net8.0 only. Serilog.Settings.Configuration 10.x brings Microsoft.Extensions.DependencyModel
+		     10.0.0, which brings System.Text.Json 10.0.0 as a PACKAGE on net8 (net10 uses the shared
+		     framework copy). CVE-2026-128145 / GHSA-jhxf-6qff-p2jg (DoS, high) covers STJ
+		     10.0.0-10.0.15; 10.0.16 is patched. Referenced directly, net8-conditioned, by the projects
+		     whose graph carries it, so restore audit (NU1903) passes and consumers get the patched
+		     version. Remove when net8 is dropped (D4) or when the parent floors >= 10.0.16. -->
+		<PackageVersion Include="System.Text.Json" Version="10.0.16" />
+		<PackageVersion Include="JsonSchema.Net" Version="9.7.1" />
+		<PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+		<PackageVersion Include="Mono.Options" Version="6.12.0.148" />
+		<PackageVersion Include="Topshelf" Version="4.3.0" />
+		<PackageVersion Include="NLog.Extensions.Logging" Version="6.3.0" />
+		<!--
+			Serilog (Phase 6, Level 4): the Xpleria.LightFrame.Logging.Serilog extension package.
+			Serilog.Extensions.Hosting 10.0.0 is the version named by docs/upgrade/04-Logging.md.
+			Serilog has no net8/net10 split here — one version serves both TFMs.
+		-->
+		<PackageVersion Include="Serilog" Version="4.4.2" />
+		<PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
+		<PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.1" />
+		<PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
+		<!--
+			Observability (Phase 6, Level 7): the Xpleria.LightFrame.Observability extension
+			package. All six OpenTelemetry packages stay on 1.20.1. Their applicable net8.0
+			dependency groups keep Microsoft.Extensions.* floors at 8.0.0/8.0.2; net10.0 groups
+			use 10.0.0. One version serves both TFMs without changing this repo's net8.0 pins.
+			HELD at 1.20.1 (checked 2026-12-04): 1.21.0 ships no net8.0 dependency group, so a
+			net8 consumer falls back to netstandard2.0, whose Microsoft.Extensions.* floors are
+			11.0.0 - the same net8 poisoning that keeps Scrutor on 6.1.0. Revisit when net8 is
+			dropped.
+		-->
+		<PackageVersion Include="OpenTelemetry" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.1" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
+	</ItemGroup>
+
+	<!--
+		Packaging (Phase 7). GitVersion.MsBuild computes the version from git at build time;
+		Microsoft.SourceLink.Bitbucket.Git embeds the source mapping for bitbucket.org, which is
+		this repository's host. Both are TFM-independent: they are build-time packages targeting
+		netstandard2.0, so one version serves the net8.0 and net10.0 legs.
+	-->
+	<ItemGroup>
+		<PackageVersion Include="GitVersion.MsBuild" Version="6.8.2" />
+		<PackageVersion Include="Microsoft.SourceLink.Bitbucket.Git" Version="10.0.404" />
+	</ItemGroup>
+
+	<!-- Analyzers. PrivateAssets is applied where they are referenced. -->
+	<ItemGroup>
+		<PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.404" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
+		<PackageVersion Include="Meziantou.Analyzer" Version="3.0.344" />
+		<PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
+		<PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
+	</ItemGroup>
+
+	<!-- Test-only packages. -->
+	<ItemGroup>
+		<PackageVersion Include="xunit.v3" Version="4.0.3" />
+		<!--
+			Coverage under Microsoft.Testing.Platform. The old coverlet.* packages are VSTest
+			collectors and are not used here; the MTP code-coverage extension is the supported
+			path and is what the dotnet test coverage switch drives.
+		-->
+		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+	</ItemGroup>
+
+</Project>

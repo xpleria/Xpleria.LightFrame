@@ -9,7 +9,6 @@ namespace Xpleria.LightFrame.Web;
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -88,7 +87,7 @@ public static class Browser
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        if (OperatingSystem.IsWindows())
         {
             try
             {
@@ -100,13 +99,13 @@ public static class Browser
                 throw;
             }
         }
-        else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+        else if (OperatingSystem.IsLinux())
         {
-            Process.Start("xdg-open", url.ToString());
+            Process.Start("/usr/bin/xdg-open", url.ToString());
         }
-        else if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        else if (OperatingSystem.IsMacOS())
         {
-            Process.Start("open", url.ToString());
+            Process.Start("/usr/bin/open", url.ToString());
         }
     }
 

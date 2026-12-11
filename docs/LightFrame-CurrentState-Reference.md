@@ -1,5 +1,13 @@
 # Xpleria.LightFrame — Current State Technical Reference
 
+> **Historical baseline (status checked 2026-12-04).** This reference describes the source as it was
+> **before** the modernization branch. Later commits only touched its wording. Several sections no
+> longer match the code. Examples: SignalR uses System.Text.Json, not `AddNewtonsoftJsonProtocol`
+> (§5.9). The legacy config types in §6.2–§6.7 moved to the `Xpleria.LightFrame.NewtonsoftJson`
+> package. `BaseElement`'s default config is `EmptyElementConfig` (§2.1). Applications shut down
+> their modules (§2). For the current state, read the source, `README.md`, `docs/upgrade/` and
+> `docs/consumers/`.
+
 Ground-truth extraction from the source at `D:\Desk\Workspace\CS\Libs\Xpleria.LightFrame`.
 All facts below are quoted from the code, not inferred. Each finding cites its source file.
 Namespaces: `Xpleria.LightFrame`, `Xpleria.LightFrame.Abstractions`, `Xpleria.LightFrame.Config`,
@@ -205,7 +213,7 @@ IDictionary<string, IJsonConfig> List { get; }
 
 ### 2.1 `BaseElement : IElement` — `BaseElement.cs`
 
-- Ctor: `protected BaseElement(string name, ComponentType componentType)` — throws `ArgumentException` ("Element name cannot be null or empty.") if name blank; sets `Name` and `ComponentType`.
+- Ctor: `protected BaseElement(string name, ComponentType componentType)` — throws `ArgumentException` ("Element name cannot be null or empty.") if name blank; initializes the base `Name` backing state without virtual setter dispatch and sets `ComponentType`.
 - Properties:
   ```csharp
   public ComponentType ComponentType { get; }                       // get-only, set in ctor
@@ -278,7 +286,7 @@ IDictionary<string, IJsonConfig> List { get; }
   protected virtual async Task InitComponentsAsync(CancellationToken cancellationToken = default);
   protected virtual IEnumerable<TComponent> IsComponentConflicted(TComponent component) => [];
   protected void LoadAllComponents();      // + Range from ServiceProvider.GetServices<IComponent>().OfType<TComponent>(), then SetUpComponent each
-  protected void SetUpComponent(TComponent component);   // adds to LoadedComponentsList (TODO comment re aliases); on error add to Failed + throw
+  protected void SetUpComponent(TComponent component);   // adds to LoadedComponentsList (alias-conflict follow-up is tracked in `agent-docs/Warning-Cleanup-OpenItems.md` §1); on error add to Failed + throw
   protected virtual void SetComponentServiceProviders(); // throws InvalidOperationException if ServiceProvider null; per component SetServiceProvider
   ```
 - Note: `LoadAllComponents` pulls component registrations from `this.ApplicationContext.ServiceProvider.GetServices<IComponent>().OfType<TComponent>()`.
@@ -369,7 +377,7 @@ IDictionary<string, IJsonConfig> List { get; }
   public virtual void ConfigureServices(IServiceCollection services) { }
   public async Task<bool> DisableAsync(CancellationToken = default);   // OnDisableAsync -> IsEnabled=false
   public async Task<bool> EnableAsync(CancellationToken = default);    // OnEnableAsync -> IsEnabled=true
-  public void SetServiceProvider(IServiceProvider moduleServiceProvider);
+  public void SetServiceProvider(IServiceProvider serviceProvider);
       // throws InvalidOperationException "Module service provider has already been set." if already set
   public sealed override Task InitAsync(...) => base.InitAsync(...);
   protected override void OnAlreadyInitialized();  // logs "Plugin has already been initialized: {name}"
@@ -458,7 +466,7 @@ IDictionary<string, IJsonConfig> List { get; }
   ```
 - Protected async helpers:
   ```csharp
-  protected async Task InitConfigAsync();          // throws ApplicationException if Dev==UserSettings filename
+  protected async Task InitConfigAsync();          // throws InvalidOperationException if Dev==UserSettings filename
   protected void InitCommandLineOptions();
   protected async Task InitDevConfigAsync();       // creates folder/file, reads/deserializes ConfigStore, ConfigureDevConfig for self+modules+plugins, UpdateConfigFileAsync
   protected async Task InitUserSettingsAsync();    // mirror of InitDev for user settings
@@ -563,9 +571,9 @@ Scan order:
 
 ### 3.6 Binder / constants initialization
 
-- `Constants.Initialize(ConstantsInitializer.CreateFromArgs(...))` is called at the top of each ServiceFactory entry point (see §3.4). `ServiceFactory.Run<TApplication,TApplicationDevConfig>/RunAsync` delegate to the `TService` overload with `GenericService<TApplication>`.
-- `ServiceFactory.Run<TService>` (`ServiceFactory.cs`) wires `services.AddSingleton<IOptionsProvider, BaseApplicationOptions>()` in a local `ConfigureServices`.
-- `Topshelf.ServiceFactory.Run<TService>` wires `services.AddSingleton<IOptionsProvider, TopshelfOptions>()`.
+- `ServiceFactory.RunApplication<TApplication>` / `RunApplicationAsync<TApplication>` delegate to the generic service overloads with `GenericService<TApplication>`. The generic service initializes the application configuration through `DefaultConfiguration.BuildConfiguration()`.
+- `ServiceFactory.Run<TService>` delegates to `TService.StartAsync(...)`; `GenericService<TApplication>.ConfigureBaseServices` registers `BaseApplicationOptions` through `DefaultConfiguration.AddConsoleHelp`.
+- `Topshelf.ServiceFactory.Run<TService>` wires `services.AddSingleton<IOptionsProvider, TopshelfOptions>()`. `RunApplication<TApplication>` / `RunApplicationAsync<TApplication>` delegate to the `TService` overload with `GenericService<TApplication>`.
 
 ---
 
@@ -601,16 +609,16 @@ public static async Task RunAsync<TService>(IServiceInfo? serviceInfo = null,
 8. try: `var started = await service.StartAsync(serviceInfo, hostingEnvironment, ConfigureServices, onServiceProviderCreated);` if !started return; `await service.WaitForInitializationAsync();` `await lifecycle.WaitForStopAsync(service);`
 9. finally: `signals.Unregister();`
 
-Additional convenience overloads:
+Additional application-specific entry points:
 ```csharp
-public static void Run<TApplication, TApplicationDevConfig>(...IServiceInfo? ..., HostingEnvironmentType = Production, bool singleInstanceProcess = true)
+public static void RunApplication<TApplication>(...IServiceInfo? ..., HostingEnvironmentType = Production, bool singleInstanceProcess = true)
     where TApplication : BaseApplication, new()
     => Run<GenericService<TApplication>>(...);
-public static Task RunAsync<TApplication, TApplicationDevConfig>(...) => RunAsync<GenericService<TApplication>>(...);
+public static Task RunApplicationAsync<TApplication>(...) => RunAsync<GenericService<TApplication>>(...);
 public static void RunConsoleApplication(...) => Run<ApplicationService>(...);
 public static Task RunConsoleApplicationAsync(...) => RunAsync<ApplicationService>(...);
 ```
-Note: the `<TApplication, TApplicationDevConfig>` overload's `TApplicationDevConfig` type parameter is declared but unused in the body — the service is always `GenericService<TApplication>`.
+The former `TApplicationDevConfig` type parameter was unused. These uniquely named methods avoid colliding with `Run<TService>` / `RunAsync<TService>` while retaining the application-specific `GenericService<TApplication>` convenience. The two-type-parameter signatures were renamed before a stable release; source callers should use `RunApplication<TApplication>` / `RunApplicationAsync<TApplication>`. No package has been published.
 
 ### 4.2 `ServiceStartupCoordinator` (single-instance) — `ServiceHosting/ServiceStartupCoordinator.cs`
 
@@ -671,7 +679,7 @@ Fields: `initializationTcs` (`RunContinuationsAsynchronously`), `serviceProvider
   public TApplication? Application { get; set; }
   public IServiceInfo? ServiceInfo { get; protected set; }
   protected ILogger Logger { get; }
-  public virtual async Task<bool> StartAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironment,
+  public virtual async Task<bool> StartAsync(IServiceInfo serviceInfo, HostingEnvironmentType hostingEnvironmentType,
       Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null,
       CancellationToken cancellationToken = default);
   public virtual async Task<bool> StopAsync(CancellationToken cancellationToken = default);
@@ -803,8 +811,8 @@ public static void AddFrameworkHubs(this IEndpointRouteBuilder endpoints, string
 ### 5.8 Web settings types
 
 **`WebSettings : IWebSettings`** — `Web/Settings/WebSettings.cs`:
-- ctor `()` sets `WebRootAssembly = this.GetType().Assembly`, `WebRootNamespace = this.GetType().Namespace ?? ""`; ctor `(Assembly webRootAssembly, string webRootNamespace)`.
-- props: `bool ConfigureSpaIndex {get;set;} = true; ICorsPolicy? CorsPolicy {get;set;} string WebPath {get;set;} = ""; Assembly WebRootAssembly {get;set;} virtual string WebRootNamespace {get;set;}`.
+- ctor `()` sets `WebRootAssembly = this.GetType().Assembly` and initializes the base `WebRootNamespace` backing state from `this.GetType().Namespace ?? ""` without virtual setter dispatch; ctor `(Assembly webRootAssembly, string webRootNamespace)` stores the assembly and initializes the backing state from the supplied namespace the same way.
+- props: `bool ConfigureSpaIndex {get;set;} = true; ICorsPolicy? CorsPolicy {get;set;} string WebPath {get;set;} = ""; Assembly WebRootAssembly {get;set;} virtual string WebRootNamespace {get;set;}`; the virtual property remains available to subclasses and later callers.
 - protected lists `MvcRouteMappingList` / `SignalRMappingsList`.
 - methods: `AddMvcRouteMapping(string routeName, string controller, string action, string routePattern)` (prepends `GetBaseHref()` via `GetAbsolutePath`); `AddSignalRMapping<THub>(string relativePath)` and `(string relativePath, Action<HttpConnectionDispatcherOptions>)`; `ClearMvcRouteMappings()`; `ClearSignalRMappings()`; `virtual string GetBaseHref() => this.WebPath;` `IList<IMvcRouteMapping> GetMvcRouteMappings()`; `IList<ISignalRMapping> GetSignalRMappings()`.
 
@@ -836,10 +844,10 @@ public static void AddLogging(IServiceCollection services) => DefaultConfigurati
 ### 5.10 SelfHost — `src/Xpleria.LightFrame.SelfHost/`
 
 **`SelfHostApplication : Web.WebApplication, ISelfHostApplication`** — `SelfHostApplication.cs`:
-- ctor `(IServiceProvider, IApplicationStartupConfig, ILogger<SelfHostApplication>)`; sets `SelfHostSettings = new SelfHostSettings(new Uri("http://127.0.0.1:7230"))`; `ConfigureSettings(this.SelfHostSettings)`.
+- ctor `(IApplicationStartupConfig, ILogger<SelfHostApplication>)`; the `SelfHostSettings` auto-property initializes to `new SelfHostSettings(new Uri("http://127.0.0.1:7230"))`; the constructor does not dispatch to virtual setters or invoke `ConfigureSettings`.
 - props: `public virtual IWebSettings? WebSettings {get; protected set;}`, `public virtual ISelfHostSettings? SelfHostSettings {get; protected set;}`.
-- `public void ConfigureApp(IApplicationBuilder app)` — throws if WebSettings/SelfHostSettings null; UseStaticFiles (Embedded, own assembly + WebRootNamespace, baseHref); UseRouting; UseEndpoints: map SignalR + MVC mappings, `MapFallback(ReturnIndexFile(...))`, and if `Url != null && EnableFrameworkHubs` → `endpoints.AddFrameworkHubs(GetBaseHref())` and if `LaunchBrowser` → `Browser.Launch(Url, CancellationToken, BrowserTitle)`; finally `this.Configure(app)`.
-- hooks `protected virtual void Configure(IApplicationBuilder app)` and `protected virtual void ConfigureSettings(ISelfHostSettings selfHostSettings)`.
+- `public void ConfigureApp(Microsoft.AspNetCore.Builder.WebApplication app)` — if settings are non-null, invokes `ConfigureSettings(SelfHostSettings)` once at entry, after derived construction and before pipeline setup; then throws if WebSettings/SelfHostSettings are null. Configures embedded static files (own assembly + WebRootNamespace, at `GetBaseHref()`), calls `UseRouting`, maps SignalR and MVC mappings, maps the fallback to `ReturnIndexFile(...)`, and when `Url != null && EnableFrameworkHubs` calls `app.AddFrameworkHubs(GetBaseHref())`; if `LaunchBrowser`, calls `Browser.Launch(Url, CancellationToken, BrowserTitle)`; finally `this.Configure(app)`.
+- hooks `protected virtual void Configure(IApplicationBuilder app)` and `protected virtual void ConfigureSettings(ISelfHostSettings selfHostSettings)`; the settings hook runs once from `ConfigureApp`, after derived construction and before pipeline configuration.
 
 **`SelfHostModule<TComponent,TPlugin> : WebModule<...>, ISelfHostModule`** — `SelfHostModule\`2.cs`:
 - ctor registers `this.ApplicationContext.CancellationToken.Register(() => this.webHostStartedTcs.TrySetResult());`.
@@ -854,17 +862,17 @@ public static void AddLogging(IServiceCollection services) => DefaultConfigurati
 
 **`GenericSelfHostService<TApplication, TSelfHostDevConfig> : GenericService<TApplication>`** — `GenericSelfHostService\`2.cs`:
 - constraints `TApplication : class, ISelfHostApplication, IApplicationContext`, `TSelfHostDevConfig : SelfHostDevConfig, new()`.
-- `private TSelfHostDevConfig? devConfig; private IHost? host;`
-- `protected virtual void Configure(IApplicationBuilder app)` — resolves `TApplication` from `app.ApplicationServices`, `application?.ConfigureApp(app)`, `_ = application?.InitAsync()`.
+- `ServiceHost` and `HostStarted` are inherited from `GenericService<TApplication>`; developer config remains a local value returned by `LoadDevConfig`.
+- `protected virtual void Configure(WebApp app)` — resolves the application from `app.Services`, binds `BaseApplication` to that provider, calls `ConfigureApp(app)`, then explicitly discards the `InitAsync()` task.
 - `protected virtual void ConfigureServices(IServiceCollection services)` — `DefaultWebConfiguration.ConfigureWebServices(services); this.ConfigureBaseServices(services);`.
-- `Dispose(bool)` disposes `host`.
-- **`InitApplicationAsync` override**: builds config folder path from `Constants.ConfigFolderBasePath`, `Constants.ConfigFolderName`, `Constants.GetInstanceFolder(Environment.GetCommandLineArgs())`, file `${ApplicationDevConfigFileName}`; `devConfig = JsonConfig.GetJsonConfig<TSelfHostDevConfig>(configFilePath)`; validation (throws + waits for key press on errors): `IpAddress` null or `Port == 0` → ApplicationException "Configure the IP Address and Port..."; `!IPAddress.TryParse(IpAddress)` → ApplicationException; `Port < 1 or > 65535` → ApplicationException. URL = `"http://" + IpAddress + ":" + Port`. `this.host = SelfHost.RunAsync(new Uri(url), applicationStartupConfig, ConfigureServices, this.Configure)`; `this.Application = this.host.Services.GetService<TApplication>()`; returns `this.host.Services.GetService<IServiceProvider>()` (or throws if null).
+- `Dispose(bool)` delegates to `GenericService<TApplication>` for host disposal.
+- **`InitApplicationAsync` override**: builds configuration with `DefaultConfiguration.BuildConfiguration()`, derives the folder and dev-config paths through `new LightFramePaths(configuration)`, and loads a local config via `LoadDevConfig(configFilePath, configFolderPath)`. Load failures wait for a key only on interactive, non-redirected consoles, then throw `LightFrameHostStartException` with file/type/directory context. Validation: missing IP or `Port == 0` → `InvalidOperationException`; unparsable IP → `FormatException`; port outside 1..65535 → `InvalidOperationException`. Forms `http://{IpAddress}:{Port}`, assigns the host to inherited `ServiceHost`, sets `HostStarted`, resolves and binds the application, then returns inherited `ServiceHost.Services` directly.
 
 **`SelfHost` host builder — `Hosting/SelfHost.cs`** (static):
 - `RunAsync<TStartup>(Uri url, HostingEnvironmentType, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)` — `Host.CreateDefaultBuilder().ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(...)).UseEnvironment(hostingEnvironment.ToString())`; `.Build()`; `host.RunAsync()`; returns host. On `TargetInvocationException` with inner "Access is denied" logs netsh/urlacl guidance (`#if _WINDOWS`).
-- `RunAsync(Uri url, HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configureApp, CancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)` — `new HostBuilder().ConfigureServices(configureServices).ConfigureWebHost(CreateWebHostConfigurator(...)).UseEnvironment(...)`; `.Build()`; `host.RunAsync(cancellationToken)`.
+- `RunAsync(Uri url, HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<WebApplication> configureApp, CancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)` — minimal hosting: creates a `WebApplicationBuilder` for the environment, applies the optional host configuration, URL/Kestrel options and logging-provider clearing, invokes `configureServices`, builds the app, invokes `configureApp`, starts `app.RunAsync(cancellationToken)` fire-and-forget, and returns the app as `IHost`.
 - Overloads delegating `RunAsync(Uri url, IApplicationContext applicationContext, ...)` and `RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, ...)`.
-- Configurators call `builder.ConfigureLogging(options => options.ClearProviders()).UseKestrel(options).UseEnvironment(...)`; the non-startup one calls `builder.Configure(configureApp)`; the startup one `.UseStartup<TStartup>()`.
+- The generic-Startup configurator applies optional host configuration, URL/Kestrel settings, logging-provider clearing, `.UseStartup<TStartup>()`, and the environment. The minimal-hosting overload uses `WebApplicationBuilder` directly as described above.
 
 **`SelfHostSettings(Uri url) : ISelfHostSettings`** — `Settings/SelfHostSettings.cs`: `BrowserTitle = ""`, `EnableFrameworkHubs = true`, `LaunchBrowser = false`, `virtual Uri Url = url`.
 
@@ -896,9 +904,9 @@ public static void AddLogging(IServiceCollection services) => DefaultConfigurati
 
 **`CloudHost`** (static) — `Hosting/CloudHost.cs`:
 - `RunAsync<TStartup>(HostingEnvironmentType)` — `Host.CreateDefaultBuilder().ConfigureWebHostDefaults(CreateWebHostConfigurator<TStartup>(...)).UseEnvironment(...)`; `.Build()`; `host.RunAsync()`.
-- `RunAsync(HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, CancellationToken)`: `webHost.ConfigureServices(...)`, `webHost.Configure(app => configure(app))`, `.UseEnvironment(...)`; `.Build(); host.RunAsync(cancellationToken)`.
+- `RunAsync(HostingEnvironmentType, Action<IServiceCollection> configureServices, Action<WebApplication> configure, CancellationToken)`: minimal hosting via `WebApplication.CreateBuilder(...)`; invokes `configureServices`, builds the app, invokes `configure`, starts `app.RunAsync(cancellationToken)` fire-and-forget, and returns the app as `IHost`.
 - overloads `RunAsync(IApplicationContext, ...)` and `RunAsync(IApplicationStartupConfig, ...)`.
-- Configurators: `.UseIIS().ConfigureLogging(o => o.ClearProviders()).Configure(configure)` (or `.UseStartup<TStartup>()`).
+- The generic-Startup overload uses `CreateWebHostConfigurator<TStartup>` to apply `.UseIIS()`, clear logging providers, call `.UseStartup<TStartup>()`, and set the environment; the minimal-hosting overload uses `WebApplication.CreateBuilder(...)` instead.
 - Both `CloudHost.RunAsync` overloads call `ConstantsInitializer.CreateFromArgs(Environment.GetCommandLineArgs());` (result unused — but constants get applied via the global `Constants`? Note: `CreateFromArgs` only *loads*; `Constants.Initialize` is separate. Here the return is discarded.)
 
 ### 5.12 NLog — `src/Xpleria.LightFrame.NLog/`
@@ -926,7 +934,7 @@ public static LogFactory CreateDefault(bool debug = false)
     if (!File.Exists(nlogFilePath))
     {
         var fileName = typeof(NLogConfig).Namespace + "." + (debug ? NLogDebugConfigFile : NLogConfigFile);
-        // reads embedded resource, copies to nlogFilePath; throws ApplicationException "Could not create default NLog config file. File not embedded"
+        // reads embedded resource, copies to nlogFilePath; throws InvalidOperationException if the embedded resource is missing
     }
     return LogManager.Setup().LoadConfigurationFromFile(nlogFilePath).LogFactory;
 }
@@ -947,22 +955,22 @@ public static LogFactory CreateDefault(bool debug = false)
 
 ### 6.2 `JsonConfig : IJsonConfig` — `Config/JsonConfig.cs` (abstract)
 
-- Ctors: `protected JsonConfig()`, `protected JsonConfig(string schemaFileName)` (embedded resource in own assembly), `protected JsonConfig(string schemaFileName, Assembly? assembly)` — reads the resource stream into `this.Schema`; throws `InvalidOperationException` if the resource is missing.
+- Ctors: `protected JsonConfig()`, `protected JsonConfig(string schemaFileName)` (embedded resource in own assembly), `protected JsonConfig(string schemaFileName, Assembly? assembly)` — reads the resource stream into the base schema backing state without virtual setter dispatch; throws `InvalidOperationException` if the resource is missing.
 - Members:
   ```csharp
   public event EventHandler<ConfigUpdatedEventArgs>? ConfigUpdated;
-  [JsonIgnore] public virtual string Schema { get; set; } = string.Empty;
+  [JsonIgnore] public virtual string Schema { get; set; } // Defaults to empty; constructor resource loading writes the backing state directly.
   public static TJsonConfig GetJsonConfig<TJsonConfig>(string filePath) where TJsonConfig : JsonConfig, new();
   public virtual void ResetToDefaults() { }
   public virtual string Serialize() => JsonConvert.SerializeObject(this);
-  public virtual IJsonConfig UpdateConfig(string config)
+  public virtual IJsonConfig UpdateConfig(string updatedJsonConfig)
   ```
-- `GetJsonConfig<TConfig>`: creates default instance; creates folder; if file absent returns new instance; reads file; deserializes to `ConfigStore`; matches by AQN (exact) or by assembly name prefix (first token before `,`), returns matched config or new instance.
+- `GetJsonConfig<TConfig>`: creates default instance; creates folder; if file absent returns a new instance; reads and deserializes the `ConfigStore`; exact assembly-qualified key takes precedence. On a miss, it matches the type-name part before the first comma using ordinal case-insensitive comparison; one match is loaded, multiple matches throw `InvalidOperationException` with sorted candidates, and no match returns a new instance.
 - **`UpdateConfig` fan-out behavior** (exact):
   ```csharp
-  public virtual IJsonConfig UpdateConfig(string config)
+  public virtual IJsonConfig UpdateConfig(string updatedJsonConfig)
   {
-      JsonConvert.PopulateObject(config, this);
+      JsonConvert.PopulateObject(updatedJsonConfig, this);
       foreach (var subscriber in (this.ConfigUpdated?.GetInvocationList() ?? []).Cast<EventHandler<ConfigUpdatedEventArgs>>())
       {
           Task.Run(() =>

@@ -13,12 +13,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Threading;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Enums;
-using Xpleria.LightFrame.Logging;
+using Xpleria.LightFrame.Hosting;
 using Xpleria.LightFrame.Service;
 
 /// <summary>
@@ -38,7 +38,7 @@ public static class SelfHost
     public static IHost RunAsync<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
         where TStartup : class
     {
-        var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
+        var hasCustomKestrelOptions = options is not null;
 
         options ??= (o) => { };
         try
@@ -48,30 +48,44 @@ public static class SelfHost
                 .UseEnvironment(hostingEnvironment.ToString());
 
             var host = webHostBuilder.Build();
-            host.RunAsync();
+            _ = host.RunAsync(); // fire-and-forget by contract; the caller holds the host and stops it
             return host;
         }
         catch (TargetInvocationException e)
         {
-            if (e.InnerException?.Message == "Access is denied")
-            {
-                var urlString = url.ToString();
-                urlString = urlString.ElementAt(urlString.Length - 1) != '/' ? urlString + '/' : urlString;
-
-                logger.LogError("Error starting Web Service, access is denied.");
-#if _WINDOWS
-                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
-                logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
-#endif
-            }
-
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web host",
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["StartupType"] = typeof(TStartup).FullName,
+                    ["HostingModel"] = "generic host with Startup",
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                    ["UnderlyingCause"] = e.InnerException?.Message,
+                    ["NextStep"] = string.Equals(e.InnerException?.Message, "Access is denied", StringComparison.Ordinal)
+                        ? "On Windows, run as Administrator: netsh http add urlacl url=<URL>/ user=<current user>. Windows 10 may require http://+:port/ instead of http://*:port/."
+                        : null,
+                },
+                e);
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web host",
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["StartupType"] = typeof(TStartup).FullName,
+                    ["HostingModel"] = "generic host with Startup",
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                },
+                e);
         }
     }
 
@@ -86,43 +100,66 @@ public static class SelfHost
     /// <param name="options">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configureApp, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, HostingEnvironmentType hostingEnvironment, Action<IServiceCollection> configureServices, Action<WebApplication> configureApp, CancellationToken cancellationToken, Action<KestrelServerOptions>? options = null, Action<IWebHostBuilder>? configureHost = null)
     {
-        var logger = LogFactory.GetLogger(typeof(SelfHost).FullName!);
+        var hasCustomKestrelOptions = options is not null;
 
         options ??= (o) => { };
         try
         {
-            var webHostBuilder = new HostBuilder()
-                .ConfigureServices(configureServices)
-                .ConfigureWebHost(CreateWebHostConfigurator(url, hostingEnvironment, options, configureHost, configureApp))
-                .UseEnvironment(hostingEnvironment.ToString());
+            // Minimal hosting (Phase 5): the host owns the server; the caller gets the built
+            // WebApplication as the IHost (it implements both) and `configureApp` composes the
+            // pipeline on it after the load moment.
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = hostingEnvironment.ToString() });
+            configureHost?.Invoke(builder.WebHost);
+            builder.WebHost.UseUrls(url.ToString()).UseKestrel(options);
+            builder.Logging.ClearProviders();
 
-            var host = webHostBuilder.Build();
-            host.RunAsync(cancellationToken);
-            return host;
+            // No AddConfiguration here: WebApplicationBuilder already registers the "Logging"
+            // section for its own logging, so levels are configuration-driven by construction
+            // (Phase 6's change was removing the Trace-everything default that overrode them).
+            configureServices(builder.Services);
+
+            var app = builder.Build();
+            configureApp(app);
+            _ = app.RunAsync(cancellationToken); // fire-and-forget by contract; the caller holds the host and stops it
+            return app;
         }
         catch (TargetInvocationException e)
         {
-            if (e.InnerException?.Message == "Access is denied")
-            {
-                var urlString = url.ToString();
-                urlString = urlString.ElementAt(urlString.Length - 1) != '/' ? urlString + '/' : urlString;
-
-                logger.LogError("Error starting Web Service, access is denied.");
-#if _WINDOWS
-                logger.LogError("Use the following command as Administrator to add the user to the Access Control List: \n\nnetsh http add urlacl url={0} user={1}\n", url, System.Security.Principal.WindowsIdentity.GetCurrent().Name);
-                logger.LogError("For Windows 10, use http://+:port/ instead of http://*:port/");
-#endif
-            }
-
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web application",
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["HostingModel"] = "minimal hosting",
+                    ["CancellationTokenCanCancel"] = cancellationToken.CanBeCanceled.ToString().ToLowerInvariant(),
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                    ["UnderlyingCause"] = e.InnerException?.Message,
+                    ["NextStep"] = string.Equals(e.InnerException?.Message, "Access is denied", StringComparison.Ordinal)
+                        ? "On Windows, run as Administrator: netsh http add urlacl url=<URL>/ user=<current user>. Windows 10 may require http://+:port/ instead of http://*:port/."
+                        : null,
+                },
+                e);
         }
         catch (Exception e)
         {
-            logger.LogError(e, "{message}", e.Message);
-            throw;
+            throw new LightFrameHostStartException(
+                "SelfHost",
+                "build and start web application",
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["Url"] = url.ToString(),
+                    ["HostingEnvironment"] = hostingEnvironment.ToString(),
+                    ["HostingModel"] = "minimal hosting",
+                    ["CancellationTokenCanCancel"] = cancellationToken.CanBeCanceled.ToString().ToLowerInvariant(),
+                    ["KestrelOptionsConfigured"] = hasCustomKestrelOptions.ToString().ToLowerInvariant(),
+                    ["ConfigureHostProvided"] = (configureHost is not null).ToString().ToLowerInvariant(),
+                },
+                e);
         }
     }
 
@@ -136,7 +173,7 @@ public static class SelfHost
     /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(Uri url, IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, IApplicationContext applicationContext, Action<IServiceCollection> configureServices, Action<WebApplication> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
     {
         return RunAsync(url, applicationContext.HostingEnvironment, configureServices, configure, applicationContext.CancellationToken, kestrelServerOptions, configureHost);
     }
@@ -151,26 +188,9 @@ public static class SelfHost
     /// <param name="kestrelServerOptions">The options for the kestrel server.</param>
     /// <param name="configureHost">The action for additional custom host configuration.</param>
     /// <returns>The web host object.</returns>
-    public static IHost RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection> configureServices, Action<IApplicationBuilder> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
+    public static IHost RunAsync(Uri url, IApplicationStartupConfig applicationStartupConfig, Action<IServiceCollection> configureServices, Action<WebApplication> configure, Action<KestrelServerOptions>? kestrelServerOptions = null, Action<IWebHostBuilder>? configureHost = null)
     {
         return RunAsync(url, applicationStartupConfig.HostingEnvironment, configureServices, configure, applicationStartupConfig.CancellationToken, kestrelServerOptions, configureHost);
-    }
-
-    private static Action<IWebHostBuilder> CreateWebHostConfigurator(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions> options, Action<IWebHostBuilder>? configureHost = null, Action<IApplicationBuilder>? configureApp = null)
-    {
-        return builder =>
-        {
-            configureHost?.Invoke(builder);
-            builder.UseUrls(url.ToString())
-                .ConfigureLogging(options => options.ClearProviders())
-                .UseKestrel(options)
-                .UseEnvironment(hostingEnvironment.ToString());
-
-            if (configureApp != null)
-            {
-                builder.Configure(configureApp);
-            }
-        };
     }
 
     private static Action<IWebHostBuilder> CreateWebHostConfigurator<TStartup>(Uri url, HostingEnvironmentType hostingEnvironment, Action<KestrelServerOptions> options, Action<IWebHostBuilder>? configureHost = null)

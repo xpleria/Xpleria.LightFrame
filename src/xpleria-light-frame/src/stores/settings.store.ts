@@ -3,8 +3,19 @@ import { JsonType } from '../json/json-type';
 import { Subscription } from 'rxjs';
 import { EventEmitter } from '../core/event-emitter';
 
+/**
+ * A settings object that the server reported as changed (`SettingsChanged` hub method).
+ */
+export interface SettingsChange {
+  /** The fully qualified name of the settings type. */
+  key: string;
+  /** The new settings object. */
+  value: unknown;
+}
+
 export class SettingsStore {
   private settingsUpdated = new EventEmitter<string>();
+  private settingsChanged = new EventEmitter<SettingsChange>();
 
   // TODO:
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -50,6 +61,26 @@ export class SettingsStore {
    */
   public onSettingsUpdated(callback: (value: string) => void): Subscription {
     return this.settingsUpdated.subscribe(callback);
+  }
+
+  /**
+   * Registers a callback for settings changed by the server (`SettingsChanged` hub method).
+   * @param callback The callback function, called with the key and the new settings object.
+   */
+  public onSettingsChanged(callback: (change: SettingsChange) => void): Subscription {
+    return this.settingsChanged.subscribe(callback);
+  }
+
+  /**
+   * Stores a settings object reported by the server and raises the settings changed event.
+   * Only `settings` is updated: the schema form and any unsaved edits are left as they are.
+   * Call `updateSettings` to rebuild the form from a full `SettingsUpdated` payload.
+   * @param key The fully qualified settings type name.
+   * @param settings The new settings object.
+   */
+  public applySettingsChanged(key: string, settings: unknown): void {
+    this.settings.set(key, settings);
+    this.settingsChanged.next({ key, value: settings });
   }
 
   /**
@@ -167,7 +198,7 @@ export class SettingsStore {
   private updateSchemaSettingsObject(): void {
     this.schemaMap.forEach((schema) => {
       if (this.settings.get(schema.key)) {
-        schema.path = schema.title.toLowerCase().replace(/\s+(.)/g, (match, group) => group.toUpperCase());
+        schema.path = (schema.title ?? schema.key).toLowerCase().replace(/\s+(.)/g, (match, group) => group.toUpperCase());
         if (schema.type === JsonType.object) {
           this.copyValues(schema, this.settings.get(schema.key), schema.path);
         } else {
