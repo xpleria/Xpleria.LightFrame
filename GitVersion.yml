@@ -10,7 +10,7 @@
 # (measured - the build fails with "Branch configuration 'x' is missing required configuration
 # 'regex'"), even when the key is one of its own defaults.
 #
-# Keep this file and the pack/publish steps of bitbucket-pipelines.yml in step with each other:
+# Keep this file and the pack/publish jobs of .github/workflows/ci.yml in step with each other:
 # the pipeline publishes whatever this produces, and it only ever publishes on a tag.
 next-version: 0.2.0
 mode: ContinuousDelivery

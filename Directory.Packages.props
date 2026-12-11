@@ -110,13 +110,13 @@
 
 	<!--
 		Packaging (Phase 7). GitVersion.MsBuild computes the version from git at build time;
-		Microsoft.SourceLink.Bitbucket.Git embeds the source mapping for bitbucket.org, which is
+		Microsoft.SourceLink.GitHub embeds the source mapping for github.com, which is
 		this repository's host. Both are TFM-independent: they are build-time packages targeting
 		netstandard2.0, so one version serves the net8.0 and net10.0 legs.
 	-->
 	<ItemGroup>
 		<PackageVersion Include="GitVersion.MsBuild" Version="6.8.2" />
-		<PackageVersion Include="Microsoft.SourceLink.Bitbucket.Git" Version="10.0.404" />
+		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.405" />
 	</ItemGroup>
 
 	<!-- Analyzers. PrivateAssets is applied where they are referenced. -->
