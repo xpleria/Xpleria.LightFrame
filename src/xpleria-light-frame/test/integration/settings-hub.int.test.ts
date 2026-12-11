@@ -109,4 +109,17 @@ describe.skipIf(!baseUrl)('framework hubs (live server)', () => {
       expect(value).not.toHaveProperty('schema');
     }
   });
+
+  // Set XPLERIA_EXPECT_EXAMPLE_SETTINGS=1 only against the example app (examples/App), which loads
+  // ExampleUserSettings with its defaults. Elsewhere this test is skipped.
+  it.skipIf(process.env.XPLERIA_EXPECT_EXAMPLE_SETTINGS !== '1')('SettingsUpdated carries the example user settings at their defaults', async () => {
+    await waitFor(() => settingsUpdated.length > 0);
+
+    // The key is the settings type's full name (SettingsSnapshot.Create); the values are camelCase on the wire.
+    const [payload] = settingsUpdated[0] as [{ list: Record<string, unknown> }];
+    expect(payload.list['Xpleria.Example.Module.SelfHost.Settings.ExampleUserSettings']).toEqual({
+      greeting: 'Hello from the example',
+      refreshSeconds: 30,
+    });
+  });
 });

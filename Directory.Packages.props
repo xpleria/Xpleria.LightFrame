@@ -82,6 +82,7 @@
 		<PackageVersion Include="Serilog" Version="4.4.2" />
 		<PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
 		<PackageVersion Include="Serilog.Settings.Configuration" Version="10.0.1" />
+		<PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
 		<!--
 			Observability (Phase 6, Level 7): the Xpleria.LightFrame.Observability extension
 			package. All six OpenTelemetry packages stay on 1.20.1. Their applicable net8.0

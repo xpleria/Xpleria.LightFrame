@@ -27,16 +27,28 @@ the 0.x releases and will be reassessed before 1.0.
 `Program.cs` from the example:
 
 ```csharp
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Xpleria.Example.GenericHost;
 using Xpleria.LightFrame;
+using Xpleria.LightFrame.Logging.Serilog;
 
 // --run-for=<seconds> is an example-only switch that stops the host after N seconds.
 int? runForSeconds = args.Select(ParseRunFor).FirstOrDefault(seconds => seconds.HasValue);
 
+// Serilog reads its sinks and levels from the "Serilog" section of appsettings.json.
+var configuration = new ConfigurationBuilder()
+    .SetBasePath(AppContext.BaseDirectory)
+    .AddJsonFile("appsettings.json", optional: false)
+    .Build();
+
 await ServiceFactory.RunConsoleApplicationAsync(configureServices: services =>
 {
+    // Serilog replaces the default console provider, on the host's single service collection.
+    services.AddLogging(logging => logging.ClearProviders().AddLightFrameSerilog(configuration));
+
     // Consumer registrations go on the host's single service collection. This runs before the
     // host is built, so a hosted service added here starts before the application initializes.
     if (runForSeconds is int seconds)
@@ -184,11 +196,25 @@ stop with exit code 0: as a systemd `Type=notify` unit, and as a Windows service
 By default the console logger is used. To use a file logger, add one of these packages:
 
 - `Xpleria.LightFrame.NLog`: `AddLightFrameNLog(ILoggingBuilder, bool debug = false)`.
-- `Xpleria.LightFrame.Logging.Serilog`: `AddLightFrameSerilog(ILoggingBuilder)`.
+- `Xpleria.LightFrame.Logging.Serilog`: `AddLightFrameSerilog(ILoggingBuilder, IConfiguration)`. It reads
+  the `Serilog` section (the standard `Serilog.Settings.Configuration` shape). The one-argument
+  overload `AddLightFrameSerilog(ILoggingBuilder)` configures no sink, so it writes nothing.
 
-The example does not wire either one, so that call is not compiled here. Register the provider on
-`ILoggingBuilder` from the host's logging setup. Levels come from the `Logging` section of the
-configuration.
+The GenericHost example wires Serilog in `Program.cs`. The configuration is built from its
+`appsettings.json`, and the provider is registered on the host's service collection:
+
+```csharp
+var configuration = new ConfigurationBuilder()
+    .SetBasePath(AppContext.BaseDirectory)
+    .AddJsonFile("appsettings.json", optional: false)
+    .Build();
+
+services.AddLogging(logging => logging.ClearProviders().AddLightFrameSerilog(configuration));
+```
+
+- The application references the sink packages that its `Serilog:Using` names. The example uses
+  `Serilog.Sinks.Console`, and it copies `appsettings.json` to the output folder.
+- Serilog's levels come from `Serilog:MinimumLevel`. The `Logging` section does not configure Serilog.
 
 ## Legacy Newtonsoft.Json model
 
