@@ -1,3 +1,9 @@
+// -------------------------------------------------------------------------------
+// <copyright file="ProductionWebCompositionTests.cs" company="Xpleria.com">
+//   Copyright (c) 2026 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
 namespace Xpleria.LightFrame.Tests;
 
 using System;

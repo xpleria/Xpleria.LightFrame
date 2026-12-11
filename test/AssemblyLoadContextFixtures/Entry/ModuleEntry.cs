@@ -1,3 +1,9 @@
+// -------------------------------------------------------------------------------
+// <copyright file="ModuleEntry.cs" company="Xpleria.com">
+//   Copyright (c) 2026 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
 namespace Xpleria.LightFrame.ALCFixture.Entry;
 
 using System.Reflection;

@@ -1,3 +1,9 @@
+// -------------------------------------------------------------------------------
+// <copyright file="ProductionWebPluginRouteController.cs" company="Xpleria.com">
+//   Copyright (c) 2026 Neil Patrao. All rights reserved.
+// </copyright>
+// -------------------------------------------------------------------------------
+
 using Microsoft.AspNetCore.Mvc;
 
 namespace Xpleria.LightFrame.Tests;
