@@ -5,8 +5,8 @@
     "Directory.Packages.props, which Renovate's nuget manager reads directly. It can also bump",
     "versions carried per TFM in the conditional groups, which is why minor and patch bumps are",
     "grouped into one PR: the net8.0 and net10.0 groups must move together or a repair is needed.",
-    "Bitbucket Cloud is a supported Renovate platform; enable the Renovate app for this",
-    "repository for this file to take effect (there is no Dependabot outside GitHub)."
+    "Enable the Renovate GitHub app for this repository for this file to take effect.",
+    "Renovate is kept over Dependabot because it groups the per-TFM version groups (see packageRules)."
   ],
   "extends": ["config:recommended"],
   "schedule": ["before 6am on monday"],

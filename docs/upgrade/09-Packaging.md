@@ -17,7 +17,8 @@ Weaknesses:
   complete (only `PublishRepositoryUrl=true` is set).
 - **TFMs include dead net6/net7/net9** (Level 0).
 - **CI:** the repo ships a `bitbucket-pipelines.yml`; there is no GitHub Actions / NuGet publish
-  pipeline automating pack + version bump + release.
+  pipeline automating pack + version bump + release. *(2026-12-11: the repository moved to GitHub;
+  `.github/workflows/ci.yml` replaces the Bitbucket pipeline, see E.)*
 
 ---
 
@@ -107,6 +108,13 @@ format-extension contract before 1.0.
   consumers — only if you want to ship rules to your users; not required by the core.
 
 ### E. Publishing & CI (Bitbucket Pipelines, and optionally GitHub Actions)
+
+> **2026-12-11: done on GitHub Actions.** The repository moved to `github.com/xpleria/Xpleria.LightFrame`.
+> `.github/workflows/ci.yml` ports the Bitbucket pipeline job for job: build and test on
+> `ubuntu-latest` **and** `windows-latest`, the TypeScript client, pack on `release/*` and tags,
+> and publish on a tag gated by the `PUBLISH_ENABLED` repository variable and the `NUGET_API_KEY`
+> secret. SourceLink is `Microsoft.SourceLink.GitHub`. `bitbucket-pipelines.yml` is removed. The text
+> below is the pre-move plan.
 
 Bitbucket Pipelines:
 1. job `build`: restore + build net8/net10 (Release, `-p:TreatWarningsAsErrors=true`).

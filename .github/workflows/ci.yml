@@ -1,0 +1,162 @@
+# .NET build, test and package, plus publish on a release tag. Ported from bitbucket-pipelines.yml
+# on 2026-12-11 when the repository moved to GitHub; the behaviour is the same, plus a Windows leg.
+#
+# Builds the WHOLE solution, examples included, so a broken example fails the build. Examples are
+# outside the root Directory.Build.props (own net8.0 TFM, no analyzers, no warnings-as-errors) but
+# they are still COMPILED.
+#
+# Versions come from git (GitVersion.yml, via GitVersion.MsBuild). Nothing here passes a version:
+# tag v0.2.0 -> packages 0.2.0, master/main -> 0.2.0-preview.N, release/* -> stable.
+
+name: CI
+
+on:
+  push:
+    branches: [master, main, 'release/**', 'feature/**', 'fix/**']
+    tags: ['*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux is the reference leg; Windows covers the Windows-only paths (service hosting,
+        # path separators) that only a local run used to cover.
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      # fetch-depth 0, or GitVersion cannot see the tags and history it derives the version from:
+      # a shallow clone silently produces a different version.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The test suite multi-targets net8.0;net10.0. The 8.0 SDK brings both the .NET 8 and the
+      # ASP.NET Core 8 runtimes, which the net8 leg needs (without ASP.NET Core 8 the net8 test
+      # assembly cannot start: "Zero tests ran"). global.json selects the 10.0 SDK for the build.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - run: dotnet restore Xpleria.LightFrame.slnx
+
+      # Release: TreatWarningsAsErrors is on for src/ and test/.
+      - run: dotnet build Xpleria.LightFrame.slnx --no-restore --configuration Release
+
+      # No --nologo: it is a VSTest-only option and is forwarded verbatim to the test app under
+      # Microsoft.Testing.Platform, which then exits 5 before discovering any tests.
+      - run: >
+          dotnet test Xpleria.LightFrame.slnx
+          --no-build
+          --configuration Release
+          --coverage
+          --results-directory ./test-reports
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-reports-${{ matrix.os }}
+          path: test-reports/
+          if-no-files-found: ignore
+
+  # The TypeScript SignalR client (owner decision D5): typecheck, unit and wire-contract tests,
+  # build. The live-hub integration suite needs XPLERIA_HUB_URL and is skipped here.
+  ts-client:
+    name: TypeScript client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/xpleria-light-frame
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/xpleria-light-frame/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # A release branch packs (so the packages exist as artifacts before the tag) but does not
+  # publish: publishing is a tag's job, so a release can be inspected first.
+  pack:
+    name: Pack
+    needs: [build-and-test, ts-client]
+    if: startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet pack Xpleria.LightFrame.slnx --configuration Release --output ./outputs/packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: outputs/packages/
+
+  # Publishes whatever the pack job produced. Two settings gate it; no key appears here:
+  #
+  #   vars.PUBLISH_ENABLED  - publishing is DEFERRED until the release checks are complete, so a tag
+  #                           on its own must not publish. Unset (or not "true") skips the push with a
+  #                           clear message and leaves the packed artifacts for inspection.
+  #   secrets.NUGET_API_KEY - the nuget.org key. Once publishing IS enabled, a missing key fails
+  #                           loudly: that combination is a misconfiguration, not a policy.
+  publish:
+    name: Publish to NuGet.org
+    needs: pack
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: outputs/packages
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Push packages
+        env:
+          PUBLISH_ENABLED: ${{ vars.PUBLISH_ENABLED }}
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ "$PUBLISH_ENABLED" != "true" ]; then
+            echo "Publishing is deferred until the release checks are complete."
+            echo "Nothing was published; the packed artifacts above are the output of this run."
+            echo "Set the PUBLISH_ENABLED repository variable to true to enable publishing."
+            exit 0
+          fi
+          if [ -z "$NUGET_API_KEY" ]; then
+            echo "PUBLISH_ENABLED is true but the NUGET_API_KEY secret is not set: a release tag cannot publish."
+            exit 1
+          fi
+          dotnet nuget push ./outputs/packages/*.nupkg \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
