@@ -32,12 +32,16 @@ public sealed class BuildConfigurationTests
         // Set environment variable before building configuration. The prefixed provider maps
         // LightFrame_Instance to the unprefixed "Instance" key.
         Environment.SetEnvironmentVariable("LightFrame_Instance", "env-instance");
+
+        // An absolute base on every OS: D:\apps\state is relative on Linux, where it would now
+        // resolve against the working directory (ContentRootResolver).
+        var basePath = Path.Combine(Path.GetTempPath(), "apps", "state");
         try
         {
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
                 {
-                    ["LightFrame:ConfigFolderBasePath"] = @"D:\apps\state",
+                    ["LightFrame:ConfigFolderBasePath"] = basePath,
                 })
                 .AddEnvironmentVariables("LightFrame_")
                 .Build();
@@ -47,7 +51,7 @@ public sealed class BuildConfigurationTests
             Assert.Equal("env-instance", paths.Instance);
 
             // ConfigFolderPath = ConfigFolderBasePath / ConfigFolderName / InstanceFolderName
-            Assert.Equal(Path.Combine(@"D:\apps\state", "Config", "env-instance"), paths.ConfigFolderPath);
+            Assert.Equal(Path.Combine(basePath, "Config", "env-instance"), paths.ConfigFolderPath);
         }
         finally
         {
