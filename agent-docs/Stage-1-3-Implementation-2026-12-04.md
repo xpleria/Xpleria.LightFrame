@@ -56,3 +56,27 @@ On 2026-12-04 the owner said to "apply your recommendations and implement until 
    - `docs/upgrade/04` says `IModule`/`IElement` drop the command-line and config types. They still have them.
 7. **Logging providers are not compiled in an example.** The NLog and Serilog wiring is described in the guide only.
 8. Clean-up done 2026-12-04 (owner-approved): the stray repo-root `Config/` was removed, and the stand-in hub on port 5187 was stopped.
+
+
+## Follow-up 2026-12-11 (feature branches, merge commits)
+
+The owner asked for every step that does not need him, on feature branches merged with `--no-ff`. Each branch was audited by the parent before merging, and the merged result was built and tested.
+
+| Merge | Branch | What |
+|---|---|---|
+| `3161f26` | `fix/stj-advisory` | CVE-2026-128145 / GHSA-jhxf-6qff-p2jg, published 2026-12-10, made restore fail (NU1903 under warnings-as-errors). The net8 graph of `Xpleria.LightFrame.Logging.Serilog` carried `System.Text.Json` 10.0.0. It now references 10.0.16 directly, for net8 only. The vulnerable-package scan, including transitive packages, is clean. |
+| `225d8dd` | `feature/service-config-root` | Empty or relative `ConfigFolderBasePath` now resolves against the host `contentRoot`, else the cwd. On Windows, when the cwd is the system directory (any Windows service), it resolves against the executable folder, which is the Generic Host rule. `RunApplication<T>` and `RunApplicationAsync<T>` lose their `new()` constraint. |
+| `550fd14` | `feature/examples-logging-settings` | The GenericHost example uses Serilog (run verified), and the guide's Serilog section is corrected to the real API. The SelfHost example module gains the user-editable `ExampleUserSettings`. |
+| `24467e4` | `feature/review-hardening` | OTLP per-signal endpoint theory (all cases already correct). `SettingsSnapshot` skips and logs a failing entry, and strips `schema` case-insensitively. |
+| `fc5caa3` | `fix/module-host-settings` | **Defect found by the live check:** a module that builds its own web host (SelfHost, Cloud) did not see the application's component configs, so the snapshot and the broadcaster missed them ("Following 0 settings type(s)"). Both now read configs and monitors from the application root. Legacy-store changes from a SelfHost module were sent as the raw `ConfigStore`; they now use the snapshot shape. |
+
+Verified on `fc5caa3`:
+
+- Release build: 0 errors, 8 S1133 warnings. Tests: 369/369.
+- **Live snapshot values:** `examples/App` against the TypeScript integration suite with `XPLERIA_EXPECT_EXAMPLE_SETTINGS=1`: 7/7 passed. The payload carries `Xpleria.Example.Module.SelfHost.Settings.ExampleUserSettings` = `{ greeting: "Hello from the example", refreshSeconds: 30 }`. The server logged "Following 1 settings type(s)". This closes the open "snapshot values are not live-verified" item.
+
+Open:
+
+- **Possible files in `C:\Windows\System32\config` (UNVERIFIED).** Before `225d8dd`, the 2026-12-04 Windows-service smoke ran with cwd System32. Windows paths are case-insensitive, so its relative `Config` folder resolves to `System32\config`, the registry hive folder, and `dev-config.json`/`user-settings.json` were probably written there. Listing that folder needs elevation. The check script is `hermes scratch lf-smoke-win/run-elevated2.ps1`: it only lists, deletes nothing, and re-runs the smoke with the fixed build. Its elevated run timed out waiting for owner approval.
+- No direct test covers the SelfHost legacy-update handler; the snapshot it sends is covered by `SettingsSnapshotTests`.
+- The deprecated `Xpleria.LightFrame.Topshelf.ServiceFactory` keeps the `new()` constraint (out of scope; deprecated).
