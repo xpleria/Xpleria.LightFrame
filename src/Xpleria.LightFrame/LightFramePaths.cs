@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -43,7 +44,13 @@ public sealed class LightFramePaths : ILightFramePaths
     }
 
     /// <inheritdoc/>
-    public string ConfigFolderBasePath => this.configuration["LightFrame:ConfigFolderBasePath"] ?? this.configuration["ConfigFolderBasePath"] ?? this.defaults.ConfigFolderBasePath;
+    public string ConfigFolderBasePath => ContentRootResolver.ResolveConfigFolderBasePath(
+        this.configuration["LightFrame:ConfigFolderBasePath"] ?? this.configuration["ConfigFolderBasePath"] ?? this.defaults.ConfigFolderBasePath,
+        this.configuration[HostDefaults.ContentRootKey],
+        Directory.GetCurrentDirectory(),
+        Environment.SystemDirectory,
+        AppContext.BaseDirectory,
+        OperatingSystem.IsWindows());
 
     /// <inheritdoc/>
     public string ConfigFolderName => this.configuration["LightFrame:ConfigFolderName"] ?? this.configuration["ConfigFolderName"] ?? this.defaults.ConfigFolderName;

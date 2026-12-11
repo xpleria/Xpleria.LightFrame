@@ -48,7 +48,7 @@ public static class ServiceFactory
     /// <param name="hostingEnvironment">The hosting environment of the application.</param>
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     public static void RunApplication<TApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-        where TApplication : BaseApplication, new()
+        where TApplication : BaseApplication
     {
         Run<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }
@@ -131,7 +131,7 @@ public static class ServiceFactory
     /// <param name="singleInstanceProcess">Whether only a single instance of the process should exist.</param>
     /// <returns>A task that completes when the service stops.</returns>
     public static Task RunApplicationAsync<TApplication>(IServiceInfo? serviceInfo = null, Action<IServiceCollection>? configureServices = null, Action<IServiceProvider>? onServiceProviderCreated = null, HostingEnvironmentType hostingEnvironment = HostingEnvironmentType.Production, bool singleInstanceProcess = true)
-        where TApplication : BaseApplication, new()
+        where TApplication : BaseApplication
     {
         return RunAsync<GenericService<TApplication>>(serviceInfo, configureServices, onServiceProviderCreated, hostingEnvironment, singleInstanceProcess);
     }

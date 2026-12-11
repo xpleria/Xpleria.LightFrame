@@ -8,6 +8,7 @@ namespace Xpleria.LightFrame.Tests;
 
 using System;
 using System.Reflection;
+using System.Threading.Tasks;
 using Xpleria.LightFrame;
 using Xunit;
 
@@ -35,6 +36,22 @@ public sealed class ServiceFactoryApiTests
         var factoryType = assembly.GetType("Xpleria.LightFrame.Topshelf.ServiceFactory", throwOnError: true);
         Assert.NotNull(factoryType);
         AssertApplicationFactoryShape(factoryType);
+    }
+
+    /// <summary>
+    /// RunApplication and RunApplicationAsync accept a BaseApplication subclass whose constructor takes
+    /// dependency-injected arguments; the former new() constraint rejected every such application.
+    /// </summary>
+    [Fact]
+    public void RunApplicationEntryPoints_AcceptApplicationWithDependencyInjectionConstructor()
+    {
+        // Compile-level proof: the lambdas bind the generic methods to a DI-constructed application.
+        // They are never invoked, because invoking them would start a real host.
+        Action run = () => ServiceFactory.RunApplication<GenericServiceSpineTests.SpineProbeApplication>();
+        Func<Task> runAsync = () => ServiceFactory.RunApplicationAsync<GenericServiceSpineTests.SpineProbeApplication>();
+
+        Assert.NotNull(run);
+        Assert.NotNull(runAsync);
     }
 
     private static void AssertApplicationFactoryShape(Type factoryType)
