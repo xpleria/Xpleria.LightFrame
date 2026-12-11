@@ -7,6 +7,7 @@
 namespace Xpleria.LightFrame.Tests;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Xunit;
 
 /// <summary>
@@ -71,5 +72,137 @@ public sealed class LightFramePathsTests
         var paths = new LightFramePaths(new ConfigurationManager());
 
         Assert.Empty(paths.InstanceFolderName);
+    }
+
+    /// <summary>
+    /// Tests that an empty configured base resolves to an absolute path under the working directory, so
+    /// the config folder no longer depends on a relative path.
+    /// </summary>
+    [Fact]
+    public void ConfigFolderBasePath_EmptyBase_ResolvesUnderWorkingDirectory()
+    {
+        var workingDirectory = Directory.GetCurrentDirectory();
+        var paths = new LightFramePaths(new ConfigurationManager { ["LightFrame:Instance"] = "inst" });
+
+        Assert.Equal(Path.GetFullPath(workingDirectory), paths.ConfigFolderBasePath);
+        Assert.Equal(Path.Combine(workingDirectory, paths.ConfigFolderName, "inst"), paths.ConfigFolderPath);
+    }
+
+    /// <summary>
+    /// Tests that a relative configured base is combined with the working directory and normalized.
+    /// </summary>
+    [Fact]
+    public void ConfigFolderBasePath_RelativeBase_CombinedWithWorkingDirectory()
+    {
+        var relative = Path.Combine("lf-relative", "state");
+        var paths = new LightFramePaths(new ConfigurationManager { ["LightFrame:ConfigFolderBasePath"] = relative });
+
+        Assert.Equal(Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), relative)), paths.ConfigFolderBasePath);
+    }
+
+    /// <summary>
+    /// Tests that an absolute configured base is used unchanged.
+    /// </summary>
+    [Fact]
+    public void ConfigFolderBasePath_AbsoluteBase_IsUnchanged()
+    {
+        var absolute = Path.Combine(Path.GetTempPath(), "lf-absolute-base");
+        var paths = new LightFramePaths(new ConfigurationManager { ["LightFrame:ConfigFolderBasePath"] = absolute });
+
+        Assert.Equal(absolute, paths.ConfigFolderBasePath);
+    }
+
+    /// <summary>
+    /// Tests that the host <c>contentRoot</c> setting is the base for an empty and for a relative configured value.
+    /// </summary>
+    [Fact]
+    public void ConfigFolderBasePath_ContentRootSetting_WinsOverWorkingDirectory()
+    {
+        var contentRoot = Path.Combine(Path.GetTempPath(), "lf-content-root");
+
+        var empty = new LightFramePaths(new ConfigurationManager { [HostDefaults.ContentRootKey] = contentRoot });
+        Assert.Equal(Path.GetFullPath(contentRoot), empty.ConfigFolderBasePath);
+
+        var relative = new LightFramePaths(new ConfigurationManager
+        {
+            [HostDefaults.ContentRootKey] = contentRoot,
+            ["LightFrame:ConfigFolderBasePath"] = "state",
+        });
+        Assert.Equal(Path.GetFullPath(Path.Combine(contentRoot, "state")), relative.ConfigFolderBasePath);
+    }
+
+    /// <summary>
+    /// Tests that a Windows service started in the system directory resolves against the executable folder,
+    /// ignoring case and a trailing separator on the working directory.
+    /// </summary>
+    [Fact]
+    public void ResolveConfigFolderBasePath_WindowsSystemDirectory_UsesBaseDirectory()
+    {
+        var temp = Path.GetTempPath();
+        var systemDirectory = Path.Combine(temp, "Windows", "System32");
+        var executableDirectory = Path.Combine(temp, "Apps", "Service");
+        var workingDirectory = systemDirectory.ToUpperInvariant() + Path.DirectorySeparatorChar;
+
+        var actual = ContentRootResolver.ResolveConfigFolderBasePath(string.Empty, null, workingDirectory, systemDirectory, executableDirectory, isWindows: true);
+
+        Assert.Equal(executableDirectory, actual);
+    }
+
+    /// <summary>
+    /// Tests that the system-directory rule applies only on Windows.
+    /// </summary>
+    [Fact]
+    public void ResolveConfigFolderBasePath_SystemDirectoryOffWindows_UsesWorkingDirectory()
+    {
+        var temp = Path.GetTempPath();
+        var systemDirectory = Path.Combine(temp, "System32");
+
+        var actual = ContentRootResolver.ResolveConfigFolderBasePath(string.Empty, null, systemDirectory, systemDirectory, Path.Combine(temp, "Apps"), isWindows: false);
+
+        Assert.Equal(Path.GetFullPath(systemDirectory), actual);
+    }
+
+    /// <summary>
+    /// Tests that a working directory other than the system directory is used on Windows.
+    /// </summary>
+    [Fact]
+    public void ResolveConfigFolderBasePath_OtherWorkingDirectoryOnWindows_UsesWorkingDirectory()
+    {
+        var temp = Path.GetTempPath();
+        var workingDirectory = Path.Combine(temp, "work");
+
+        var actual = ContentRootResolver.ResolveConfigFolderBasePath(string.Empty, null, workingDirectory, Path.Combine(temp, "System32"), Path.Combine(temp, "Apps"), isWindows: true);
+
+        Assert.Equal(workingDirectory, actual);
+    }
+
+    /// <summary>
+    /// Tests that the <c>contentRoot</c> setting takes precedence over the system-directory rule.
+    /// </summary>
+    [Fact]
+    public void ResolveConfigFolderBasePath_ContentRoot_WinsOverSystemDirectoryRule()
+    {
+        var temp = Path.GetTempPath();
+        var systemDirectory = Path.Combine(temp, "System32");
+        var contentRoot = Path.Combine(temp, "content");
+
+        var actual = ContentRootResolver.ResolveConfigFolderBasePath("state", contentRoot, systemDirectory, systemDirectory, Path.Combine(temp, "Apps"), isWindows: true);
+
+        Assert.Equal(Path.GetFullPath(Path.Combine(contentRoot, "state")), actual);
+    }
+
+    /// <summary>
+    /// Tests that a fully qualified configured base ignores the content root, the working directory and the system-directory rule.
+    /// </summary>
+    [Fact]
+    public void ResolveConfigFolderBasePath_AbsoluteBase_IgnoresEveryOtherInput()
+    {
+        var temp = Path.GetTempPath();
+        var absolute = Path.Combine(temp, "absolute");
+        var systemDirectory = Path.Combine(temp, "System32");
+
+        var actual = ContentRootResolver.ResolveConfigFolderBasePath(absolute, Path.Combine(temp, "content"), systemDirectory, systemDirectory, Path.Combine(temp, "Apps"), isWindows: true);
+
+        Assert.Equal(absolute, actual);
     }
 }

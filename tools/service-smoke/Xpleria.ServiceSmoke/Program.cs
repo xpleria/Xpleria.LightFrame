@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 using Xpleria.LightFrame;
 using Xpleria.LightFrame.Service;
 
-// Not RunApplication<T>: its new() constraint rejects any application with a DI constructor,
-// which is every BaseApplication subclass (recorded in the Stage 1-3 implementation notes).
-ServiceFactory.Run<GenericService<SmokeApplication>>(singleInstanceProcess: false);
+// RunApplication<T> hosts the BaseApplication subclass directly; the framework supplies its DI
+// constructor arguments, so no GenericService<T> spelling is needed.
+ServiceFactory.RunApplication<SmokeApplication>(singleInstanceProcess: false);
 Smoke.Mark("process exiting");
 
 /// <summary>
