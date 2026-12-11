@@ -2,6 +2,7 @@
   "name": "@xpleria/light-frame",
   "version": "0.1.0",
   "description": "TypeScript SignalR client for the Xpleria.LightFrame framework hubs.",
+  "author": "Neil Patrao",
   "license": "ISC",
   "type": "module",
   "main": "dist/index.js",

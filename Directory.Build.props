@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<Authors>Neil Patrao</Authors>
 		<Company>Xpleria.com</Company>
-		<Copyright>Neil Patrao (c) 2024</Copyright>
+		<Copyright>Copyright (c) 2024-2026 Neil Patrao</Copyright>
 		<LangVersion>14.0</LangVersion>
 
 		<Nullable>enable</Nullable>
