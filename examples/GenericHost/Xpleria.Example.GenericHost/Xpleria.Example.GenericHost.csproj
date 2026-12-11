@@ -10,11 +10,23 @@
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\src\Xpleria.LightFrame\Xpleria.LightFrame.csproj" />
 		<ProjectReference Include="..\..\..\src\Xpleria.LightFrame.Configuration\Xpleria.LightFrame.Configuration.csproj" />
+		<ProjectReference Include="..\..\..\src\Xpleria.LightFrame.Logging.Serilog\Xpleria.LightFrame.Logging.Serilog.csproj" />
 	</ItemGroup>
 
 	<!-- The JSON Schema for the greeting settings. The framework reads it by its logical name. -->
 	<ItemGroup>
 		<EmbeddedResource Include="Greeting\GreetingSettings.schema.json" LogicalName="GreetingSettings.schema.json" />
+	</ItemGroup>
+
+	<!-- The Serilog console sink. The Serilog section of appsettings.json configures it. -->
+	<ItemGroup>
+		<PackageReference Include="Serilog.Sinks.Console" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Update="appsettings.json">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
 	</ItemGroup>
 
 </Project>
